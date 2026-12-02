@@ -899,7 +899,7 @@ export function Painel({ nome, userId }: { nome?: string | null; userId: string 
                   <div className="mt-8">
                     <div className="text-[11px] font-semibold uppercase tracking-[0.2em] text-amber-100/70">ADIANTAMENTOS</div>
                     <h3 className="mt-1 text-2xl font-semibold tracking-tight">Adiantamentos</h3>
-                    <p className="mt-2 max-w-sm text-sm leading-relaxed text-amber-50/80">Painel para gestão e acompanhamento de adiantamentos.</p>
+                    <p className="mt-2 max-w-sm text-sm leading-relaxed text-rose-50/85">Painel para gestão e acompanhamento de adiantamentos.</p>
                   </div>
                   <div className="mt-auto flex items-center gap-2 pt-6 text-sm font-semibold text-white/90">
                     {!permissoesCarregadas ? "Verificando acesso" : moduloPermitido("adiantamentos") ? "Acessar módulo" : "Sem permissão de acesso"} <ArrowUpRight className="h-4 w-4 transition-transform group-hover:translate-x-1 group-hover:-translate-y-1" />
@@ -921,7 +921,7 @@ export function Painel({ nome, userId }: { nome?: string | null; userId: string 
                     <span className="grid h-12 w-12 place-items-center rounded-xl border border-white/15 bg-white/10 shadow-inner">
                       <Mail className="h-6 w-6" />
                     </span>
-                    <span className="rounded-full border border-amber-100/25 bg-amber-200/15 px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-amber-50">{!permissoesCarregadas ? "Verificando acesso" : moduloPermitido("oficios") ? "Em manutenção" : "Acesso restrito"}</span>
+                    <span className="rounded-full border border-rose-100/25 bg-rose-200/15 px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-rose-50">{!permissoesCarregadas ? "Verificando acesso" : moduloPermitido("oficios") ? "Em manutenção" : "Acesso restrito"}</span>
                   </div>
                   <div className="mt-8">
                     <div className="text-[11px] font-semibold uppercase tracking-[0.2em] text-violet-100/70">GESTÃO DE DOCUMENTOS</div>
@@ -938,9 +938,9 @@ export function Painel({ nome, userId }: { nome?: string | null; userId: string 
                 type="button"
                 disabled
                 aria-disabled="true"
-                aria-label="Emendas Parlamentares — indisponível, em manutenção"
-                title="Módulo indisponível — em manutenção"
-                className="group relative isolate min-h-[265px] cursor-not-allowed overflow-hidden rounded-2xl border border-amber-200/20 bg-gradient-to-br from-[#493c25] via-[#72572c] to-[#92783f] p-6 text-left text-white opacity-90 shadow-lg"
+                aria-label="Emendas Parlamentares — em manutenção"
+                title="Módulo em manutenção"
+                className="group relative isolate min-h-[265px] cursor-not-allowed overflow-hidden rounded-2xl border border-rose-200/20 bg-gradient-to-br from-[#4b292e] via-[#793b43] to-[#a65355] p-6 text-left text-white opacity-90 shadow-lg"
               >
                 <div className="pointer-events-none absolute -right-12 -top-12 h-48 w-48 rounded-full border border-white/10 bg-white/[0.05]" />
                 <div className="pointer-events-none absolute -bottom-16 right-14 h-40 w-40 rounded-full border border-white/10" />
@@ -951,18 +951,18 @@ export function Painel({ nome, userId }: { nome?: string | null; userId: string 
                       <Landmark className="h-6 w-6" />
                     </span>
                     <span className="rounded-full border border-amber-100/25 bg-amber-200/15 px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-amber-50">
-                      Indisponível · Em manutenção
+                      EM MANUTENÇÃO
                     </span>
                   </div>
                   <div className="mt-8">
-                    <div className="text-[11px] font-semibold uppercase tracking-[0.2em] text-amber-100/70">EMENDAS</div>
+                    <div className="text-[11px] font-semibold uppercase tracking-[0.2em] text-rose-100/75">EMENDAS</div>
                     <h3 className="mt-1 text-2xl font-semibold tracking-tight">Emendas Parlamentares</h3>
                     <p className="mt-2 max-w-sm text-sm leading-relaxed text-amber-50/80">
-                      Módulo indisponível no momento. Em manutenção.
+                      Módulo temporariamente indisponível durante a manutenção.
                     </p>
                   </div>
                   <div className="mt-auto flex items-center gap-2 pt-6 text-sm font-semibold text-white/75">
-                    <Construction className="h-4 w-4" /> Acesso temporariamente indisponível
+                    <Construction className="h-4 w-4" /> EM MANUTENÇÃO
                   </div>
                 </div>
               </button>
