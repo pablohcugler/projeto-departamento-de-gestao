@@ -11,7 +11,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { toast } from "sonner";
 import { Anexos } from "./Anexos";
 import { brasaoMunicipio } from "@/lib/brasao";
-import { AlertTriangle, ArrowLeft, FileText, LogOut, UserPlus, FileUp, Pencil, Plus, Tags, Trash2, X, CircleUserRound, MessageSquareText, ClipboardList, ChartNoAxesCombined, Home, ArrowUpRight, FileCheck2, Construction, Wallet, History, Mail, LockKeyhole, KeyRound } from "lucide-react";
+import { AlertTriangle, ArrowLeft, FileText, LogOut, UserPlus, FileUp, Pencil, Plus, Tags, Trash2, X, CircleUserRound, MessageSquareText, ClipboardList, ChartNoAxesCombined, Home, ArrowUpRight, FileCheck2, Construction, Wallet, History, Mail, LockKeyhole, KeyRound, Landmark } from "lucide-react";
 import { Contratos } from "./Contratos";
 import { NovoUsuario } from "./NovoUsuario";
 import { ImportarItens } from "./ImportarItens";
@@ -930,6 +930,39 @@ export function Painel({ nome, userId }: { nome?: string | null; userId: string 
                   </div>
                   <div className="mt-auto flex items-center gap-2 pt-6 text-sm font-semibold text-white/90">
                     {!permissoesCarregadas ? "Verificando acesso" : moduloPermitido("oficios") ? "Em manutenção" : "Sem permissão de acesso"}
+                  </div>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                disabled
+                aria-disabled="true"
+                aria-label="Emendas Parlamentares — indisponível, em manutenção"
+                title="Módulo indisponível — em manutenção"
+                className="group relative isolate min-h-[265px] cursor-not-allowed overflow-hidden rounded-2xl border border-amber-200/20 bg-gradient-to-br from-[#493c25] via-[#72572c] to-[#92783f] p-6 text-left text-white opacity-90 shadow-lg"
+              >
+                <div className="pointer-events-none absolute -right-12 -top-12 h-48 w-48 rounded-full border border-white/10 bg-white/[0.05]" />
+                <div className="pointer-events-none absolute -bottom-16 right-14 h-40 w-40 rounded-full border border-white/10" />
+                <Landmark className="pointer-events-none absolute -bottom-6 -right-2 h-40 w-40 text-white/[0.075]" strokeWidth={1} />
+                <div className="relative flex h-full flex-col">
+                  <div className="flex items-start justify-between gap-3">
+                    <span className="grid h-12 w-12 place-items-center rounded-xl border border-white/15 bg-white/10 shadow-inner">
+                      <Landmark className="h-6 w-6" />
+                    </span>
+                    <span className="rounded-full border border-amber-100/25 bg-amber-200/15 px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-amber-50">
+                      Indisponível · Em manutenção
+                    </span>
+                  </div>
+                  <div className="mt-8">
+                    <div className="text-[11px] font-semibold uppercase tracking-[0.2em] text-amber-100/70">EMENDAS</div>
+                    <h3 className="mt-1 text-2xl font-semibold tracking-tight">Emendas Parlamentares</h3>
+                    <p className="mt-2 max-w-sm text-sm leading-relaxed text-amber-50/80">
+                      Módulo indisponível no momento. Em manutenção.
+                    </p>
+                  </div>
+                  <div className="mt-auto flex items-center gap-2 pt-6 text-sm font-semibold text-white/75">
+                    <Construction className="h-4 w-4" /> Acesso temporariamente indisponível
                   </div>
                 </div>
               </button>
