@@ -14,6 +14,37 @@ export type Database = {
   }
   public: {
     Tables: {
+      adiantamento_motoristas: {
+        Row: {
+          ativo: boolean
+          cpf: string | null
+          created_at: string
+          id: string
+          nome: string
+          updated_at: string
+          user_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          ativo?: boolean
+          cpf?: string | null
+          created_at?: string
+          id?: string
+          nome: string
+          updated_at?: string
+          user_id?: string | null
+        }
+        Update: {
+          ativo?: boolean
+          cpf?: string | null
+          created_at?: string
+          id?: string
+          nome?: string
+          updated_at?: string
+          user_id?: string | null
+        }
+        Relationships: []
+      }
       adiantamento_nota_documentos: {
         Row: {
           adiantamento_id: string
@@ -26,6 +57,7 @@ export type Database = {
           nota_id: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           adiantamento_id: string
           arquivo_caminho: string
@@ -72,36 +104,37 @@ export type Database = {
           arquivo_mime_type: string | null
           arquivo_nome: string | null
           arquivo_tamanho_bytes: number | null
+          cidade_destino: string | null
           created_at: string
           data_nota: string
           descricao: string
           fornecedor: string
           id: string
           justificativa: string
-          motorista_id: string | null
-          cidade_destino: string | null
-          km_saida: number | null
           km_retorno: number | null
+          km_saida: number | null
+          motorista_id: string | null
           numero_nota: string
           user_id: string
           valor_despesa: number | null
         }
+        ComputedFields: never
         Insert: {
           adiantamento_id: string
           arquivo_caminho?: string | null
           arquivo_mime_type?: string | null
           arquivo_nome?: string | null
           arquivo_tamanho_bytes?: number | null
+          cidade_destino?: string | null
           created_at?: string
           data_nota: string
           descricao: string
           fornecedor: string
           id?: string
           justificativa?: string
-          motorista_id?: string | null
-          cidade_destino?: string | null
-          km_saida?: number | null
           km_retorno?: number | null
+          km_saida?: number | null
+          motorista_id?: string | null
           numero_nota: string
           user_id?: string
           valor_despesa?: number | null
@@ -112,16 +145,16 @@ export type Database = {
           arquivo_mime_type?: string | null
           arquivo_nome?: string | null
           arquivo_tamanho_bytes?: number | null
+          cidade_destino?: string | null
           created_at?: string
           data_nota?: string
           descricao?: string
           fornecedor?: string
           id?: string
           justificativa?: string
-          motorista_id?: string | null
-          cidade_destino?: string | null
-          km_saida?: number | null
           km_retorno?: number | null
+          km_saida?: number | null
+          motorista_id?: string | null
           numero_nota?: string
           user_id?: string
           valor_despesa?: number | null
@@ -156,6 +189,7 @@ export type Database = {
           tipo: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           adiantamento_id: string
           arquivo_caminho: string
@@ -206,6 +240,7 @@ export type Database = {
           reaberto_em: string
           reaberto_por: string
         }
+        ComputedFields: never
         Insert: {
           adiantamento_id: string
           created_at?: string
@@ -232,36 +267,6 @@ export type Database = {
           },
         ]
       }
-      adiantamento_motoristas: {
-        Row: {
-          id: string
-          nome: string
-          cpf: string | null
-          ativo: boolean
-          user_id: string | null
-          created_at: string
-          updated_at: string
-        }
-        Insert: {
-          id?: string
-          nome: string
-          cpf?: string | null
-          ativo?: boolean
-          user_id?: string | null
-          created_at?: string
-          updated_at?: string
-        }
-        Update: {
-          id?: string
-          nome?: string
-          cpf?: string | null
-          ativo?: boolean
-          user_id?: string | null
-          created_at?: string
-          updated_at?: string
-        }
-        Relationships: []
-      }
       adiantamentos: {
         Row: {
           created_at: string
@@ -269,8 +274,8 @@ export type Database = {
           data_vencimento: string
           finalizado: boolean
           finalizado_em: string | null
-          modalidade: "convencional" | "diaria_motoristas"
           id: string
+          modalidade: string
           numero_empenho: string
           periodo_aplicacao_dias: number
           processo_1doc: string
@@ -278,14 +283,15 @@ export type Database = {
           user_id: string
           valor_recebido: number | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           data_recebimento: string
           data_vencimento: string
           finalizado?: boolean
           finalizado_em?: string | null
-          modalidade?: "convencional" | "diaria_motoristas"
           id?: string
+          modalidade?: string
           numero_empenho: string
           periodo_aplicacao_dias: number
           processo_1doc: string
@@ -299,8 +305,8 @@ export type Database = {
           data_vencimento?: string
           finalizado?: boolean
           finalizado_em?: string | null
-          modalidade?: "convencional" | "diaria_motoristas"
           id?: string
+          modalidade?: string
           numero_empenho?: string
           periodo_aplicacao_dias?: number
           processo_1doc?: string
@@ -329,6 +335,7 @@ export type Database = {
           tipo_doc: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           caminho: string
           created_at?: string
@@ -368,6 +375,7 @@ export type Database = {
           unidade: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           ata_id: string
           codigo_item?: string | null
@@ -376,7 +384,7 @@ export type Database = {
           descricao: string
           fornecedor?: string | null
           id?: string
-          preco_total?: number | null
+          preco_total?: never
           preco_unitario?: number
           quantidade?: number
           saldo_atualizado_em?: string | null
@@ -392,7 +400,7 @@ export type Database = {
           descricao?: string
           fornecedor?: string | null
           id?: string
-          preco_total?: number | null
+          preco_total?: never
           preco_unitario?: number
           quantidade?: number
           saldo_atualizado_em?: string | null
@@ -432,6 +440,7 @@ export type Database = {
           situacao_cadastro: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           classificacao_id?: string | null
           created_at?: string
@@ -499,6 +508,7 @@ export type Database = {
           setor_id: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -528,19 +538,20 @@ export type Database = {
           atualizado_em: string
           atualizado_por: string | null
           chave: string
-          valor: Json
+          valor: NonNullable<Json>
         }
+        ComputedFields: never
         Insert: {
           atualizado_em?: string
           atualizado_por?: string | null
           chave: string
-          valor?: Json
+          valor?: NonNullable<Json>
         }
         Update: {
           atualizado_em?: string
           atualizado_por?: string | null
           chave?: string
-          valor?: Json
+          valor?: NonNullable<Json>
         }
         Relationships: []
       }
@@ -564,6 +575,7 @@ export type Database = {
           user_id: string
           valor: number | null
         }
+        ComputedFields: never
         Insert: {
           classificacao_id?: string | null
           contratado?: string | null
@@ -635,6 +647,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           app_version?: string
           categoria: string
@@ -667,24 +680,50 @@ export type Database = {
         }
         Relationships: []
       }
+      login_cpf_rate_limits: {
+        Row: {
+          attempts: number
+          blocked_until: string | null
+          identifier: string
+          updated_at: string
+          window_started_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          attempts?: number
+          blocked_until?: string | null
+          identifier: string
+          updated_at?: string
+          window_started_at?: string
+        }
+        Update: {
+          attempts?: number
+          blocked_until?: string | null
+          identifier?: string
+          updated_at?: string
+          window_started_at?: string
+        }
+        Relationships: []
+      }
       pedidos: {
         Row: {
           ata_id: string
           created_at: string
           data_saldo: string
           id: string
-          itens: Json
+          itens: NonNullable<Json>
           justificativa: string
           setor_id: string
           total: number
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           ata_id: string
           created_at?: string
           data_saldo: string
           id?: string
-          itens: Json
+          itens: NonNullable<Json>
           justificativa: string
           setor_id: string
           total: number
@@ -695,7 +734,7 @@ export type Database = {
           created_at?: string
           data_saldo?: string
           id?: string
-          itens?: Json
+          itens?: NonNullable<Json>
           justificativa?: string
           setor_id?: string
           total?: number
@@ -721,25 +760,26 @@ export type Database = {
       setor_permissoes_modulos: {
         Row: {
           id: string
-          setor_id: string
           modulo: string
           permitido: boolean
+          setor_id: string
           updated_at: string
           updated_by: string | null
         }
+        ComputedFields: never
         Insert: {
           id?: string
-          setor_id: string
           modulo: string
           permitido?: boolean
+          setor_id: string
           updated_at?: string
           updated_by?: string | null
         }
         Update: {
           id?: string
-          setor_id?: string
           modulo?: string
           permitido?: boolean
+          setor_id?: string
           updated_at?: string
           updated_by?: string | null
         }
@@ -762,6 +802,7 @@ export type Database = {
           nome: string
           parent_id: string | null
         }
+        ComputedFields: never
         Insert: {
           acesso_global?: boolean
           ativo?: boolean
@@ -797,6 +838,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           cpf?: string | null
           created_at?: string
@@ -829,6 +871,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           id?: string
           role: Database["public"]["Enums"]["app_role"]
@@ -850,8 +893,14 @@ export type Database = {
         Args: { p_ata_id: string; p_data_relatorio: string; p_saldos: Json }
         Returns: number
       }
-      current_user_setor_id: { Args: never; Returns: string }
-      excluir_adiantamento: { Args: { p_adiantamento_id: string }; Returns: undefined }
+      current_user_setor_id: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      excluir_adiantamento: {
+        Args: { p_adiantamento_id: string }
+        Returns: undefined
+      }
       finalizar_adiantamento: {
         Args: { p_adiantamento_id: string }
         Returns: Json
@@ -864,22 +913,26 @@ export type Database = {
         Returns: boolean
       }
       is_team_member: { Args: { _user_id: string }; Returns: boolean }
+      login_cpf_rate_limit: {
+        Args: { p_keys: string[]; p_mode?: string }
+        Returns: boolean
+      }
       reabrir_adiantamento: {
         Args: { p_adiantamento_id: string }
         Returns: Json
       }
       registrar_cpf_usuario: { Args: { p_cpf: string }; Returns: boolean }
       usuario_ativo: { Args: { p_user_id?: string }; Returns: boolean }
-      usuario_pode_acessar_modulo: {
-        Args: { p_modulo: string }
-        Returns: boolean
-      }
       usuario_pode_acessar_adiantamento: {
         Args: { p_adiantamento_id: string }
         Returns: boolean
       }
       usuario_pode_acessar_arquivo_anexo: {
         Args: { p_caminho: string }
+        Returns: boolean
+      }
+      usuario_pode_acessar_modulo: {
+        Args: { p_modulo: string }
         Returns: boolean
       }
       usuario_pode_acessar_referencia: {
