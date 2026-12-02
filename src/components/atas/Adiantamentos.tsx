@@ -81,8 +81,8 @@ function kmBR(valor: number | null | undefined): string {
 }
 
 function lerQuilometragem(valor: string): number | null {
-  const normalizado = valor.trim().replace(/\\s/g, "").replace(/\\./g, "");
-  if (!/^\\d+$/.test(normalizado)) return null;
+  const normalizado = valor.trim().replace(/\s/g, "").replace(/\./g, "");
+  if (!/^\d+$/.test(normalizado)) return null;
   const numero = Number(normalizado);
   return Number.isSafeInteger(numero) && numero >= 0 ? numero : null;
 }
@@ -721,7 +721,7 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
     setAnexandoNotaId(null);
     setNotaParaAnexar(null);
     if (inputAnexoPosterior.current) inputAnexoPosterior.current.value = "";
-    toast.success("Nota fiscal/cupom anexado à despesa.");
+    toast.success(processoSelecionado.modalidade === "diaria_motoristas" ? "Comprovante da diária anexado." : "Nota fiscal/cupom anexado à despesa.");
     await qc.invalidateQueries({ queryKey: ["adiantamento-notas", processoSelecionado.id] });
   }
 
@@ -2312,8 +2312,8 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
                     <div className="space-y-1.5">
                       <Label htmlFor="diaria-km-retorno">KM de retorno (volta) *</Label>
                       <Input id="diaria-km-retorno" type="text" inputMode="numeric" value={kmRetorno} onChange={(e) => setKmRetorno(e.target.value.replace(/[^0-9.]/g, ""))} placeholder="Ex.: 90.928" required />
-                      {kmSaida && kmRetorno && Number(kmRetorno) > Number(kmSaida) && (
-                        <p className="text-xs text-muted-foreground">Distância percorrida: {kmBR(Number(kmRetorno) - Number(kmSaida))} km</p>
+                      {kmSaida && kmRetorno && (lerQuilometragem(kmRetorno) ?? 0) > (lerQuilometragem(kmSaida) ?? 0) && (
+                        <p className="text-xs text-muted-foreground">Distância percorrida: {kmBR((lerQuilometragem(kmRetorno) ?? 0) - (lerQuilometragem(kmSaida) ?? 0))} km</p>
                       )}
                     </div>
                   </>
