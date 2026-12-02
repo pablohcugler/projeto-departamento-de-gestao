@@ -11,16 +11,18 @@ import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import { gerarRelatorioAdiantamento, type AnexoRelatorio } from "@/lib/relatorio-adiantamento";
 import { gerarAnexoIIDespesas, gerarDepositoSaldoRemanescente } from "@/lib/relatorios-prestacao-adiantamento";
+import { gerarAnexoIIDiariasMotoristas, gerarRelatorioKmMotoristas, type LinhaDiariaMotorista } from "@/lib/relatorios-diarias-motoristas";
 import { criarArquivoZip } from "@/lib/zip";
 import {
   AlertTriangle, ArrowLeft, Calculator, CalendarClock, CheckCircle2, CircleDollarSign,
-  FileText, FileImage, Files, Paperclip, Pencil, Plus, RefreshCw, RotateCcw, Search, Settings2, Trash2, Upload, Wallet, X, Download, Archive, Eye, EyeOff,
+  FileText, FileImage, Files, Paperclip, Pencil, Plus, RefreshCw, RotateCcw, Search, Settings2, Trash2, Upload, Wallet, X, Download, Archive, Eye, EyeOff, Users,
 } from "lucide-react";
 
 type Adiantamento = Tables<"adiantamentos">;
 type NotaDespesa = Tables<"adiantamento_notas">;
 type DocumentoComplementar = Tables<"adiantamento_nota_documentos">;
 type ArquivoPrestacao = Tables<"adiantamento_prestacao_arquivos">;
+type Motorista = Tables<"adiantamento_motoristas">;
 
 const LIMITE_ARQUIVO_BYTES = 15 * 1024 * 1024;
 const LIMITE_DOCUMENTOS_COMPLEMENTARES = 20;
@@ -71,6 +73,37 @@ function valorParaInput(valor: number | null | undefined): string {
   return valor === null || valor === undefined
     ? ""
     : Number(valor).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+function kmBR(valor: number | null | undefined): string {
+  if (valor === null || valor === undefined || !Number.isFinite(Number(valor))) return "—";
+  return Math.round(Number(valor)).toLocaleString("pt-BR");
+}
+
+function lerQuilometragem(valor: string): number | null {
+  const normalizado = valor.trim().replace(/\s/g, "").replace(/\./g, "");
+  if (!/^\d+$/.test(normalizado)) return null;
+  const numero = Number(normalizado);
+  return Number.isSafeInteger(numero) && numero >= 0 ? numero : null;
+}
+
+function cpfValido(valor: string): boolean {
+  const cpf = valor.replace(/\D/g, "");
+  if (cpf.length !== 11 || /^(\d)\1{10}$/.test(cpf)) return false;
+  const calcular = (base: string, peso: number) => {
+    let soma = 0;
+    for (const digito of base) soma += Number(digito) * peso--;
+    const resto = (soma * 10) % 11;
+    return resto === 10 ? 0 : resto;
+  };
+  return calcular(cpf.slice(0, 9), 10) === Number(cpf[9])
+    && calcular(cpf.slice(0, 10), 11) === Number(cpf[10]);
+}
+
+function formatarCpf(valor: string | null): string {
+  if (!valor) return "CPF pendente";
+  const cpf = valor.replace(/\D/g, "");
+  return cpf.length === 11 ? cpf.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, "$1.$2.$3-$4") : valor;
 }
 
 function dataHojeLocal(): string {
@@ -140,6 +173,17 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
   const [busca, setBusca] = useState("");
   const [mostrarEncerrados, setMostrarEncerrados] = useState(false);
   const [processoSelecionado, setProcessoSelecionado] = useState<Adiantamento | null>(null);
+  const [modalidadeProcesso, setModalidadeProcesso] = useState<"convencional" | "diaria_motoristas">("convencional");
+  const [dialogMotoristasAberto, setDialogMotoristasAberto] = useState(false);
+  const [dialogEditarMotoristaAberto, setDialogEditarMotoristaAberto] = useState(false);
+  const [motoristaEditando, setMotoristaEditando] = useState<Motorista | null>(null);
+  const [nomeMotorista, setNomeMotorista] = useState("");
+  const [cpfMotorista, setCpfMotorista] = useState("");
+  const [salvandoMotorista, setSalvandoMotorista] = useState(false);
+  const [motoristaId, setMotoristaId] = useState("");
+  const [cidadeDestino, setCidadeDestino] = useState("");
+  const [kmSaida, setKmSaida] = useState("");
+  const [kmRetorno, setKmRetorno] = useState("");
   const [dialogExcluirProcessoAberto, setDialogExcluirProcessoAberto] = useState(false);
   const [senhaExclusaoProcesso, setSenhaExclusaoProcesso] = useState("");
   const [excluindoProcesso, setExcluindoProcesso] = useState(false);
@@ -196,7 +240,6 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
   const [edicaoDataRecebimento, setEdicaoDataRecebimento] = useState("");
   const [edicaoPeriodoAplicacao, setEdicaoPeriodoAplicacao] = useState("");
   const [edicaoNumeroEmpenho, setEdicaoNumeroEmpenho] = useState("");
-  const [edicaoValorRecebido, setEdicaoValorRecebido] = useState("");
 
   const consulta = useQuery({
     queryKey: ["adiantamentos"],
@@ -207,6 +250,22 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
         .order("data_vencimento", { ascending: true });
       if (error) throw error;
       return data as Adiantamento[];
+    },
+  });
+
+  const motoristasQ = useQuery({
+    queryKey: ["adiantamento-motoristas"],
+    enabled: dialogMotoristasAberto
+      || modalidadeProcesso === "diaria_motoristas"
+      || processoSelecionado?.modalidade === "diaria_motoristas",
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("adiantamento_motoristas")
+        .select("*")
+        .eq("ativo", true)
+        .order("nome", { ascending: true });
+      if (error) throw error;
+      return data as Motorista[];
     },
   });
 
@@ -294,12 +353,57 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
   const dias = Number(periodoAplicacao);
   const dataVencimento = somarDias(dataRecebimento, dias);
 
+  function abrirCadastroMotorista(motorista?: Motorista) {
+    setMotoristaEditando(motorista ?? null);
+    setNomeMotorista(motorista?.nome ?? "");
+    setCpfMotorista(motorista?.cpf ?? "");
+    setDialogMotoristasAberto(false);
+    setDialogEditarMotoristaAberto(true);
+  }
+
+  async function salvarMotorista(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const cpf = cpfMotorista.replace(/\D/g, "");
+    if (!nomeMotorista.trim()) {
+      toast.error("Informe o nome completo do motorista.");
+      return;
+    }
+    if (!cpfValido(cpf)) {
+      toast.error("Informe um CPF válido com 11 dígitos.");
+      return;
+    }
+    setSalvandoMotorista(true);
+    const payload = {
+      nome: nomeMotorista.trim().replace(/\s+/g, " ").toLocaleUpperCase("pt-BR"),
+      cpf,
+      updated_at: new Date().toISOString(),
+    };
+    const resultado = motoristaEditando
+      ? await supabase.from("adiantamento_motoristas").update(payload).eq("id", motoristaEditando.id)
+      : await supabase.from("adiantamento_motoristas").insert(payload);
+    setSalvandoMotorista(false);
+    if (resultado.error) {
+      toast.error(resultado.error.message.toLowerCase().includes("unique")
+        ? "Já existe um motorista cadastrado com esse nome ou CPF."
+        : "Não foi possível salvar o motorista: " + resultado.error.message);
+      return;
+    }
+    toast.success(motoristaEditando ? "Cadastro do motorista atualizado." : "Motorista cadastrado.");
+    setDialogEditarMotoristaAberto(false);
+    setMotoristaEditando(null);
+    setNomeMotorista("");
+    setCpfMotorista("");
+    await qc.invalidateQueries({ queryKey: ["adiantamento-motoristas"] });
+    setDialogMotoristasAberto(true);
+  }
+
   function limparFormularioProcesso() {
     setProcesso1Doc("");
     setDataRecebimento("");
     setPeriodoAplicacao("");
     setNumeroEmpenho("");
     setValorRecebidoProcesso("");
+    setModalidadeProcesso("convencional");
   }
 
   function fecharDialogProcesso() {
@@ -324,6 +428,7 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
       data_vencimento: dataVencimento,
       numero_empenho: numeroEmpenho.trim(),
       valor_recebido: valorRecebidoNovo,
+      ...(modalidadeProcesso === "diaria_motoristas" ? { modalidade: "diaria_motoristas" as const } : {}),
     });
     setSalvando(false);
 
@@ -406,6 +511,10 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
       return;
     }
     setValorDespesa("");
+    setMotoristaId("");
+    setCidadeDestino("");
+    setKmSaida("");
+    setKmRetorno("");
     setDialogNotaAberto(true);
   }
 
@@ -418,6 +527,10 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
     setArquivoNota(null);
     setArquivosComplementares([]);
     setValorDespesa("");
+    setMotoristaId("");
+    setCidadeDestino("");
+    setKmSaida("");
+    setKmRetorno("");
     if (inputArquivo.current) inputArquivo.current.value = "";
     if (inputDocumentosComplementares.current) inputDocumentosComplementares.current.value = "";
   }
@@ -610,22 +723,51 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
     setAnexandoNotaId(null);
     setNotaParaAnexar(null);
     if (inputAnexoPosterior.current) inputAnexoPosterior.current.value = "";
-    toast.success("Nota fiscal/cupom anexado à despesa.");
+    toast.success(processoSelecionado.modalidade === "diaria_motoristas" ? "Comprovante da diária anexado." : "Nota fiscal/cupom anexado à despesa.");
     await qc.invalidateQueries({ queryKey: ["adiantamento-notas", processoSelecionado.id] });
   }
 
   async function salvarNota(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!processoSelecionado) return;
+    const diariaMotorista = processoSelecionado.modalidade === "diaria_motoristas";
     const valorDespesaNumerico = lerValorMonetario(valorDespesa);
-    if (!numeroNota.trim() || !dataNota || !fornecedor.trim() || !descricaoNota.trim() || !justificativaNota.trim()) {
+    const motorista = motoristasQ.data?.find((item) => item.id === motoristaId);
+    const kmSaidaNumerico = lerQuilometragem(kmSaida) ?? NaN;
+    const kmRetornoNumerico = lerQuilometragem(kmRetorno) ?? NaN;
+    if (!dataNota) {
+      toast.error("Informe a data da diária.");
+      return;
+    }
+    if (diariaMotorista) {
+      if (!motorista) {
+        toast.error("Selecione um motorista cadastrado.");
+        return;
+      }
+      if (!cidadeDestino.trim()) {
+        toast.error("Informe a cidade de destino.");
+        return;
+      }
+      if (!Number.isSafeInteger(kmSaidaNumerico) || !Number.isSafeInteger(kmRetornoNumerico)
+        || kmSaidaNumerico < 0 || kmRetornoNumerico <= kmSaidaNumerico) {
+        toast.error("Informe a quilometragem de saída e de retorno. O KM de retorno deve ser maior que o de saída.");
+        return;
+      }
+    } else if (!numeroNota.trim() || !fornecedor.trim() || !descricaoNota.trim() || !justificativaNota.trim()) {
       toast.error("Preencha o número, data, fornecedor, descrição e justificativa da despesa.");
       return;
     }
     if (valorDespesaNumerico === null) {
-      toast.error("Informe um valor de despesa válido, maior que zero.");
+      toast.error(diariaMotorista ? "Informe um valor de diária válido, maior que zero." : "Informe um valor de despesa válido, maior que zero.");
       return;
     }
+    const proximoNumeroDiaria = Math.max(0, ...(notasQ.data ?? []).map((item) => Number(item.numero_nota) || 0)) + 1;
+    const numeroNotaSalvar = diariaMotorista ? String(proximoNumeroDiaria) : numeroNota.trim();
+    const fornecedorSalvar = diariaMotorista ? motorista!.nome : fornecedor.trim();
+    const descricaoSalvar = diariaMotorista ? "DIÁRIA DE MOTORISTA" : descricaoNota.trim();
+    const justificativaSalvar = diariaMotorista
+      ? `Destino: ${cidadeDestino.trim()}. KM saída: ${kmBR(kmSaidaNumerico)}. KM retorno: ${kmBR(kmRetornoNumerico)}.`
+      : justificativaNota.trim();
     if (arquivoNota) {
       const erroArquivo = validarArquivo(arquivoNota);
       if (erroArquivo) {
@@ -660,12 +802,18 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
       const { error } = await supabase.from("adiantamento_notas").insert({
         id: notaId,
         adiantamento_id: processoSelecionado.id,
-        numero_nota: numeroNota.trim(),
+        numero_nota: numeroNotaSalvar,
         data_nota: dataNota,
-        fornecedor: fornecedor.trim(),
-        descricao: descricaoNota.trim(),
-        justificativa: justificativaNota.trim(),
+        fornecedor: fornecedorSalvar,
+        descricao: descricaoSalvar,
+        justificativa: justificativaSalvar,
         valor_despesa: valorDespesaNumerico,
+        ...(diariaMotorista ? {
+          motorista_id: motorista!.id,
+          cidade_destino: cidadeDestino.trim(),
+          km_saida: kmSaidaNumerico,
+          km_retorno: kmRetornoNumerico,
+        } : {}),
         arquivo_nome: arquivoNota?.name ?? null,
         arquivo_caminho: caminhoArquivo,
         arquivo_mime_type: mimeArquivo,
@@ -718,9 +866,11 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
         }
       }
 
-      toast.success(arquivosComplementares.length > 0
-        ? `Nota cadastrada com ${arquivosComplementares.length} documento(s) complementar(es).`
-        : "Nota de despesa cadastrada com sucesso.");
+      toast.success(diariaMotorista
+        ? `Diária de ${motorista!.nome} cadastrada com sucesso.`
+        : arquivosComplementares.length > 0
+          ? `Nota cadastrada com ${arquivosComplementares.length} documento(s) complementar(es).`
+          : "Nota de despesa cadastrada com sucesso.");
       setDialogNotaAberto(false);
       limparFormularioNota();
       await Promise.all([
@@ -895,6 +1045,7 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
       if (arquivosResult.error) throw arquivosResult.error;
       const notasAtuais = notasResult.data ?? [];
       const docsAtuais = docsResult.data ?? [];
+      const diariaMotorista = processoGeracao.modalidade === "diaria_motoristas";
       let arquivosAtuais = arquivosResult.data ?? [];
       const totalDespesas = notasAtuais.reduce((sum, nota) => sum + (Number(nota.valor_despesa) || 0), 0);
       const recebido = Number(processoGeracao.valor_recebido) || 0;
@@ -981,9 +1132,14 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
 
       // Primeira etapa: gerar e registrar o ANEXO II e todos os relatórios individuais,
       // mesmo quando houver saldo a devolver. O comprovante só é exigido para o depósito e ZIP final.
-      let arquivosBase = arquivosAtuais.filter((item) => item.tipo === "anexo_ii" || item.tipo === "relatorio_nota");
+      let arquivosBase = arquivosAtuais.filter((item) =>
+        item.tipo === "anexo_ii"
+        || item.tipo === "relatorio_nota"
+        || (diariaMotorista && item.tipo === "relatorio_km")
+      );
       const baseCompleta = arquivosBase.some((item) => item.tipo === "anexo_ii")
-        && notasAtuais.every((nota) => arquivosBase.some((item) => item.tipo === "relatorio_nota" && item.nota_id === nota.id));
+        && notasAtuais.every((nota) => arquivosBase.some((item) => item.tipo === "relatorio_nota" && item.nota_id === nota.id))
+        && (!diariaMotorista || arquivosBase.some((item) => item.tipo === "relatorio_km"));
 
       if (!baseCompleta) {
         if (arquivosBase.length > 0) {
@@ -1033,22 +1189,51 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
           await enviarPdf(nomeNota, pdf, "relatorio_nota", nota.id);
         }
 
-        const anexoII = await gerarAnexoIIDespesas({
-          processo_1doc: processoGeracao.processo_1doc,
-          numero_empenho: processoGeracao.numero_empenho,
-          data_recebimento: processoGeracao.data_recebimento,
-          data_vencimento: processoGeracao.data_vencimento,
-          valor_recebido: recebido,
-          despesas: notasAtuais.map((nota, index) => ({
-            numero: index + 1,
-            numero_nota: nota.numero_nota,
-            data_nota: nota.data_nota,
-            fornecedor: nota.fornecedor,
-            descricao: nota.descricao,
-            valor_despesa: Number(nota.valor_despesa) || 0,
-          })),
-        });
-        await enviarPdf("ANEXO II - RELATORIO DE DESPESAS.pdf", anexoII, "anexo_ii");
+        if (diariaMotorista) {
+          const linhasDiarias: LinhaDiariaMotorista[] = notasAtuais.map((nota, index) => {
+            const condutor = nota.fornecedor || null;
+            if (!condutor || !nota.cidade_destino || nota.km_saida === null || nota.km_retorno === null) {
+              throw new Error("Há uma diária sem motorista, destino ou quilometragem completa. Reabra o processo e corrija o lançamento.");
+            }
+            return {
+              data: nota.data_nota,
+              numero: index + 1,
+              condutor,
+              destino: nota.cidade_destino,
+              km_saida: Number(nota.km_saida),
+              km_retorno: Number(nota.km_retorno),
+              valor_diaria: Number(nota.valor_despesa) || 0,
+            };
+          });
+          const dadosDiarias = {
+            processo_1doc: processoGeracao.processo_1doc,
+            numero_empenho: processoGeracao.numero_empenho,
+            data_recebimento: processoGeracao.data_recebimento,
+            data_vencimento: processoGeracao.data_vencimento,
+            linhas: linhasDiarias,
+          };
+          const anexoII = await gerarAnexoIIDiariasMotoristas(dadosDiarias);
+          await enviarPdf("ANEXO II - DIARIAS DE MOTORISTAS.pdf", anexoII, "anexo_ii");
+          const relatorioKm = await gerarRelatorioKmMotoristas(dadosDiarias);
+          await enviarPdf("KMS RODADOS NO PERIODO.pdf", relatorioKm, "relatorio_km");
+        } else {
+          const anexoII = await gerarAnexoIIDespesas({
+            processo_1doc: processoGeracao.processo_1doc,
+            numero_empenho: processoGeracao.numero_empenho,
+            data_recebimento: processoGeracao.data_recebimento,
+            data_vencimento: processoGeracao.data_vencimento,
+            valor_recebido: recebido,
+            despesas: notasAtuais.map((nota, index) => ({
+              numero: index + 1,
+              numero_nota: nota.numero_nota,
+              data_nota: nota.data_nota,
+              fornecedor: nota.fornecedor,
+              descricao: nota.descricao,
+              valor_despesa: Number(nota.valor_despesa) || 0,
+            })),
+          });
+          await enviarPdf("ANEXO II - RELATORIO DE DESPESAS.pdf", anexoII, "anexo_ii");
+        }
 
         const { error: baseInsertError } = await supabase.from("adiantamento_prestacao_arquivos").insert(registros);
         if (baseInsertError) throw new Error("Os relatórios foram preparados, mas não foi possível registrá-los no banco: " + baseInsertError.message);
@@ -1067,6 +1252,11 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
         const anexoExistente = arquivosBase.find((item) => item.tipo === "anexo_ii");
         if (!anexoExistente) throw new Error("ANEXO II não localizado entre os arquivos gerados.");
         await baixarPdfGerado(anexoExistente);
+        if (diariaMotorista) {
+          const kmExistente = arquivosBase.find((item) => item.tipo === "relatorio_km");
+          if (!kmExistente) throw new Error("Relatório de quilometragem não localizado entre os arquivos gerados.");
+          await baixarPdfGerado(kmExistente);
+        }
       }
 
       // Havendo devolução, a primeira etapa termina aqui. Exibe os PDFs-base e
@@ -1111,15 +1301,16 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
 
       const ordemTipoZip = (name: string) => {
         if (name.toUpperCase().startsWith("ANEXO II")) return 0;
-        if (name.toUpperCase().startsWith("DEPOSITO")) return 1;
-        if (/^\d+\s*-/.test(name)) return 2;
-        return 3;
+        if (name.toUpperCase().startsWith("KMS RODADOS")) return 1;
+        if (name.toUpperCase().startsWith("DEPOSITO")) return 2;
+        if (/^\d+\s*-/.test(name)) return 3;
+        return 4;
       };
       const ordemZip = [...entries].sort((a, b) => {
         const categoriaA = ordemTipoZip(a.name);
         const categoriaB = ordemTipoZip(b.name);
         if (categoriaA !== categoriaB) return categoriaA - categoriaB;
-        if (categoriaA === 2) {
+        if (categoriaA === 3) {
           const sequenciaA = Number(a.name.match(/^(\d+)\s*-/)?.[1] ?? 0);
           const sequenciaB = Number(b.name.match(/^(\d+)\s*-/)?.[1] ?? 0);
           return sequenciaA - sequenciaB;
@@ -1199,8 +1390,9 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
 
       const ordemTipoArquivoZip: Record<string, number> = {
         anexo_ii: 0,
-        deposito_saldo: 1,
-        relatorio_nota: 2,
+        relatorio_km: 1,
+        deposito_saldo: 2,
+        relatorio_nota: 3,
       };
       const arquivosOrdenados = [...arquivos].sort((a, b) => {
         const tipoA = String(a.tipo ?? "").trim().toLowerCase();
@@ -1259,7 +1451,12 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
     }
     const notasSemComprovante = (notasParaConferir.data ?? []).filter((nota) => !nota.arquivo_caminho);
     if (notasSemComprovante.length > 0) {
-      toast.error(`Não é possível encerrar o adiantamento. Anexe a nota fiscal ou o cupom de: ${notasSemComprovante.map((nota) => `nota nº ${nota.numero_nota} — ${nota.fornecedor}`).join("; ")}.`);
+      const pendencias = notasSemComprovante.map((nota) =>
+        processoSelecionado.modalidade === "diaria_motoristas"
+          ? `diária nº ${nota.numero_nota} — ${nota.fornecedor}`
+          : `nota nº ${nota.numero_nota} — ${nota.fornecedor}`
+      );
+      toast.error(`Não é possível encerrar o adiantamento. Anexe o comprovante de: ${pendencias.join("; ")}.`);
       return;
     }
     const anexosParaConferir = [
@@ -1390,7 +1587,6 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
     setEdicaoDataRecebimento(processoSelecionado.data_recebimento);
     setEdicaoPeriodoAplicacao(String(processoSelecionado.periodo_aplicacao_dias));
     setEdicaoNumeroEmpenho(processoSelecionado.numero_empenho);
-    setEdicaoValorRecebido(valorParaInput(processoSelecionado.valor_recebido));
     setDialogEditarProcessoAberto(true);
   }
 
@@ -1399,10 +1595,9 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
     if (!processoSelecionado || processoSelecionado.finalizado || salvandoEdicaoProcesso) return;
     const periodo = Number(edicaoPeriodoAplicacao);
     const vencimento = somarDias(edicaoDataRecebimento, periodo);
-    const valor = lerValorMonetario(edicaoValorRecebido);
     if (!edicaoProcesso1Doc.trim() || !edicaoDataRecebimento
       || !Number.isInteger(periodo) || periodo <= 0 || !vencimento
-      || !edicaoNumeroEmpenho.trim() || valor === null) {
+      || !edicaoNumeroEmpenho.trim()) {
       toast.error("Preencha todos os dados do processo com valores válidos.");
       return;
     }
@@ -1416,7 +1611,6 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
         periodo_aplicacao_dias: periodo,
         data_vencimento: vencimento,
         numero_empenho: edicaoNumeroEmpenho.trim(),
-        valor_recebido: valor,
       })
       .eq("id", processoSelecionado.id);
     setSalvandoEdicaoProcesso(false);
@@ -1433,7 +1627,6 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
       periodo_aplicacao_dias: periodo,
       data_vencimento: vencimento,
       numero_empenho: edicaoNumeroEmpenho.trim(),
-      valor_recebido: valor,
     });
     setDialogEditarProcessoAberto(false);
     toast.success("Dados do adiantamento atualizados.");
@@ -1578,8 +1771,9 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
     // independentemente do tipo que tenha sido gravado no metadado.
     const ordemTipoArquivo: Record<string, number> = {
       anexo_ii: 0,
-      deposito_saldo: 1,
-      relatorio_nota: 2,
+      relatorio_km: 1,
+      deposito_saldo: 2,
+      relatorio_nota: 3,
     };
     const arquivosPrestacaoVisiveis = arquivosPrestacao
       .filter((arquivo) => !ehComprovanteDevolucao(arquivo) && !ehArquivoZipPrestacao(arquivo))
@@ -1599,7 +1793,8 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
     const comprovanteSalvo = arquivosPrestacao.find(ehComprovanteDevolucao);
     const prestacaoGerada = arquivosPrestacao.some((arquivo) => arquivo.tipo === "pacote_zip");
     const relatoriosIniciaisGerados = arquivosPrestacao.some((arquivo) => arquivo.tipo === "anexo_ii")
-      && notas.every((nota) => arquivosPrestacao.some((arquivo) => arquivo.tipo === "relatorio_nota" && arquivo.nota_id === nota.id));
+      && notas.every((nota) => arquivosPrestacao.some((arquivo) => arquivo.tipo === "relatorio_nota" && arquivo.nota_id === nota.id))
+      && (processoSelecionado.modalidade !== "diaria_motoristas" || arquivosPrestacao.some((arquivo) => arquivo.tipo === "relatorio_km"));
     const valoresPendentes = notas.filter((nota) => nota.valor_despesa === null || nota.valor_despesa <= 0);
     const totalDespesas = notas.reduce((total, nota) => total + (Number(nota.valor_despesa) || 0), 0);
     const valorRecebidoAtual = processoSelecionado.valor_recebido;
@@ -1632,7 +1827,10 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
             </Button>
             <div className="min-w-0">
               <div className="app-eyebrow">PROCESSO DE ADIANTAMENTO</div>
-              <h2 className="app-page-title">{processoSelecionado.processo_1doc}</h2>
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="app-page-title">{processoSelecionado.processo_1doc}</h2>
+                {processoSelecionado.modalidade === "diaria_motoristas" && <Badge variant="outline">Diária de motoristas</Badge>}
+              </div>
               <p className="text-sm text-muted-foreground">Empenho nº {processoSelecionado.numero_empenho}</p>
             </div>
           </div>
@@ -1678,7 +1876,7 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
           <div className="rounded-xl border bg-card p-4"><div className="text-sm text-muted-foreground">Data do recebimento</div><div className="mt-2 text-lg font-semibold tabular-nums">{dataBR(processoSelecionado.data_recebimento)}</div></div>
           <div className="rounded-xl border bg-card p-4"><div className="text-sm text-muted-foreground">Período de aplicação</div><div className="mt-2 text-lg font-semibold tabular-nums">{processoSelecionado.periodo_aplicacao_dias} dia(s)</div></div>
           <div className="rounded-xl border bg-card p-4"><div className="text-sm text-muted-foreground">Data do vencimento</div><div className="mt-2 flex items-center gap-2 text-lg font-semibold tabular-nums">{dataBR(processoSelecionado.data_vencimento)}{vencido && <Badge variant="destructive">Vencido</Badge>}</div></div>
-          <div className="rounded-xl border bg-card p-4"><div className="text-sm text-muted-foreground">Notas cadastradas</div><div className="mt-2 text-lg font-semibold tabular-nums">{notas.length}</div></div>
+          <div className="rounded-xl border bg-card p-4"><div className="text-sm text-muted-foreground">{processoSelecionado.modalidade === "diaria_motoristas" ? "Diárias cadastradas" : "Notas cadastradas"}</div><div className="mt-2 text-lg font-semibold tabular-nums">{notas.length}</div></div>
           <div className="rounded-xl border bg-card p-4">
             <div className="text-sm text-muted-foreground">Execução financeira</div>
             <div className="mt-2 space-y-1.5">
@@ -1703,11 +1901,13 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
                 <div className="min-w-0">
                   <h3 className="font-semibold">Relatórios iniciais ainda não gerados</h3>
                   <p className="text-sm text-muted-foreground">
-                    Gere agora o ANEXO II e os PDFs individuais de todas as notas. Se houver saldo a devolver, o depósito e o ZIP completo serão liberados após anexar o comprovante.
+                    {processoSelecionado.modalidade === "diaria_motoristas"
+                      ? "Gere o ANEXO II de diárias, o relatório de KM rodados e os PDFs individuais dos lançamentos. Se houver saldo a devolver, o depósito e o ZIP completo serão liberados após anexar o comprovante."
+                      : "Gere agora o ANEXO II e os PDFs individuais de todas as notas. Se houver saldo a devolver, o depósito e o ZIP completo serão liberados após anexar o comprovante."}
                   </p>
                 </div>
                 <Button onClick={() => void gerarPrestacaoContas()} disabled={gerandoPrestacao}>
-                  <FileText className="h-4 w-4" /> {gerandoPrestacao ? "Gerando relatórios..." : "Gerar ANEXO II e relatórios"}
+                  <FileText className="h-4 w-4" /> {gerandoPrestacao ? "Gerando relatórios..." : processoSelecionado.modalidade === "diaria_motoristas" ? "Gerar relatórios de diárias" : "Gerar ANEXO II e relatórios"}
                 </Button>
               </div>
             )}
@@ -1776,7 +1976,7 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <h3 className="font-semibold">Prestação de contas confirmada</h3>
-                  <p className="text-sm text-muted-foreground">Não há saldo a devolver. Gere os relatórios e o arquivo ZIP para arquivamento.</p>
+                  <p className="text-sm text-muted-foreground">{processoSelecionado.modalidade === "diaria_motoristas" ? "Não há saldo a devolver. Gere o ANEXO II, o relatório de KM rodados e o arquivo ZIP para arquivamento." : "Não há saldo a devolver. Gere os relatórios e o arquivo ZIP para arquivamento."}</p>
                 </div>
                 {relatoriosIniciaisGerados && !prestacaoGerada && (
                   <Button onClick={() => void gerarPrestacaoContas()} disabled={gerandoPrestacao}>
@@ -1801,8 +2001,8 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
 
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h3 className="text-lg font-semibold">Notas de despesas</h3>
-            <p className="text-sm text-muted-foreground">Cadastre as notas fiscais e os respectivos comprovantes das despesas deste adiantamento.</p>
+            <h3 className="text-lg font-semibold">{processoSelecionado.modalidade === "diaria_motoristas" ? "Diárias de motoristas" : "Notas de despesas"}</h3>
+            <p className="text-sm text-muted-foreground">{processoSelecionado.modalidade === "diaria_motoristas" ? "Cadastre cada diária com condutor, destino, quilometragem e comprovante correspondente." : "Cadastre as notas fiscais e os respectivos comprovantes das despesas deste adiantamento."}</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {processoSelecionado.finalizado && prestacaoGerada && (
@@ -1869,14 +2069,20 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
                     </span>
                     <div className="min-w-0 space-y-0.5">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-sm font-semibold leading-5">Nota nº {nota.numero_nota}</span>
+                      <span className="text-sm font-semibold leading-5">{processoSelecionado.modalidade === "diaria_motoristas" ? "Diária nº" : "Nota nº"} {nota.numero_nota}</span>
                       <Badge variant="outline" className="px-1.5 py-0 text-[10px] leading-4">{dataBR(nota.data_nota)}</Badge>
                     </div>
                     <div className="text-xs font-semibold leading-4">{nota.fornecedor}</div>
                     <p className="text-xs leading-4 text-muted-foreground">{nota.descricao}</p>
+                    {processoSelecionado.modalidade === "diaria_motoristas" && (
+                      <p className="text-xs leading-4 text-muted-foreground">
+                        Destino: {nota.cidade_destino || "—"} · KM saída: {kmBR(nota.km_saida)} · KM retorno: {kmBR(nota.km_retorno)} · Percorrido: {nota.km_saida !== null && nota.km_retorno !== null ? kmBR(nota.km_retorno - nota.km_saida) + " km" : "—"}
+                      </p>
+                    )}
                     <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
                       <span className="text-xs font-semibold tabular-nums">
                         {nota.valor_despesa === null ? "Valor não informado" : moedaBRL(nota.valor_despesa)}
+                        {processoSelecionado.modalidade === "diaria_motoristas" ? " · diária" : ""}
                       </span>
                       {!processoSelecionado.finalizado && (
                         <Button type="button" size="sm" variant="ghost" className="h-6 px-1.5 text-[11px]" onClick={() => abrirEdicaoValorNota(nota)}>
@@ -1897,7 +2103,7 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
                         {nota.arquivo_tamanho_bytes ? <span className="shrink-0 text-xs text-muted-foreground">({tamanhoArquivo(nota.arquivo_tamanho_bytes)})</span> : null}
                       </button>
                     ) : (
-                      <span className="inline-flex items-center gap-1 text-xs text-amber-700 dark:text-amber-400"><Paperclip className="h-3.5 w-3.5" /> Comprovante pendente</span>
+                      <span className="inline-flex items-center gap-1 text-xs text-amber-700 dark:text-amber-400"><Paperclip className="h-3.5 w-3.5" /> {processoSelecionado.modalidade === "diaria_motoristas" ? "Comprovante da diária pendente" : "Comprovante pendente"}</span>
                     )}
                     {!processoSelecionado.finalizado && (
                       <Button
@@ -1912,7 +2118,7 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
                         disabled={anexandoNotaId !== null}
                       >
                         <Upload className="mr-1 h-3 w-3" />
-                        {anexandoNotaId === nota.id ? "Enviando..." : nota.arquivo_caminho ? "Substituir comprovante" : "Anexar nota fiscal/cupom"}
+                        {anexandoNotaId === nota.id ? "Enviando..." : nota.arquivo_caminho ? "Substituir comprovante" : processoSelecionado.modalidade === "diaria_motoristas" ? "Anexar comprovante da diária" : "Anexar nota fiscal/cupom"}
                       </Button>
                     )}
                     <div className="mt-1.5 space-y-1">
@@ -2015,7 +2221,9 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
               {arquivosPrestacaoQ.isLoading ? (
                 <p className="rounded-lg border p-4 text-sm text-muted-foreground">Carregando arquivos da prestação de contas...</p>
               ) : arquivosPrestacaoVisiveis.length === 0 ? (
-                <p className="rounded-lg border p-4 text-sm text-muted-foreground">Nenhum arquivo foi gerado ainda. Após a confirmação, os relatórios iniciais e o ANEXO II serão listados aqui. O depósito e o ZIP completo serão incluídos após anexar o comprovante, quando houver saldo a devolver.</p>
+                <p className="rounded-lg border p-4 text-sm text-muted-foreground">
+                  Nenhum arquivo foi gerado ainda. Após a confirmação, {processoSelecionado.modalidade === "diaria_motoristas" ? "o ANEXO II de diárias, o relatório de KM rodados e os relatórios individuais" : "os relatórios iniciais e o ANEXO II"} serão listados aqui. O depósito e o ZIP completo serão incluídos após anexar o comprovante, quando houver saldo a devolver.
+                </p>
               ) : (
                 arquivosPrestacaoVisiveis
                   .filter((arquivo) => !ehComprovanteDevolucao(arquivo) && !ehArquivoZipPrestacao(arquivo))
@@ -2027,10 +2235,11 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
                         <div className="truncate text-sm font-medium">{arquivo.arquivo_nome}</div>
                         <div className="text-xs text-muted-foreground">
                           {arquivo.tipo === "pacote_zip" ? "Pacote completo ZIP"
-                            : arquivo.tipo === "anexo_ii" ? "ANEXO II – Relatório de despesas"
+                            : arquivo.tipo === "anexo_ii" ? (processoSelecionado.modalidade === "diaria_motoristas" ? "ANEXO II – Prestação de contas de diárias" : "ANEXO II – Relatório de despesas")
+                            : arquivo.tipo === "relatorio_km" ? "Relatório de KM rodados no período"
                             : arquivo.tipo === "deposito_saldo" ? "Depósito de saldo remanescente"
                             : arquivo.tipo === "comprovante_devolucao" ? "Comprovante de transferência"
-                            : "Relatório individual da nota fiscal"}
+                            : processoSelecionado.modalidade === "diaria_motoristas" ? "Relatório individual da diária" : "Relatório individual da nota fiscal"}
                           {" · "}{tamanhoArquivo(arquivo.arquivo_tamanho_bytes)}
                         </div>
                       </div>
@@ -2081,37 +2290,71 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
         <Dialog open={dialogNotaAberto} onOpenChange={(aberto) => { if (!aberto) fecharDialogNota(); else setDialogNotaAberto(true); }}>
           <DialogContent className="max-w-xl">
             <DialogHeader>
-              <DialogTitle className="flex items-center gap-2"><FileText className="h-5 w-5" /> Nova nota de despesa</DialogTitle>
-              <DialogDescription>Registre os dados da nota fiscal vinculada ao processo {processoSelecionado.processo_1doc}.</DialogDescription>
+              <DialogTitle className="flex items-center gap-2"><FileText className="h-5 w-5" /> {processoSelecionado.modalidade === "diaria_motoristas" ? "Lançar diária de motorista" : "Nova nota de despesa"}</DialogTitle>
+              <DialogDescription>{processoSelecionado.modalidade === "diaria_motoristas" ? "Informe o condutor, o destino, a quilometragem e o valor da diária do processo " : "Registre os dados da nota fiscal vinculada ao processo "}{processoSelecionado.processo_1doc}.</DialogDescription>
             </DialogHeader>
             <form id="form-nota-adiantamento" onSubmit={(e) => void salvarNota(e)} className="space-y-4">
               <div className="grid gap-4 sm:grid-cols-2">
-                <div className="space-y-1.5">
-                  <Label htmlFor="nota-numero">Número da Nota *</Label>
-                  <Input id="nota-numero" value={numeroNota} onChange={(e) => setNumeroNota(e.target.value)} placeholder="Número da nota fiscal" maxLength={80} required />
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="nota-data">Data *</Label>
-                  <Input id="nota-data" type="date" value={dataNota} onChange={(e) => setDataNota(e.target.value)} required />
-                </div>
+                {processoSelecionado.modalidade === "diaria_motoristas" ? (
+                  <>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="diaria-data">Data da diária *</Label>
+                      <Input id="diaria-data" type="date" value={dataNota} onChange={(e) => setDataNota(e.target.value)} required />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="diaria-motorista">Motorista / Condutor *</Label>
+                      <select id="diaria-motorista" value={motoristaId} onChange={(e) => setMotoristaId(e.target.value)} required className="h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm">
+                        <option value="">Selecione o motorista</option>
+                        {(motoristasQ.data ?? []).map((motorista) => <option key={motorista.id} value={motorista.id}>{motorista.nome}</option>)}
+                      </select>
+                      {motoristasQ.isError && <p className="text-xs text-destructive">Não foi possível carregar o cadastro de motoristas.</p>}
+                    </div>
+                    <div className="space-y-1.5 sm:col-span-2">
+                      <Label htmlFor="diaria-destino">Cidade de destino *</Label>
+                      <Input id="diaria-destino" value={cidadeDestino} onChange={(e) => setCidadeDestino(e.target.value)} placeholder="Ex.: São Paulo" maxLength={120} required />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="diaria-km-saida">KM de saída (ida) *</Label>
+                      <Input id="diaria-km-saida" type="text" inputMode="numeric" value={kmSaida} onChange={(e) => setKmSaida(e.target.value.replace(/[^0-9.]/g, ""))} placeholder="Ex.: 90.459" required />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="diaria-km-retorno">KM de retorno (volta) *</Label>
+                      <Input id="diaria-km-retorno" type="text" inputMode="numeric" value={kmRetorno} onChange={(e) => setKmRetorno(e.target.value.replace(/[^0-9.]/g, ""))} placeholder="Ex.: 90.928" required />
+                      {kmSaida && kmRetorno && (lerQuilometragem(kmRetorno) ?? 0) > (lerQuilometragem(kmSaida) ?? 0) && (
+                        <p className="text-xs text-muted-foreground">Distância percorrida: {kmBR((lerQuilometragem(kmRetorno) ?? 0) - (lerQuilometragem(kmSaida) ?? 0))} km</p>
+                      )}
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="nota-numero">Número da Nota *</Label>
+                      <Input id="nota-numero" value={numeroNota} onChange={(e) => setNumeroNota(e.target.value)} placeholder="Número da nota fiscal" maxLength={80} required />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="nota-data">Data *</Label>
+                      <Input id="nota-data" type="date" value={dataNota} onChange={(e) => setDataNota(e.target.value)} required />
+                    </div>
+                    <div className="space-y-1.5 sm:col-span-2">
+                      <Label htmlFor="nota-fornecedor">Fornecedor *</Label>
+                      <Input id="nota-fornecedor" value={fornecedor} onChange={(e) => setFornecedor(e.target.value)} placeholder="Nome ou razão social do fornecedor" maxLength={180} required />
+                    </div>
+                    <div className="space-y-1.5 sm:col-span-2">
+                      <Label htmlFor="nota-descricao">Descrição sucinta da despesa (título) *</Label>
+                      <Input id="nota-descricao" value={descricaoNota} onChange={(e) => setDescricaoNota(e.target.value)} placeholder="Ex.: GARRAFAS PLÁSTICAS" maxLength={180} required />
+                    </div>
+                    <div className="space-y-1.5 sm:col-span-2">
+                      <Label htmlFor="nota-justificativa">Justificativa da despesa *</Label>
+                      <Textarea id="nota-justificativa" value={justificativaNota} onChange={(e) => setJustificativaNota(e.target.value)} placeholder="Informe a finalidade da aquisição/serviço e sua necessidade para a Administração..." rows={4} maxLength={4000} required />
+                    </div>
+                  </>
+                )}
                 <div className="space-y-1.5 sm:col-span-2">
-                  <Label htmlFor="nota-fornecedor">Fornecedor *</Label>
-                  <Input id="nota-fornecedor" value={fornecedor} onChange={(e) => setFornecedor(e.target.value)} placeholder="Nome ou razão social do fornecedor" maxLength={180} required />
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="nota-valor-despesa">Valor da despesa (R$) *</Label>
+                  <Label htmlFor="nota-valor-despesa">{processoSelecionado.modalidade === "diaria_motoristas" ? "Valor pago a título de diária (R$) *" : "Valor da despesa (R$) *"}</Label>
                   <Input id="nota-valor-despesa" type="text" inputMode="decimal" value={valorDespesa} onChange={(e) => setValorDespesa(e.target.value)} placeholder="Ex.: 250,00" required />
                 </div>
-                <div className="space-y-1.5 sm:col-span-2">
-                  <Label htmlFor="nota-descricao">Descrição sucinta da despesa (título) *</Label>
-                  <Input id="nota-descricao" value={descricaoNota} onChange={(e) => setDescricaoNota(e.target.value)} placeholder="Ex.: GARRAFAS PLÁSTICAS" maxLength={180} required />
-                </div>
-                <div className="space-y-1.5 sm:col-span-2">
-                  <Label htmlFor="nota-justificativa">Justificativa da despesa *</Label>
-                  <Textarea id="nota-justificativa" value={justificativaNota} onChange={(e) => setJustificativaNota(e.target.value)} placeholder="Informe a finalidade da aquisição/serviço e sua necessidade para a Administração..." rows={4} maxLength={4000} required />
-                </div>
                 <div className="space-y-2 sm:col-span-2">
-                  <Label>Nota fiscal (PDF ou imagem)</Label>
+                  <Label>{processoSelecionado.modalidade === "diaria_motoristas" ? "Comprovante da diária (PDF ou imagem)" : "Nota fiscal (PDF ou imagem)"}</Label>
                   <input
                     ref={inputArquivo}
                     type="file"
@@ -2235,15 +2478,15 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
               </div>
 
               <div>
-                <h3 className="mb-2 font-semibold">Despesas registradas</h3>
+                <h3 className="mb-2 font-semibold">{processoSelecionado.modalidade === "diaria_motoristas" ? "Diárias registradas" : "Despesas registradas"}</h3>
                 <div className="overflow-x-auto rounded-lg border">
                   <table className="w-full min-w-[620px] text-sm">
                     <thead className="bg-muted text-left">
                       <tr>
-                        <th className="p-3">Nota</th>
+                        <th className="p-3">{processoSelecionado.modalidade === "diaria_motoristas" ? "Diária" : "Nota"}</th>
                         <th className="p-3">Data</th>
-                        <th className="p-3">Fornecedor</th>
-                        <th className="p-3">Descrição da despesa</th>
+                        <th className="p-3">{processoSelecionado.modalidade === "diaria_motoristas" ? "Condutor" : "Fornecedor"}</th>
+                        <th className="p-3">{processoSelecionado.modalidade === "diaria_motoristas" ? "Destino / KM" : "Descrição da despesa"}</th>
                         <th className="p-3 text-right">Valor</th>
                       </tr>
                     </thead>
@@ -2253,7 +2496,11 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
                           <td className="p-3">{indice + 1} · {nota.numero_nota}</td>
                           <td className="p-3 whitespace-nowrap">{dataBR(nota.data_nota)}</td>
                           <td className="p-3">{nota.fornecedor}</td>
-                          <td className="p-3">{nota.descricao}</td>
+                          <td className="p-3">
+                            {processoSelecionado.modalidade === "diaria_motoristas"
+                              ? `${nota.cidade_destino ?? "—"} · Saída: ${kmBR(nota.km_saida)} · Retorno: ${kmBR(nota.km_retorno)}`
+                              : nota.descricao}
+                          </td>
                           <td className="p-3 text-right font-medium tabular-nums">
                             {nota.valor_despesa === null ? "Pendente" : moedaBRL(nota.valor_despesa)}
                           </td>
@@ -2265,7 +2512,7 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
                     </tbody>
                     <tfoot className="border-t bg-muted/40">
                       <tr>
-                        <td colSpan={4} className="p-3 text-right font-semibold">Total das despesas</td>
+                        <td colSpan={4} className="p-3 text-right font-semibold">{processoSelecionado.modalidade === "diaria_motoristas" ? "Total das diárias" : "Total das despesas"}</td>
                         <td className="p-3 text-right font-bold tabular-nums">{moedaBRL(totalDespesas)}</td>
                       </tr>
                     </tfoot>
@@ -2415,10 +2662,6 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
                 <Label htmlFor="editar-adiantamento-empenho">Nº do empenho *</Label>
                 <Input id="editar-adiantamento-empenho" value={edicaoNumeroEmpenho} onChange={(e) => setEdicaoNumeroEmpenho(e.target.value)} maxLength={80} required />
               </div>
-              <div className="space-y-1.5 sm:col-span-2">
-                <Label htmlFor="editar-adiantamento-valor">Valor do adiantamento recebido (R$) *</Label>
-                <Input id="editar-adiantamento-valor" type="text" inputMode="decimal" value={edicaoValorRecebido} onChange={(e) => setEdicaoValorRecebido(e.target.value)} placeholder="Ex.: 3.500,00" required />
-              </div>
             </form>
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setDialogEditarProcessoAberto(false)} disabled={salvandoEdicaoProcesso}>Cancelar</Button>
@@ -2479,9 +2722,14 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
             <p className="text-sm text-muted-foreground">Cadastro e acompanhamento dos adiantamentos financeiros recebidos.</p>
           </div>
         </div>
-        <Button onClick={() => setDialogAberto(true)}>
-          <Plus className="h-4 w-4" /> Novo processo
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button type="button" variant="outline" onClick={() => setDialogMotoristasAberto(true)}>
+            <Users className="h-4 w-4" /> Cadastrar motoristas
+          </Button>
+          <Button onClick={() => setDialogAberto(true)}>
+            <Plus className="h-4 w-4" /> Novo processo
+          </Button>
+        </div>
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
@@ -2557,7 +2805,11 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
                     role="button"
                     aria-label={`Abrir processo ${item.processo_1doc} para lançar notas de despesas`}
                   >
-                    <td className="px-4 py-3 font-medium">{item.processo_1doc}</td>
+                    <td className="px-4 py-3 font-medium">
+                      <div className="flex items-center gap-2">{item.processo_1doc}
+                        {item.modalidade === "diaria_motoristas" && <Badge variant="outline" className="text-[10px]">Diárias</Badge>}
+                      </div>
+                    </td>
                     <td className="px-4 py-3 tabular-nums">{dataBR(item.data_recebimento)}</td>
                     <td className="px-4 py-3 tabular-nums">{item.periodo_aplicacao_dias} dia(s)</td>
                     <td className="px-4 py-3 tabular-nums">
@@ -2596,6 +2848,98 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
         </div>
       )}
 
+      <Dialog open={dialogMotoristasAberto} onOpenChange={setDialogMotoristasAberto}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2"><Users className="h-5 w-5" /> Cadastro de motoristas</DialogTitle>
+            <DialogDescription>Cadastre os condutores usados nos processos de diária. Os oito nomes iniciais foram importados da planilha; complete os CPFs pendentes.</DialogDescription>
+          </DialogHeader>
+          <div className="flex justify-end">
+            <Button type="button" size="sm" onClick={() => abrirCadastroMotorista()}>
+              <Plus className="h-4 w-4" /> Novo motorista
+            </Button>
+          </div>
+          {motoristasQ.isLoading ? (
+            <div className="py-8 text-center text-sm text-muted-foreground">Carregando motoristas...</div>
+          ) : motoristasQ.isError ? (
+            <div className="rounded-lg border border-destructive/30 p-3 text-sm text-destructive">
+              Não foi possível carregar os motoristas. {motoristasQ.error instanceof Error ? motoristasQ.error.message : ""}
+            </div>
+          ) : (
+            <div className="max-h-[55vh] overflow-auto rounded-lg border">
+              <table className="w-full text-sm">
+                <thead className="sticky top-0 bg-muted text-left">
+                  <tr><th className="p-2.5">Motorista</th><th className="p-2.5">CPF</th><th className="p-2.5 text-right">Ação</th></tr>
+                </thead>
+                <tbody>
+                  {(motoristasQ.data ?? []).map((motorista) => (
+                    <tr key={motorista.id} className="border-t">
+                      <td className="p-2.5 font-medium">{motorista.nome}</td>
+                      <td className="p-2.5">
+                        {motorista.cpf ? formatarCpf(motorista.cpf) : <Badge variant="outline">CPF pendente</Badge>}
+                      </td>
+                      <td className="p-2.5 text-right">
+                        <Button type="button" size="sm" variant="outline" onClick={() => abrirCadastroMotorista(motorista)}>
+                          <Pencil className="h-3.5 w-3.5" /> Editar
+                        </Button>
+                      </td>
+                    </tr>
+                  ))}
+                  {(motoristasQ.data ?? []).length === 0 && (
+                    <tr><td colSpan={3} className="p-6 text-center text-muted-foreground">Nenhum motorista cadastrado.</td></tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          )}
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setDialogMotoristasAberto(false)}>Fechar</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={dialogEditarMotoristaAberto} onOpenChange={(aberto) => {
+        if (!salvandoMotorista) {
+          setDialogEditarMotoristaAberto(aberto);
+          if (!aberto) {
+            setMotoristaEditando(null);
+            setNomeMotorista("");
+            setCpfMotorista("");
+            setDialogMotoristasAberto(true);
+          }
+        }
+      }}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>{motoristaEditando ? "Atualizar motorista" : "Cadastrar motorista"}</DialogTitle>
+            <DialogDescription>O nome será utilizado nos relatórios. O CPF é obrigatório para concluir o cadastro e ficará restrito ao controle interno.</DialogDescription>
+          </DialogHeader>
+          <form id="form-motorista-adiantamento" onSubmit={(e) => void salvarMotorista(e)} className="space-y-4">
+            <div className="space-y-1.5">
+              <Label htmlFor="motorista-nome">Nome completo *</Label>
+              <Input id="motorista-nome" value={nomeMotorista} onChange={(e) => setNomeMotorista(e.target.value)} maxLength={180} required />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="motorista-cpf">CPF *</Label>
+              <Input id="motorista-cpf" value={cpfMotorista} onChange={(e) => setCpfMotorista(e.target.value.replace(/\D/g, "").slice(0, 11))} inputMode="numeric" placeholder="11 dígitos do CPF" required />
+              <p className="text-xs text-muted-foreground">O CPF é somente para controle interno e não será exibido nos PDFs.</p>
+            </div>
+          </form>
+          <DialogFooter>
+            <Button type="button" variant="outline" disabled={salvandoMotorista} onClick={() => {
+              setDialogEditarMotoristaAberto(false);
+              setMotoristaEditando(null);
+              setNomeMotorista("");
+              setCpfMotorista("");
+              setDialogMotoristasAberto(true);
+            }}>Cancelar</Button>
+            <Button type="submit" form="form-motorista-adiantamento" disabled={salvandoMotorista}>
+              {salvandoMotorista ? "Salvando..." : "Salvar motorista"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       <Dialog open={dialogAberto} onOpenChange={(aberto) => { if (!aberto) fecharDialogProcesso(); else setDialogAberto(true); }}>
         <DialogContent className="max-w-xl">
           <DialogHeader>
@@ -2603,6 +2947,14 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
             <DialogDescription>Informe os dados do recebimento. A data de vencimento será calculada automaticamente a partir do período de aplicação.</DialogDescription>
           </DialogHeader>
           <form id="form-adiantamento" onSubmit={(e) => void salvarProcesso(e)} className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-1.5 sm:col-span-2">
+              <Label>Trata-se de um processo de diária de motorista?</Label>
+              <div className="flex flex-wrap gap-2">
+                <Button type="button" size="sm" variant={modalidadeProcesso === "convencional" ? "default" : "outline"} onClick={() => setModalidadeProcesso("convencional")}>Não — Convencional</Button>
+                <Button type="button" size="sm" variant={modalidadeProcesso === "diaria_motoristas" ? "default" : "outline"} onClick={() => setModalidadeProcesso("diaria_motoristas")}>Sim — Diária de motorista</Button>
+              </div>
+              <p className="text-xs text-muted-foreground">A modalidade escolhida define os campos de lançamento e os relatórios da prestação de contas.</p>
+            </div>
             <div className="space-y-1.5 sm:col-span-2">
               <Label htmlFor="adiantamento-processo">Nº do processo (1Doc) *</Label>
               <Input id="adiantamento-processo" value={processo1Doc} onChange={(e) => setProcesso1Doc(e.target.value)} placeholder="Informe o número do processo no 1Doc" maxLength={80} required />

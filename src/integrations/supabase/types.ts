@@ -78,6 +78,10 @@ export type Database = {
           fornecedor: string
           id: string
           justificativa: string
+          motorista_id: string | null
+          cidade_destino: string | null
+          km_saida: number | null
+          km_retorno: number | null
           numero_nota: string
           user_id: string
           valor_despesa: number | null
@@ -94,6 +98,10 @@ export type Database = {
           fornecedor: string
           id?: string
           justificativa?: string
+          motorista_id?: string | null
+          cidade_destino?: string | null
+          km_saida?: number | null
+          km_retorno?: number | null
           numero_nota: string
           user_id?: string
           valor_despesa?: number | null
@@ -110,6 +118,10 @@ export type Database = {
           fornecedor?: string
           id?: string
           justificativa?: string
+          motorista_id?: string | null
+          cidade_destino?: string | null
+          km_saida?: number | null
+          km_retorno?: number | null
           numero_nota?: string
           user_id?: string
           valor_despesa?: number | null
@@ -120,6 +132,13 @@ export type Database = {
             columns: ["adiantamento_id"]
             isOneToOne: false
             referencedRelation: "adiantamentos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "adiantamento_notas_motorista_id_fkey"
+            columns: ["motorista_id"]
+            isOneToOne: false
+            referencedRelation: "adiantamento_motoristas"
             referencedColumns: ["id"]
           },
         ]
@@ -213,6 +232,36 @@ export type Database = {
           },
         ]
       }
+      adiantamento_motoristas: {
+        Row: {
+          id: string
+          nome: string
+          cpf: string | null
+          ativo: boolean
+          user_id: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          nome: string
+          cpf?: string | null
+          ativo?: boolean
+          user_id?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          nome?: string
+          cpf?: string | null
+          ativo?: boolean
+          user_id?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       adiantamentos: {
         Row: {
           created_at: string
@@ -220,6 +269,7 @@ export type Database = {
           data_vencimento: string
           finalizado: boolean
           finalizado_em: string | null
+          modalidade: "convencional" | "diaria_motoristas"
           id: string
           numero_empenho: string
           periodo_aplicacao_dias: number
@@ -234,6 +284,7 @@ export type Database = {
           data_vencimento: string
           finalizado?: boolean
           finalizado_em?: string | null
+          modalidade?: "convencional" | "diaria_motoristas"
           id?: string
           numero_empenho: string
           periodo_aplicacao_dias: number
@@ -248,6 +299,7 @@ export type Database = {
           data_vencimento?: string
           finalizado?: boolean
           finalizado_em?: string | null
+          modalidade?: "convencional" | "diaria_motoristas"
           id?: string
           numero_empenho?: string
           periodo_aplicacao_dias?: number
