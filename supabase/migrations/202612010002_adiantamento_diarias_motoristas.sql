@@ -14,7 +14,7 @@ CREATE TABLE IF NOT EXISTS public.adiantamento_motoristas (
   nome text NOT NULL CHECK (btrim(nome) <> ''),
   cpf text NULL,
   ativo boolean NOT NULL DEFAULT true,
-  user_id uuid NOT NULL DEFAULT auth.uid() REFERENCES auth.users(id),
+  user_id uuid NULL DEFAULT auth.uid() REFERENCES auth.users(id),
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
   CONSTRAINT adiantamento_motoristas_cpf_check
@@ -40,7 +40,6 @@ USING (
 WITH CHECK (
   public.usuario_ativo(auth.uid())
   AND public.usuario_pode_acessar_modulo('adiantamentos')
-  AND user_id = auth.uid()
 );
 
 ALTER TABLE public.adiantamento_notas
