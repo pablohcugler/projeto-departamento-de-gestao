@@ -721,15 +721,44 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
   async function salvarNota(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!processoSelecionado) return;
+    const diariaMotorista = processoSelecionado.modalidade === "diaria_motoristas";
     const valorDespesaNumerico = lerValorMonetario(valorDespesa);
-    if (!numeroNota.trim() || !dataNota || !fornecedor.trim() || !descricaoNota.trim() || !justificativaNota.trim()) {
+    const motorista = motoristasQ.data?.find((item) => item.id === motoristaId);
+    const kmSaidaNumerico = kmSaida.trim() ? Number(kmSaida) : NaN;
+    const kmRetornoNumerico = kmRetorno.trim() ? Number(kmRetorno) : NaN;
+    if (!dataNota) {
+      toast.error("Informe a data da diária.");
+      return;
+    }
+    if (diariaMotorista) {
+      if (!motorista) {
+        toast.error("Selecione um motorista cadastrado.");
+        return;
+      }
+      if (!cidadeDestino.trim()) {
+        toast.error("Informe a cidade de destino.");
+        return;
+      }
+      if (!Number.isSafeInteger(kmSaidaNumerico) || !Number.isSafeInteger(kmRetornoNumerico)
+        || kmSaidaNumerico < 0 || kmRetornoNumerico <= kmSaidaNumerico) {
+        toast.error("Informe a quilometragem de saída e de retorno. O KM de retorno deve ser maior que o de saída.");
+        return;
+      }
+    } else if (!numeroNota.trim() || !fornecedor.trim() || !descricaoNota.trim() || !justificativaNota.trim()) {
       toast.error("Preencha o número, data, fornecedor, descrição e justificativa da despesa.");
       return;
     }
     if (valorDespesaNumerico === null) {
-      toast.error("Informe um valor de despesa válido, maior que zero.");
+      toast.error(diariaMotorista ? "Informe um valor de diária válido, maior que zero." : "Informe um valor de despesa válido, maior que zero.");
       return;
     }
+    const proximoNumeroDiaria = Math.max(0, ...(notasQ.data ?? []).map((item) => Number(item.numero_nota) || 0)) + 1;
+    const numeroNotaSalvar = diariaMotorista ? String(proximoNumeroDiaria) : numeroNota.trim();
+    const fornecedorSalvar = diariaMotorista ? motorista!.nome : fornecedor.trim();
+    const descricaoSalvar = diariaMotorista ? "DIÁRIA DE MOTORISTA" : descricaoNota.trim();
+    const justificativaSalvar = diariaMotorista
+      ? `Destino: ${cidadeDestino.trim()}. KM saída: ${kmBR(kmSaidaNumerico)}. KM retorno: ${kmBR(kmRetornoNumerico)}.`
+      : justificativaNota.trim();
     if (arquivoNota) {
       const erroArquivo = validarArquivo(arquivoNota);
       if (erroArquivo) {
@@ -764,12 +793,16 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
       const { error } = await supabase.from("adiantamento_notas").insert({
         id: notaId,
         adiantamento_id: processoSelecionado.id,
-        numero_nota: numeroNota.trim(),
+        numero_nota: numeroNotaSalvar,
         data_nota: dataNota,
-        fornecedor: fornecedor.trim(),
-        descricao: descricaoNota.trim(),
-        justificativa: justificativaNota.trim(),
+        fornecedor: fornecedorSalvar,
+        descricao: descricaoSalvar,
+        justificativa: justificativaSalvar,
         valor_despesa: valorDespesaNumerico,
+        motorista_id: diariaMotorista ? motorista!.id : null,
+        cidade_destino: diariaMotorista ? cidadeDestino.trim() : null,
+        km_saida: diariaMotorista ? kmSaidaNumerico : null,
+        km_retorno: diariaMotorista ? kmRetornoNumerico : null,
         arquivo_nome: arquivoNota?.name ?? null,
         arquivo_caminho: caminhoArquivo,
         arquivo_mime_type: mimeArquivo,
@@ -822,9 +855,11 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
         }
       }
 
-      toast.success(arquivosComplementares.length > 0
-        ? `Nota cadastrada com ${arquivosComplementares.length} documento(s) complementar(es).`
-        : "Nota de despesa cadastrada com sucesso.");
+      toast.success(diariaMotorista
+        ? `Diária de ${motorista!.nome} cadastrada com sucesso.`
+        : arquivosComplementares.length > 0
+          ? `Nota cadastrada com ${arquivosComplementares.length} documento(s) complementar(es).`
+          : "Nota de despesa cadastrada com sucesso.");
       setDialogNotaAberto(false);
       limparFormularioNota();
       await Promise.all([
