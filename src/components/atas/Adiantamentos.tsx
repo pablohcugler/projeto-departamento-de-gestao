@@ -140,6 +140,23 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
   const [busca, setBusca] = useState("");
   const [mostrarEncerrados, setMostrarEncerrados] = useState(false);
   const [processoSelecionado, setProcessoSelecionado] = useState<Adiantamento | null>(null);
+  const [dialogExcluirProcessoAberto, setDialogExcluirProcessoAberto] = useState(false);
+  const [senhaExclusaoProcesso, setSenhaExclusaoProcesso] = useState("");
+  const [excluindoProcesso, setExcluindoProcesso] = useState(false);
+  const permissaoExclusaoQ = useQuery({
+    queryKey: ["permissao-exclusao-adiantamento"],
+    queryFn: async () => {
+      const { data: auth, error } = await supabase.auth.getUser();
+      if (error || !auth.user) return { userId: null, admin: false, email: null };
+      const { data: admin, error: roleError } = await supabase.rpc("has_role", {
+        _user_id: auth.user.id,
+        _role: "admin",
+      });
+      if (roleError) throw roleError;
+      return { userId: auth.user.id, admin: admin === true, email: auth.user.email ?? null };
+    },
+    staleTime: 60_000,
+  });
 
   const [processo1Doc, setProcesso1Doc] = useState("");
   const [dataRecebimento, setDataRecebimento] = useState("");
@@ -322,6 +339,65 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
     setDialogAberto(false);
     limparFormularioProcesso();
     await qc.invalidateQueries({ queryKey: ["adiantamentos"] });
+  }
+
+  async function confirmarExclusaoProcesso() {
+    if (!processoSelecionado || excluindoProcesso) return;
+    const permissao = permissaoExclusaoQ.data;
+    if (!permissao?.userId || !permissao.email
+      || (!permissao.admin && processoSelecionado.user_id !== permissao.userId)) {
+      toast.error("Você não tem permissão para excluir este processo.");
+      return;
+    }
+    if (!senhaExclusaoProcesso) {
+      toast.error("Digite sua senha para confirmar a exclusão.");
+      return;
+    }
+    setExcluindoProcesso(true);
+    try {
+      const { error: erroSenha } = await supabase.auth.signInWithPassword({
+        email: permissao.email,
+        password: senhaExclusaoProcesso,
+      });
+      if (erroSenha) throw new Error("Senha incorreta. O processo não foi excluído.");
+
+      const id = processoSelecionado.id;
+      const [{ data: notas, error: erroNotas }, { data: docs, error: erroDocs }, { data: arquivos, error: erroArquivos }] = await Promise.all([
+        supabase.from("adiantamento_notas").select("arquivo_caminho").eq("adiantamento_id", id),
+        supabase.from("adiantamento_nota_documentos").select("arquivo_caminho").eq("adiantamento_id", id),
+        supabase.from("adiantamento_prestacao_arquivos").select("arquivo_caminho").eq("adiantamento_id", id),
+      ]);
+      if (erroNotas || erroDocs || erroArquivos) {
+        throw new Error("Não foi possível listar todos os arquivos vinculados. Nenhum dado foi excluído.");
+      }
+      const caminhos = [
+        ...(notas ?? []).map((item) => item.arquivo_caminho),
+        ...(docs ?? []).map((item) => item.arquivo_caminho),
+        ...(arquivos ?? []).map((item) => item.arquivo_caminho),
+      ].filter((item): item is string => !!item);
+      for (let i = 0; i < caminhos.length; i += 100) {
+        const { error } = await supabase.storage.from("anexos").remove(caminhos.slice(i, i + 100));
+        if (error) throw new Error("Falha ao remover arquivos anexados. O cadastro do processo foi preservado; tente novamente. " + error.message);
+      }
+
+      const { error } = await supabase.rpc("excluir_adiantamento", { p_adiantamento_id: id });
+      if (error) throw error;
+
+      toast.success("Processo de adiantamento excluído definitivamente.");
+      setDialogExcluirProcessoAberto(false);
+      setSenhaExclusaoProcesso("");
+      setProcessoSelecionado(null);
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ["adiantamentos"] }),
+        qc.invalidateQueries({ queryKey: ["adiantamento-notas"] }),
+        qc.invalidateQueries({ queryKey: ["adiantamento-nota-documentos"] }),
+        qc.invalidateQueries({ queryKey: ["adiantamento-prestacao-arquivos"] }),
+      ]);
+    } catch (erro) {
+      toast.error(erro instanceof Error ? erro.message : "Não foi possível excluir o processo.");
+    } finally {
+      setExcluindoProcesso(false);
+    }
   }
 
   function abrirDialogNovaNota() {
@@ -1572,6 +1648,14 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
               <Button onClick={abrirDialogNovaNota} disabled={processoSelecionado.finalizado}>
                 <Plus className="h-4 w-4" /> Nova nota
               </Button>
+              {permissaoExclusaoQ.data && (permissaoExclusaoQ.data.admin || processoSelecionado.user_id === permissaoExclusaoQ.data.userId) && (
+                <Button variant="destructive" onClick={() => {
+                  setSenhaExclusaoProcesso("");
+                  setDialogExcluirProcessoAberto(true);
+                }}>
+                  <Trash2 className="h-4 w-4" /> Excluir processo
+                </Button>
+              )}
             </div>
             <div className={`flex w-full items-center gap-2 rounded-lg border px-3 py-2 text-right sm:w-[300px] ${estiloPrazo}`} role="status" aria-live="polite">
               <CalendarClock className="h-4 w-4 shrink-0" />
@@ -2345,6 +2429,40 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
             </DialogFooter>
           </DialogContent>
         </Dialog>
+        <Dialog open={dialogExcluirProcessoAberto} onOpenChange={(aberto) => {
+          if (!excluindoProcesso) {
+            setDialogExcluirProcessoAberto(aberto);
+            if (!aberto) setSenhaExclusaoProcesso("");
+          }
+        }}>
+          <DialogContent className="max-w-lg">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2 text-destructive">
+                <AlertTriangle className="h-5 w-5" /> Excluir processo definitivamente?
+              </DialogTitle>
+              <DialogDescription>
+                Esta exclusão é definitiva e não poderá ser recuperada. Serão excluídos o processo {processoSelecionado?.processo_1doc}, suas notas, documentos complementares, arquivos da prestação de contas e demais registros vinculados.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-3">
+              <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm">
+                <p className="font-semibold text-destructive">Atenção: esta ação não pode ser desfeita.</p>
+                <p className="mt-1 text-muted-foreground">Para confirmar, digite sua senha de acesso ao sistema.</p>
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="senha-excluir-adiantamento">Sua senha *</Label>
+                <Input id="senha-excluir-adiantamento" type="password" autoComplete="current-password" value={senhaExclusaoProcesso} onChange={(e) => setSenhaExclusaoProcesso(e.target.value)} disabled={excluindoProcesso} />
+              </div>
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="outline" disabled={excluindoProcesso} onClick={() => setDialogExcluirProcessoAberto(false)}>Cancelar</Button>
+              <Button type="button" variant="destructive" disabled={excluindoProcesso || !senhaExclusaoProcesso} onClick={() => void confirmarExclusaoProcesso()}>
+                <Trash2 className="h-4 w-4" /> {excluindoProcesso ? "Excluindo..." : "Confirmar exclusão definitiva"}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
       </section>
     );
   }
