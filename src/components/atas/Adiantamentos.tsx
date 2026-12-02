@@ -1306,7 +1306,7 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
         const categoriaA = ordemTipoZip(a.name);
         const categoriaB = ordemTipoZip(b.name);
         if (categoriaA !== categoriaB) return categoriaA - categoriaB;
-        if (categoriaA === 2) {
+        if (categoriaA === 3) {
           const sequenciaA = Number(a.name.match(/^(\d+)\s*-/)?.[1] ?? 0);
           const sequenciaB = Number(b.name.match(/^(\d+)\s*-/)?.[1] ?? 0);
           return sequenciaA - sequenciaB;
@@ -2221,7 +2221,9 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
               {arquivosPrestacaoQ.isLoading ? (
                 <p className="rounded-lg border p-4 text-sm text-muted-foreground">Carregando arquivos da prestação de contas...</p>
               ) : arquivosPrestacaoVisiveis.length === 0 ? (
-                <p className="rounded-lg border p-4 text-sm text-muted-foreground">Nenhum arquivo foi gerado ainda. Após a confirmação, os relatórios iniciais e o ANEXO II serão listados aqui. O depósito e o ZIP completo serão incluídos após anexar o comprovante, quando houver saldo a devolver.</p>
+                <p className="rounded-lg border p-4 text-sm text-muted-foreground">
+                  Nenhum arquivo foi gerado ainda. Após a confirmação, {processoSelecionado.modalidade === "diaria_motoristas" ? "o ANEXO II de diárias, o relatório de KM rodados e os relatórios individuais" : "os relatórios iniciais e o ANEXO II"} serão listados aqui. O depósito e o ZIP completo serão incluídos após anexar o comprovante, quando houver saldo a devolver.
+                </p>
               ) : (
                 arquivosPrestacaoVisiveis
                   .filter((arquivo) => !ehComprovanteDevolucao(arquivo) && !ehArquivoZipPrestacao(arquivo))
@@ -2233,10 +2235,11 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
                         <div className="truncate text-sm font-medium">{arquivo.arquivo_nome}</div>
                         <div className="text-xs text-muted-foreground">
                           {arquivo.tipo === "pacote_zip" ? "Pacote completo ZIP"
-                            : arquivo.tipo === "anexo_ii" ? "ANEXO II – Relatório de despesas"
+                            : arquivo.tipo === "anexo_ii" ? (processoSelecionado.modalidade === "diaria_motoristas" ? "ANEXO II – Prestação de contas de diárias" : "ANEXO II – Relatório de despesas")
+                            : arquivo.tipo === "relatorio_km" ? "Relatório de KM rodados no período"
                             : arquivo.tipo === "deposito_saldo" ? "Depósito de saldo remanescente"
                             : arquivo.tipo === "comprovante_devolucao" ? "Comprovante de transferência"
-                            : "Relatório individual da nota fiscal"}
+                            : processoSelecionado.modalidade === "diaria_motoristas" ? "Relatório individual da diária" : "Relatório individual da nota fiscal"}
                           {" · "}{tamanhoArquivo(arquivo.arquivo_tamanho_bytes)}
                         </div>
                       </div>
