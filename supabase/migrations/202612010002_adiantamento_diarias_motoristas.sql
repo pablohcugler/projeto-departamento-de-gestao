@@ -72,7 +72,7 @@ RETURNS trigger
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public
-AS $
+AS $fn$
 DECLARE
   v_modalidade text;
 BEGIN
@@ -101,7 +101,7 @@ BEGIN
 
   RETURN NEW;
 END;
-$;
+$fn$;
 
 DROP TRIGGER IF EXISTS trg_validar_lancamento_modalidade_adiantamento
   ON public.adiantamento_notas;
