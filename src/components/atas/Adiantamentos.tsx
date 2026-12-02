@@ -80,6 +80,13 @@ function kmBR(valor: number | null | undefined): string {
   return Math.round(Number(valor)).toLocaleString("pt-BR");
 }
 
+function lerQuilometragem(valor: string): number | null {
+  const normalizado = valor.trim().replace(/\\s/g, "").replace(/\\./g, "");
+  if (!/^\\d+$/.test(normalizado)) return null;
+  const numero = Number(normalizado);
+  return Number.isSafeInteger(numero) && numero >= 0 ? numero : null;
+}
+
 function cpfValido(valor: string): boolean {
   const cpf = valor.replace(/\D/g, "");
   if (cpf.length !== 11 || /^(\d)\1{10}$/.test(cpf)) return false;
@@ -724,8 +731,8 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
     const diariaMotorista = processoSelecionado.modalidade === "diaria_motoristas";
     const valorDespesaNumerico = lerValorMonetario(valorDespesa);
     const motorista = motoristasQ.data?.find((item) => item.id === motoristaId);
-    const kmSaidaNumerico = kmSaida.trim() ? Number(kmSaida) : NaN;
-    const kmRetornoNumerico = kmRetorno.trim() ? Number(kmRetorno) : NaN;
+    const kmSaidaNumerico = lerQuilometragem(kmSaida) ?? NaN;
+    const kmRetornoNumerico = lerQuilometragem(kmRetorno) ?? NaN;
     if (!dataNota) {
       toast.error("Informe a data da diária.");
       return;
@@ -1783,7 +1790,8 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
     const comprovanteSalvo = arquivosPrestacao.find(ehComprovanteDevolucao);
     const prestacaoGerada = arquivosPrestacao.some((arquivo) => arquivo.tipo === "pacote_zip");
     const relatoriosIniciaisGerados = arquivosPrestacao.some((arquivo) => arquivo.tipo === "anexo_ii")
-      && notas.every((nota) => arquivosPrestacao.some((arquivo) => arquivo.tipo === "relatorio_nota" && arquivo.nota_id === nota.id));
+      && notas.every((nota) => arquivosPrestacao.some((arquivo) => arquivo.tipo === "relatorio_nota" && arquivo.nota_id === nota.id))
+      && (processoSelecionado.modalidade !== "diaria_motoristas" || arquivosPrestacao.some((arquivo) => arquivo.tipo === "relatorio_km"));
     const valoresPendentes = notas.filter((nota) => nota.valor_despesa === null || nota.valor_despesa <= 0);
     const totalDespesas = notas.reduce((total, nota) => total + (Number(nota.valor_despesa) || 0), 0);
     const valorRecebidoAtual = processoSelecionado.valor_recebido;
@@ -2299,11 +2307,11 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
                     </div>
                     <div className="space-y-1.5">
                       <Label htmlFor="diaria-km-saida">KM de saída (ida) *</Label>
-                      <Input id="diaria-km-saida" type="number" inputMode="numeric" min={0} step={1} value={kmSaida} onChange={(e) => setKmSaida(e.target.value)} placeholder="Ex.: 90459" required />
+                      <Input id="diaria-km-saida" type="text" inputMode="numeric" value={kmSaida} onChange={(e) => setKmSaida(e.target.value.replace(/[^0-9.]/g, ""))} placeholder="Ex.: 90.459" required />
                     </div>
                     <div className="space-y-1.5">
                       <Label htmlFor="diaria-km-retorno">KM de retorno (volta) *</Label>
-                      <Input id="diaria-km-retorno" type="number" inputMode="numeric" min={1} step={1} value={kmRetorno} onChange={(e) => setKmRetorno(e.target.value)} placeholder="Ex.: 90928" required />
+                      <Input id="diaria-km-retorno" type="text" inputMode="numeric" value={kmRetorno} onChange={(e) => setKmRetorno(e.target.value.replace(/[^0-9.]/g, ""))} placeholder="Ex.: 90.928" required />
                       {kmSaida && kmRetorno && Number(kmRetorno) > Number(kmSaida) && (
                         <p className="text-xs text-muted-foreground">Distância percorrida: {kmBR(Number(kmRetorno) - Number(kmSaida))} km</p>
                       )}
@@ -2496,7 +2504,7 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
                     </tbody>
                     <tfoot className="border-t bg-muted/40">
                       <tr>
-                        <td colSpan={4} className="p-3 text-right font-semibold">Total das despesas</td>
+                        <td colSpan={4} className="p-3 text-right font-semibold">{processoSelecionado.modalidade === "diaria_motoristas" ? "Total das diárias" : "Total das despesas"}</td>
                         <td className="p-3 text-right font-bold tabular-nums">{moedaBRL(totalDespesas)}</td>
                       </tr>
                     </tfoot>
@@ -2909,7 +2917,7 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="motorista-cpf">CPF *</Label>
-              <Input id="motorista-cpf" value={cpfMotorista} onChange={(e) => setCpfMotorista(e.target.value.replace(/[^0-9.\\-/]/g, "").slice(0, 14))} inputMode="numeric" placeholder="000.000.000-00" required />
+              <Input id="motorista-cpf" value={cpfMotorista} onChange={(e) => setCpfMotorista(e.target.value.replace(/\\D/g, "").slice(0, 11))} inputMode="numeric" placeholder="11 dígitos do CPF" required />
               <p className="text-xs text-muted-foreground">O CPF é somente para controle interno e não será exibido nos PDFs.</p>
             </div>
           </form>
