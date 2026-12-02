@@ -1,4 +1,4 @@
-export const VERSAO_SISTEMA = "1.0.20";
+export const VERSAO_SISTEMA = "1.0.21";
 
 export type NotaVersao = {
   versao: string;
@@ -9,6 +9,18 @@ export type NotaVersao = {
 };
 
 export const HISTORICO_ATUALIZACOES: NotaVersao[] = [
+  {
+    versao: "1.0.21",
+    data: "02/12/2026",
+    titulo: "Ajuste visual do módulo Emendas Parlamentares",
+    descricao: "O cartão Emendas Parlamentares passa a utilizar uma identidade visual em tons avermelhados e apresenta o status de forma direta como EM MANUTENÇÃO.",
+    itens: [
+      "Substituição da paleta marrom/dourada por tons avermelhados.",
+      "Status do cartão padronizado para EM MANUTENÇÃO.",
+      "Módulo permanece desabilitado até sua futura implementação.",
+    ],
+  },
+
   {
     versao: "1.0.20",
     data: "01/12/2026",
