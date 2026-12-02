@@ -81,8 +81,8 @@ function kmBR(valor: number | null | undefined): string {
 }
 
 function cpfValido(valor: string): boolean {
-  const cpf = valor.replace(/\\D/g, "");
-  if (cpf.length !== 11 || /^(\\d)\\1{10}$/.test(cpf)) return false;
+  const cpf = valor.replace(/\D/g, "");
+  if (cpf.length !== 11 || /^(\d)\1{10}$/.test(cpf)) return false;
   const calcular = (base: string, peso: number) => {
     let soma = 0;
     for (const digito of base) soma += Number(digito) * peso--;
@@ -95,8 +95,8 @@ function cpfValido(valor: string): boolean {
 
 function formatarCpf(valor: string | null): string {
   if (!valor) return "CPF pendente";
-  const cpf = valor.replace(/\\D/g, "");
-  return cpf.length === 11 ? cpf.replace(/(\\d{3})(\\d{3})(\\d{3})(\\d{2})/, "$1.$2.$3-$4") : valor;
+  const cpf = valor.replace(/\D/g, "");
+  return cpf.length === 11 ? cpf.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, "$1.$2.$3-$4") : valor;
 }
 
 function dataHojeLocal(): string {
@@ -354,7 +354,7 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
 
   async function salvarMotorista(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const cpf = cpfMotorista.replace(/\\D/g, "");
+    const cpf = cpfMotorista.replace(/\D/g, "");
     if (!nomeMotorista.trim()) {
       toast.error("Informe o nome completo do motorista.");
       return;
@@ -365,7 +365,7 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
     }
     setSalvandoMotorista(true);
     const payload = {
-      nome: nomeMotorista.trim().replace(/\\s+/g, " ").toLocaleUpperCase("pt-BR"),
+      nome: nomeMotorista.trim().replace(/\s+/g, " ").toLocaleUpperCase("pt-BR"),
       cpf,
       updated_at: new Date().toISOString(),
     };
