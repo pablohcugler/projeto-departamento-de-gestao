@@ -1034,6 +1034,7 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
       if (arquivosResult.error) throw arquivosResult.error;
       const notasAtuais = notasResult.data ?? [];
       const docsAtuais = docsResult.data ?? [];
+      const diariaMotorista = processoGeracao.modalidade === "diaria_motoristas";
       let arquivosAtuais = arquivosResult.data ?? [];
       const totalDespesas = notasAtuais.reduce((sum, nota) => sum + (Number(nota.valor_despesa) || 0), 0);
       const recebido = Number(processoGeracao.valor_recebido) || 0;
@@ -1120,9 +1121,14 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
 
       // Primeira etapa: gerar e registrar o ANEXO II e todos os relatórios individuais,
       // mesmo quando houver saldo a devolver. O comprovante só é exigido para o depósito e ZIP final.
-      let arquivosBase = arquivosAtuais.filter((item) => item.tipo === "anexo_ii" || item.tipo === "relatorio_nota");
+      let arquivosBase = arquivosAtuais.filter((item) =>
+        item.tipo === "anexo_ii"
+        || item.tipo === "relatorio_nota"
+        || (diariaMotorista && item.tipo === "relatorio_km")
+      );
       const baseCompleta = arquivosBase.some((item) => item.tipo === "anexo_ii")
-        && notasAtuais.every((nota) => arquivosBase.some((item) => item.tipo === "relatorio_nota" && item.nota_id === nota.id));
+        && notasAtuais.every((nota) => arquivosBase.some((item) => item.tipo === "relatorio_nota" && item.nota_id === nota.id))
+        && (!diariaMotorista || arquivosBase.some((item) => item.tipo === "relatorio_km"));
 
       if (!baseCompleta) {
         if (arquivosBase.length > 0) {
@@ -1172,22 +1178,54 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
           await enviarPdf(nomeNota, pdf, "relatorio_nota", nota.id);
         }
 
-        const anexoII = await gerarAnexoIIDespesas({
-          processo_1doc: processoGeracao.processo_1doc,
-          numero_empenho: processoGeracao.numero_empenho,
-          data_recebimento: processoGeracao.data_recebimento,
-          data_vencimento: processoGeracao.data_vencimento,
-          valor_recebido: recebido,
-          despesas: notasAtuais.map((nota, index) => ({
-            numero: index + 1,
-            numero_nota: nota.numero_nota,
-            data_nota: nota.data_nota,
-            fornecedor: nota.fornecedor,
-            descricao: nota.descricao,
-            valor_despesa: Number(nota.valor_despesa) || 0,
-          })),
-        });
-        await enviarPdf("ANEXO II - RELATORIO DE DESPESAS.pdf", anexoII, "anexo_ii");
+        if (diariaMotorista) {
+          const motoristasResult = await motoristasQ.refetch();
+          if (motoristasResult.error) throw motoristasResult.error;
+          const motoristasPorId = new Map((motoristasResult.data ?? []).map((item) => [item.id, item.nome]));
+          const linhasDiarias: LinhaDiariaMotorista[] = notasAtuais.map((nota, index) => {
+            const condutor = nota.motorista_id ? motoristasPorId.get(nota.motorista_id) : null;
+            if (!condutor || !nota.cidade_destino || nota.km_saida === null || nota.km_retorno === null) {
+              throw new Error("Há uma diária sem motorista, destino ou quilometragem completa. Reabra o processo e corrija o lançamento.");
+            }
+            return {
+              data: nota.data_nota,
+              numero: index + 1,
+              condutor,
+              destino: nota.cidade_destino,
+              km_saida: Number(nota.km_saida),
+              km_retorno: Number(nota.km_retorno),
+              valor_diaria: Number(nota.valor_despesa) || 0,
+            };
+          });
+          const dadosDiarias = {
+            processo_1doc: processoGeracao.processo_1doc,
+            numero_empenho: processoGeracao.numero_empenho,
+            data_recebimento: processoGeracao.data_recebimento,
+            data_vencimento: processoGeracao.data_vencimento,
+            linhas: linhasDiarias,
+          };
+          const anexoII = await gerarAnexoIIDiariasMotoristas(dadosDiarias);
+          await enviarPdf("ANEXO II - DIARIAS DE MOTORISTAS.pdf", anexoII, "anexo_ii");
+          const relatorioKm = await gerarRelatorioKmMotoristas(dadosDiarias);
+          await enviarPdf("KMS RODADOS NO PERIODO.pdf", relatorioKm, "relatorio_km");
+        } else {
+          const anexoII = await gerarAnexoIIDespesas({
+            processo_1doc: processoGeracao.processo_1doc,
+            numero_empenho: processoGeracao.numero_empenho,
+            data_recebimento: processoGeracao.data_recebimento,
+            data_vencimento: processoGeracao.data_vencimento,
+            valor_recebido: recebido,
+            despesas: notasAtuais.map((nota, index) => ({
+              numero: index + 1,
+              numero_nota: nota.numero_nota,
+              data_nota: nota.data_nota,
+              fornecedor: nota.fornecedor,
+              descricao: nota.descricao,
+              valor_despesa: Number(nota.valor_despesa) || 0,
+            })),
+          });
+          await enviarPdf("ANEXO II - RELATORIO DE DESPESAS.pdf", anexoII, "anexo_ii");
+        }
 
         const { error: baseInsertError } = await supabase.from("adiantamento_prestacao_arquivos").insert(registros);
         if (baseInsertError) throw new Error("Os relatórios foram preparados, mas não foi possível registrá-los no banco: " + baseInsertError.message);
@@ -1206,6 +1244,11 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
         const anexoExistente = arquivosBase.find((item) => item.tipo === "anexo_ii");
         if (!anexoExistente) throw new Error("ANEXO II não localizado entre os arquivos gerados.");
         await baixarPdfGerado(anexoExistente);
+        if (diariaMotorista) {
+          const kmExistente = arquivosBase.find((item) => item.tipo === "relatorio_km");
+          if (!kmExistente) throw new Error("Relatório de quilometragem não localizado entre os arquivos gerados.");
+          await baixarPdfGerado(kmExistente);
+        }
       }
 
       // Havendo devolução, a primeira etapa termina aqui. Exibe os PDFs-base e
@@ -1250,9 +1293,10 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
 
       const ordemTipoZip = (name: string) => {
         if (name.toUpperCase().startsWith("ANEXO II")) return 0;
-        if (name.toUpperCase().startsWith("DEPOSITO")) return 1;
-        if (/^\d+\s*-/.test(name)) return 2;
-        return 3;
+        if (name.toUpperCase().startsWith("KMS RODADOS")) return 1;
+        if (name.toUpperCase().startsWith("DEPOSITO")) return 2;
+        if (/^\d+\s*-/.test(name)) return 3;
+        return 4;
       };
       const ordemZip = [...entries].sort((a, b) => {
         const categoriaA = ordemTipoZip(a.name);
@@ -1338,8 +1382,9 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
 
       const ordemTipoArquivoZip: Record<string, number> = {
         anexo_ii: 0,
-        deposito_saldo: 1,
-        relatorio_nota: 2,
+        relatorio_km: 1,
+        deposito_saldo: 2,
+        relatorio_nota: 3,
       };
       const arquivosOrdenados = [...arquivos].sort((a, b) => {
         const tipoA = String(a.tipo ?? "").trim().toLowerCase();
