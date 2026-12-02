@@ -11,6 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import { gerarRelatorioAdiantamento, type AnexoRelatorio } from "@/lib/relatorio-adiantamento";
 import { gerarAnexoIIDespesas, gerarDepositoSaldoRemanescente } from "@/lib/relatorios-prestacao-adiantamento";
+import { gerarAnexoIIDiariasMotoristas, gerarRelatorioKmMotoristas, type LinhaDiariaMotorista } from "@/lib/relatorios-diarias-motoristas";
 import { criarArquivoZip } from "@/lib/zip";
 import {
   AlertTriangle, ArrowLeft, Calculator, CalendarClock, CheckCircle2, CircleDollarSign,
@@ -21,6 +22,7 @@ type Adiantamento = Tables<"adiantamentos">;
 type NotaDespesa = Tables<"adiantamento_notas">;
 type DocumentoComplementar = Tables<"adiantamento_nota_documentos">;
 type ArquivoPrestacao = Tables<"adiantamento_prestacao_arquivos">;
+type Motorista = Tables<"adiantamento_motoristas">;
 
 const LIMITE_ARQUIVO_BYTES = 15 * 1024 * 1024;
 const LIMITE_DOCUMENTOS_COMPLEMENTARES = 20;
@@ -71,6 +73,30 @@ function valorParaInput(valor: number | null | undefined): string {
   return valor === null || valor === undefined
     ? ""
     : Number(valor).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+function kmBR(valor: number | null | undefined): string {
+  if (valor === null || valor === undefined || !Number.isFinite(Number(valor))) return "—";
+  return Math.round(Number(valor)).toLocaleString("pt-BR");
+}
+
+function cpfValido(valor: string): boolean {
+  const cpf = valor.replace(/\\D/g, "");
+  if (cpf.length !== 11 || /^(\\d)\\1{10}$/.test(cpf)) return false;
+  const calcular = (base: string, peso: number) => {
+    let soma = 0;
+    for (const digito of base) soma += Number(digito) * peso--;
+    const resto = (soma * 10) % 11;
+    return resto === 10 ? 0 : resto;
+  };
+  return calcular(cpf.slice(0, 9), 10) === Number(cpf[9])
+    && calcular(cpf.slice(0, 10), 11) === Number(cpf[10]);
+}
+
+function formatarCpf(valor: string | null): string {
+  if (!valor) return "CPF pendente";
+  const cpf = valor.replace(/\\D/g, "");
+  return cpf.length === 11 ? cpf.replace(/(\\d{3})(\\d{3})(\\d{3})(\\d{2})/, "$1.$2.$3-$4") : valor;
 }
 
 function dataHojeLocal(): string {
@@ -140,6 +166,17 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
   const [busca, setBusca] = useState("");
   const [mostrarEncerrados, setMostrarEncerrados] = useState(false);
   const [processoSelecionado, setProcessoSelecionado] = useState<Adiantamento | null>(null);
+  const [modalidadeProcesso, setModalidadeProcesso] = useState<"convencional" | "diaria_motoristas">("convencional");
+  const [dialogMotoristasAberto, setDialogMotoristasAberto] = useState(false);
+  const [dialogEditarMotoristaAberto, setDialogEditarMotoristaAberto] = useState(false);
+  const [motoristaEditando, setMotoristaEditando] = useState<Motorista | null>(null);
+  const [nomeMotorista, setNomeMotorista] = useState("");
+  const [cpfMotorista, setCpfMotorista] = useState("");
+  const [salvandoMotorista, setSalvandoMotorista] = useState(false);
+  const [motoristaId, setMotoristaId] = useState("");
+  const [cidadeDestino, setCidadeDestino] = useState("");
+  const [kmSaida, setKmSaida] = useState("");
+  const [kmRetorno, setKmRetorno] = useState("");
   const [dialogExcluirProcessoAberto, setDialogExcluirProcessoAberto] = useState(false);
   const [senhaExclusaoProcesso, setSenhaExclusaoProcesso] = useState("");
   const [excluindoProcesso, setExcluindoProcesso] = useState(false);
@@ -207,6 +244,19 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
         .order("data_vencimento", { ascending: true });
       if (error) throw error;
       return data as Adiantamento[];
+    },
+  });
+
+  const motoristasQ = useQuery({
+    queryKey: ["adiantamento-motoristas"],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("adiantamento_motoristas")
+        .select("*")
+        .eq("ativo", true)
+        .order("nome", { ascending: true });
+      if (error) throw error;
+      return data as Motorista[];
     },
   });
 
@@ -294,12 +344,57 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
   const dias = Number(periodoAplicacao);
   const dataVencimento = somarDias(dataRecebimento, dias);
 
+  function abrirCadastroMotorista(motorista?: Motorista) {
+    setMotoristaEditando(motorista ?? null);
+    setNomeMotorista(motorista?.nome ?? "");
+    setCpfMotorista(motorista?.cpf ?? "");
+    setDialogMotoristasAberto(false);
+    setDialogEditarMotoristaAberto(true);
+  }
+
+  async function salvarMotorista(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const cpf = cpfMotorista.replace(/\\D/g, "");
+    if (!nomeMotorista.trim()) {
+      toast.error("Informe o nome completo do motorista.");
+      return;
+    }
+    if (!cpfValido(cpf)) {
+      toast.error("Informe um CPF válido com 11 dígitos.");
+      return;
+    }
+    setSalvandoMotorista(true);
+    const payload = {
+      nome: nomeMotorista.trim().replace(/\\s+/g, " ").toLocaleUpperCase("pt-BR"),
+      cpf,
+      updated_at: new Date().toISOString(),
+    };
+    const resultado = motoristaEditando
+      ? await supabase.from("adiantamento_motoristas").update(payload).eq("id", motoristaEditando.id)
+      : await supabase.from("adiantamento_motoristas").insert(payload);
+    setSalvandoMotorista(false);
+    if (resultado.error) {
+      toast.error(resultado.error.message.toLowerCase().includes("unique")
+        ? "Já existe um motorista cadastrado com esse nome ou CPF."
+        : "Não foi possível salvar o motorista: " + resultado.error.message);
+      return;
+    }
+    toast.success(motoristaEditando ? "Cadastro do motorista atualizado." : "Motorista cadastrado.");
+    setDialogEditarMotoristaAberto(false);
+    setMotoristaEditando(null);
+    setNomeMotorista("");
+    setCpfMotorista("");
+    await qc.invalidateQueries({ queryKey: ["adiantamento-motoristas"] });
+    setDialogMotoristasAberto(true);
+  }
+
   function limparFormularioProcesso() {
     setProcesso1Doc("");
     setDataRecebimento("");
     setPeriodoAplicacao("");
     setNumeroEmpenho("");
     setValorRecebidoProcesso("");
+    setModalidadeProcesso("convencional");
   }
 
   function fecharDialogProcesso() {
@@ -324,6 +419,7 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
       data_vencimento: dataVencimento,
       numero_empenho: numeroEmpenho.trim(),
       valor_recebido: valorRecebidoNovo,
+      modalidade: modalidadeProcesso,
     });
     setSalvando(false);
 
@@ -406,6 +502,10 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
       return;
     }
     setValorDespesa("");
+    setMotoristaId("");
+    setCidadeDestino("");
+    setKmSaida("");
+    setKmRetorno("");
     setDialogNotaAberto(true);
   }
 
@@ -418,6 +518,10 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
     setArquivoNota(null);
     setArquivosComplementares([]);
     setValorDespesa("");
+    setMotoristaId("");
+    setCidadeDestino("");
+    setKmSaida("");
+    setKmRetorno("");
     if (inputArquivo.current) inputArquivo.current.value = "";
     if (inputDocumentosComplementares.current) inputDocumentosComplementares.current.value = "";
   }
