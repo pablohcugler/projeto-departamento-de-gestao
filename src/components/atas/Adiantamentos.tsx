@@ -1618,7 +1618,21 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
           <div className="rounded-xl border bg-card p-4"><div className="text-sm text-muted-foreground">Período de aplicação</div><div className="mt-2 text-lg font-semibold tabular-nums">{processoSelecionado.periodo_aplicacao_dias} dia(s)</div></div>
           <div className="rounded-xl border bg-card p-4"><div className="text-sm text-muted-foreground">Data do vencimento</div><div className="mt-2 flex items-center gap-2 text-lg font-semibold tabular-nums">{dataBR(processoSelecionado.data_vencimento)}{vencido && <Badge variant="destructive">Vencido</Badge>}</div></div>
           <div className="rounded-xl border bg-card p-4"><div className="text-sm text-muted-foreground">Notas cadastradas</div><div className="mt-2 text-lg font-semibold tabular-nums">{notas.length}</div></div>
-          <div className="rounded-xl border bg-card p-4"><div className="text-sm text-muted-foreground">Valor recebido</div><div className="mt-2 text-lg font-semibold tabular-nums">{moedaBRL(processoSelecionado.valor_recebido)}</div></div>
+          <div className="rounded-xl border bg-card p-4">
+            <div className="text-sm text-muted-foreground">Execução financeira</div>
+            <div className="mt-2 space-y-1.5">
+              <div className="flex items-center justify-between gap-2 text-sm">
+                <span className="text-muted-foreground">Valor recebido</span>
+                <span className="font-semibold tabular-nums">{moedaBRL(processoSelecionado.valor_recebido)}</span>
+              </div>
+              <div className="flex items-center justify-between gap-2 border-t pt-1.5">
+                <span className="text-sm text-muted-foreground">Saldo disponível</span>
+                <span className={`text-lg font-semibold tabular-nums ${saldoFinanceiro !== null && saldoFinanceiro < 0 ? "text-destructive" : "text-emerald-700 dark:text-emerald-400"}`}>
+                  {saldoFinanceiro === null ? "Não informado" : moedaBRL(saldoFinanceiro)}
+                </span>
+              </div>
+            </div>
+          </div>
         </div>
 
         {processoSelecionado.finalizado && (
