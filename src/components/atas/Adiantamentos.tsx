@@ -368,14 +368,14 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
       toast.error("Informe o nome completo do motorista.");
       return;
     }
-    if (!cpfValido(cpf)) {
-      toast.error("Informe um CPF válido com 11 dígitos.");
+    if (cpf && !cpfValido(cpf)) {
+      toast.error("Informe um CPF válido com 11 dígitos ou deixe o campo em branco para preencher posteriormente.");
       return;
     }
     setSalvandoMotorista(true);
     const payload = {
       nome: nomeMotorista.trim().replace(/\s+/g, " ").toLocaleUpperCase("pt-BR"),
-      cpf,
+      cpf: cpf || null,
       updated_at: new Date().toISOString(),
     };
     const resultado = motoristaEditando
@@ -2912,7 +2912,7 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
         <DialogContent className="max-w-md">
           <DialogHeader>
             <DialogTitle>{motoristaEditando ? "Atualizar motorista" : "Cadastrar motorista"}</DialogTitle>
-            <DialogDescription>O nome será utilizado nos relatórios. O CPF é obrigatório para concluir o cadastro e ficará restrito ao controle interno.</DialogDescription>
+            <DialogDescription>O nome será utilizado nos relatórios. O CPF é destinado somente ao controle interno; pode ser preenchido agora ou posteriormente e nunca será exibido nos PDFs.</DialogDescription>
           </DialogHeader>
           <form id="form-motorista-adiantamento" onSubmit={(e) => void salvarMotorista(e)} className="space-y-4">
             <div className="space-y-1.5">
@@ -2920,8 +2920,8 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
               <Input id="motorista-nome" value={nomeMotorista} onChange={(e) => setNomeMotorista(e.target.value)} maxLength={180} required />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="motorista-cpf">CPF *</Label>
-              <Input id="motorista-cpf" value={cpfMotorista} onChange={(e) => setCpfMotorista(e.target.value.replace(/\D/g, "").slice(0, 11))} inputMode="numeric" placeholder="11 dígitos do CPF" required />
+              <Label htmlFor="motorista-cpf">CPF</Label>
+              <Input id="motorista-cpf" value={cpfMotorista} onChange={(e) => setCpfMotorista(e.target.value.replace(/\D/g, "").slice(0, 11))} inputMode="numeric" placeholder="Pode ser informado posteriormente" />
               <p className="text-xs text-muted-foreground">O CPF é somente para controle interno e não será exibido nos PDFs.</p>
             </div>
           </form>
