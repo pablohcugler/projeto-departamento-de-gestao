@@ -156,7 +156,6 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
   const [justificativaNota, setJustificativaNota] = useState("");
   const [arquivoNota, setArquivoNota] = useState<File | null>(null);
   const [arquivosComplementares, setArquivosComplementares] = useState<File[]>([]);
-  const [valorRecebido, setValorRecebido] = useState("");
   const [valorDespesa, setValorDespesa] = useState("");
   const [notaValorEditando, setNotaValorEditando] = useState<NotaDespesa | null>(null);
   const [valorDespesaEdicao, setValorDespesaEdicao] = useState("");
@@ -330,7 +329,6 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
       toast.error("Este adiantamento já foi finalizado.");
       return;
     }
-    setValorRecebido(valorParaInput(processoSelecionado.valor_recebido));
     setValorDespesa("");
     setDialogNotaAberto(true);
   }
@@ -343,7 +341,6 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
     setJustificativaNota("");
     setArquivoNota(null);
     setArquivosComplementares([]);
-    setValorRecebido("");
     setValorDespesa("");
     if (inputArquivo.current) inputArquivo.current.value = "";
     if (inputDocumentosComplementares.current) inputDocumentosComplementares.current.value = "";
@@ -750,26 +747,6 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
       qc.invalidateQueries({ queryKey: ["adiantamento-notas", processoSelecionado.id] }),
       qc.invalidateQueries({ queryKey: ["adiantamento-nota-documentos", processoSelecionado.id] }),
     ]);
-  }
-
-  async function salvarValorRecebido() {
-    if (!processoSelecionado || processoSelecionado.finalizado) return;
-    const valor = lerValorMonetario(valorRecebido);
-    if (valor === null) {
-      toast.error("Informe um valor recebido válido, maior que zero.");
-      return;
-    }
-    const { error } = await supabase
-      .from("adiantamentos")
-      .update({ valor_recebido: valor })
-      .eq("id", processoSelecionado.id);
-    if (error) {
-      toast.error("Não foi possível salvar o valor recebido: " + error.message);
-      return;
-    }
-    setProcessoSelecionado({ ...processoSelecionado, valor_recebido: valor });
-    toast.success("Valor recebido atualizado.");
-    await qc.invalidateQueries({ queryKey: ["adiantamentos"] });
   }
 
   function nomeSeguroArquivo(valor: string): string {
@@ -2171,17 +2148,6 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
                     <div className="text-sm text-muted-foreground">Valor do adiantamento recebido</div>
                     <div className="mt-1 text-2xl font-bold tabular-nums">{moedaBRL(valorRecebidoAtual)}</div>
                   </div>
-                  {!processoSelecionado.finalizado && (
-                    <div className="flex flex-wrap items-end gap-2">
-                      <div className="space-y-1">
-                        <Label htmlFor="resumo-valor-recebido" className="text-xs">Informar/ajustar valor (R$)</Label>
-                        <Input id="resumo-valor-recebido" className="w-40" type="text" inputMode="decimal" value={valorRecebido} onChange={(e) => setValorRecebido(e.target.value)} placeholder="0,00" />
-                      </div>
-                      <Button type="button" variant="outline" size="sm" onClick={() => void salvarValorRecebido()}>
-                        Salvar valor
-                      </Button>
-                    </div>
-                  )}
                 </div>
               </div>
 
