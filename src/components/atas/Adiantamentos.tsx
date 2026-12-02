@@ -2618,9 +2618,14 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
             <p className="text-sm text-muted-foreground">Cadastro e acompanhamento dos adiantamentos financeiros recebidos.</p>
           </div>
         </div>
-        <Button onClick={() => setDialogAberto(true)}>
-          <Plus className="h-4 w-4" /> Novo processo
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button type="button" variant="outline" onClick={() => setDialogMotoristasAberto(true)}>
+            <Users className="h-4 w-4" /> Cadastrar motoristas
+          </Button>
+          <Button onClick={() => setDialogAberto(true)}>
+            <Plus className="h-4 w-4" /> Novo processo
+          </Button>
+        </div>
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
@@ -2735,6 +2740,98 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
         </div>
       )}
 
+      <Dialog open={dialogMotoristasAberto} onOpenChange={setDialogMotoristasAberto}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2"><Users className="h-5 w-5" /> Cadastro de motoristas</DialogTitle>
+            <DialogDescription>Cadastre os condutores usados nos processos de diária. Os oito nomes iniciais foram importados da planilha; complete os CPFs pendentes.</DialogDescription>
+          </DialogHeader>
+          <div className="flex justify-end">
+            <Button type="button" size="sm" onClick={() => abrirCadastroMotorista()}>
+              <Plus className="h-4 w-4" /> Novo motorista
+            </Button>
+          </div>
+          {motoristasQ.isLoading ? (
+            <div className="py-8 text-center text-sm text-muted-foreground">Carregando motoristas...</div>
+          ) : motoristasQ.isError ? (
+            <div className="rounded-lg border border-destructive/30 p-3 text-sm text-destructive">
+              Não foi possível carregar os motoristas. {motoristasQ.error instanceof Error ? motoristasQ.error.message : ""}
+            </div>
+          ) : (
+            <div className="max-h-[55vh] overflow-auto rounded-lg border">
+              <table className="w-full text-sm">
+                <thead className="sticky top-0 bg-muted text-left">
+                  <tr><th className="p-2.5">Motorista</th><th className="p-2.5">CPF</th><th className="p-2.5 text-right">Ação</th></tr>
+                </thead>
+                <tbody>
+                  {(motoristasQ.data ?? []).map((motorista) => (
+                    <tr key={motorista.id} className="border-t">
+                      <td className="p-2.5 font-medium">{motorista.nome}</td>
+                      <td className="p-2.5">
+                        {motorista.cpf ? formatarCpf(motorista.cpf) : <Badge variant="outline">CPF pendente</Badge>}
+                      </td>
+                      <td className="p-2.5 text-right">
+                        <Button type="button" size="sm" variant="outline" onClick={() => abrirCadastroMotorista(motorista)}>
+                          <Pencil className="h-3.5 w-3.5" /> Editar
+                        </Button>
+                      </td>
+                    </tr>
+                  ))}
+                  {(motoristasQ.data ?? []).length === 0 && (
+                    <tr><td colSpan={3} className="p-6 text-center text-muted-foreground">Nenhum motorista cadastrado.</td></tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          )}
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setDialogMotoristasAberto(false)}>Fechar</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={dialogEditarMotoristaAberto} onOpenChange={(aberto) => {
+        if (!salvandoMotorista) {
+          setDialogEditarMotoristaAberto(aberto);
+          if (!aberto) {
+            setMotoristaEditando(null);
+            setNomeMotorista("");
+            setCpfMotorista("");
+            setDialogMotoristasAberto(true);
+          }
+        }
+      }}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>{motoristaEditando ? "Atualizar motorista" : "Cadastrar motorista"}</DialogTitle>
+            <DialogDescription>O nome será utilizado nos relatórios. O CPF é obrigatório para concluir o cadastro e ficará restrito ao controle interno.</DialogDescription>
+          </DialogHeader>
+          <form id="form-motorista-adiantamento" onSubmit={(e) => void salvarMotorista(e)} className="space-y-4">
+            <div className="space-y-1.5">
+              <Label htmlFor="motorista-nome">Nome completo *</Label>
+              <Input id="motorista-nome" value={nomeMotorista} onChange={(e) => setNomeMotorista(e.target.value)} maxLength={180} required />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="motorista-cpf">CPF *</Label>
+              <Input id="motorista-cpf" value={cpfMotorista} onChange={(e) => setCpfMotorista(e.target.value.replace(/[^0-9.\\-/]/g, "").slice(0, 14))} inputMode="numeric" placeholder="000.000.000-00" required />
+              <p className="text-xs text-muted-foreground">O CPF é somente para controle interno e não será exibido nos PDFs.</p>
+            </div>
+          </form>
+          <DialogFooter>
+            <Button type="button" variant="outline" disabled={salvandoMotorista} onClick={() => {
+              setDialogEditarMotoristaAberto(false);
+              setMotoristaEditando(null);
+              setNomeMotorista("");
+              setCpfMotorista("");
+              setDialogMotoristasAberto(true);
+            }}>Cancelar</Button>
+            <Button type="submit" form="form-motorista-adiantamento" disabled={salvandoMotorista}>
+              {salvandoMotorista ? "Salvando..." : "Salvar motorista"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       <Dialog open={dialogAberto} onOpenChange={(aberto) => { if (!aberto) fecharDialogProcesso(); else setDialogAberto(true); }}>
         <DialogContent className="max-w-xl">
           <DialogHeader>
@@ -2742,6 +2839,14 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
             <DialogDescription>Informe os dados do recebimento. A data de vencimento será calculada automaticamente a partir do período de aplicação.</DialogDescription>
           </DialogHeader>
           <form id="form-adiantamento" onSubmit={(e) => void salvarProcesso(e)} className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-1.5 sm:col-span-2">
+              <Label>Trata-se de um processo de diária de motorista?</Label>
+              <div className="flex flex-wrap gap-2">
+                <Button type="button" size="sm" variant={modalidadeProcesso === "convencional" ? "default" : "outline"} onClick={() => setModalidadeProcesso("convencional")}>Não — Convencional</Button>
+                <Button type="button" size="sm" variant={modalidadeProcesso === "diaria_motoristas" ? "default" : "outline"} onClick={() => setModalidadeProcesso("diaria_motoristas")}>Sim — Diária de motorista</Button>
+              </div>
+              <p className="text-xs text-muted-foreground">A modalidade escolhida define os campos de lançamento e os relatórios da prestação de contas.</p>
+            </div>
             <div className="space-y-1.5 sm:col-span-2">
               <Label htmlFor="adiantamento-processo">Nº do processo (1Doc) *</Label>
               <Input id="adiantamento-processo" value={processo1Doc} onChange={(e) => setProcesso1Doc(e.target.value)} placeholder="Informe o número do processo no 1Doc" maxLength={80} required />
