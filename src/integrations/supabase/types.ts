@@ -799,6 +799,7 @@ export type Database = {
         Returns: number
       }
       current_user_setor_id: { Args: never; Returns: string }
+      excluir_adiantamento: { Args: { p_adiantamento_id: string }; Returns: undefined }
       finalizar_adiantamento: {
         Args: { p_adiantamento_id: string }
         Returns: Json
