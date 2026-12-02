@@ -1,4 +1,4 @@
-export const VERSAO_SISTEMA = "1.0.19";
+export const VERSAO_SISTEMA = "1.0.20";
 
 export type NotaVersao = {
   versao: string;
@@ -9,6 +9,18 @@ export type NotaVersao = {
 };
 
 export const HISTORICO_ATUALIZACOES: NotaVersao[] = [
+  {
+    versao: "1.0.20",
+    data: "01/12/2026",
+    titulo: "Novo módulo Emendas Parlamentares",
+    descricao: "Adiciona o cartão do módulo Emendas Parlamentares ao painel inicial, identificado como indisponível e em manutenção.",
+    itens: [
+      "Novo cartão Emendas Parlamentares na relação de módulos do sistema.",
+      "Status visível: Indisponível · Em manutenção.",
+      "Acesso desabilitado até a implementação e liberação do módulo.",
+    ],
+  },
+
   {
     versao: "1.0.19",
     data: "01/12/2026",
