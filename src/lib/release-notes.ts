@@ -10,6 +10,20 @@ export type NotaVersao = {
 
 export const HISTORICO_ATUALIZACOES: NotaVersao[] = [
   {
+    versao: "1.0.17",
+    data: "01/12/2026",
+    titulo: "ANEXO II padronizado para diárias de motoristas",
+    descricao: "O relatório de diárias passa a utilizar o timbrado e a organização visual do ANEXO II convencional, com colunas próprias para condutor e diária.",
+    itens: [
+      "Cabeçalho institucional, logotipo, brasão, faixas laterais e rodapé seguem o modelo convencional.",
+      "Tabela específica com emissão do documento, especificação do documento, condutor, descrição da despesa e valor da diária.",
+      "Paginação automática e quadro de totais, saldo a devolver ou complementação.",
+      "Relatório de quilometragem permanece em PDF separado e identifica o motorista como condutor.",
+      "Cadastro inicial de motoristas permite CPF pendente, com validação quando o dado for informado.",
+    ],
+  },
+
+  {
     versao: "1.0.16",
     data: "21/11/2026",
     titulo: "Botão Prestação de contas restaurado",
