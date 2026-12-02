@@ -1988,8 +1988,8 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
 
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h3 className="text-lg font-semibold">Notas de despesas</h3>
-            <p className="text-sm text-muted-foreground">Cadastre as notas fiscais e os respectivos comprovantes das despesas deste adiantamento.</p>
+            <h3 className="text-lg font-semibold">{processoSelecionado.modalidade === "diaria_motoristas" ? "Diárias de motoristas" : "Notas de despesas"}</h3>
+            <p className="text-sm text-muted-foreground">{processoSelecionado.modalidade === "diaria_motoristas" ? "Cadastre cada diária com condutor, destino, quilometragem e comprovante correspondente." : "Cadastre as notas fiscais e os respectivos comprovantes das despesas deste adiantamento."}</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {processoSelecionado.finalizado && prestacaoGerada && (
@@ -2462,15 +2462,15 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
               </div>
 
               <div>
-                <h3 className="mb-2 font-semibold">Despesas registradas</h3>
+                <h3 className="mb-2 font-semibold">{processoSelecionado.modalidade === "diaria_motoristas" ? "Diárias registradas" : "Despesas registradas"}</h3>
                 <div className="overflow-x-auto rounded-lg border">
                   <table className="w-full min-w-[620px] text-sm">
                     <thead className="bg-muted text-left">
                       <tr>
-                        <th className="p-3">Nota</th>
+                        <th className="p-3">{processoSelecionado.modalidade === "diaria_motoristas" ? "Diária" : "Nota"}</th>
                         <th className="p-3">Data</th>
-                        <th className="p-3">Fornecedor</th>
-                        <th className="p-3">Descrição da despesa</th>
+                        <th className="p-3">{processoSelecionado.modalidade === "diaria_motoristas" ? "Condutor" : "Fornecedor"}</th>
+                        <th className="p-3">{processoSelecionado.modalidade === "diaria_motoristas" ? "Destino / KM" : "Descrição da despesa"}</th>
                         <th className="p-3 text-right">Valor</th>
                       </tr>
                     </thead>
@@ -2480,7 +2480,11 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
                           <td className="p-3">{indice + 1} · {nota.numero_nota}</td>
                           <td className="p-3 whitespace-nowrap">{dataBR(nota.data_nota)}</td>
                           <td className="p-3">{nota.fornecedor}</td>
-                          <td className="p-3">{nota.descricao}</td>
+                          <td className="p-3">
+                            {processoSelecionado.modalidade === "diaria_motoristas"
+                              ? `${nota.cidade_destino ?? "—"} · Saída: ${kmBR(nota.km_saida)} · Retorno: ${kmBR(nota.km_retorno)}`
+                              : nota.descricao}
+                          </td>
                           <td className="p-3 text-right font-medium tabular-nums">
                             {nota.valor_despesa === null ? "Pendente" : moedaBRL(nota.valor_despesa)}
                           </td>
