@@ -1210,6 +1210,7 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
             numero_empenho: processoGeracao.numero_empenho,
             data_recebimento: processoGeracao.data_recebimento,
             data_vencimento: processoGeracao.data_vencimento,
+            valor_recebido: recebido,
             linhas: linhasDiarias,
           };
           const anexoII = await gerarAnexoIIDiariasMotoristas(dadosDiarias);
