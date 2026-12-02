@@ -256,6 +256,9 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
 
   const motoristasQ = useQuery({
     queryKey: ["adiantamento-motoristas"],
+    enabled: dialogMotoristasAberto
+      || modalidadeProcesso === "diaria_motoristas"
+      || processoSelecionado?.modalidade === "diaria_motoristas",
     queryFn: async () => {
       const { data, error } = await supabase
         .from("adiantamento_motoristas")
@@ -426,7 +429,7 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
       data_vencimento: dataVencimento,
       numero_empenho: numeroEmpenho.trim(),
       valor_recebido: valorRecebidoNovo,
-      modalidade: modalidadeProcesso,
+      ...(modalidadeProcesso === "diaria_motoristas" ? { modalidade: "diaria_motoristas" as const } : {}),
     });
     setSalvando(false);
 
@@ -806,10 +809,12 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
         descricao: descricaoSalvar,
         justificativa: justificativaSalvar,
         valor_despesa: valorDespesaNumerico,
-        motorista_id: diariaMotorista ? motorista!.id : null,
-        cidade_destino: diariaMotorista ? cidadeDestino.trim() : null,
-        km_saida: diariaMotorista ? kmSaidaNumerico : null,
-        km_retorno: diariaMotorista ? kmRetornoNumerico : null,
+        ...(diariaMotorista ? {
+          motorista_id: motorista!.id,
+          cidade_destino: cidadeDestino.trim(),
+          km_saida: kmSaidaNumerico,
+          km_retorno: kmRetornoNumerico,
+        } : {}),
         arquivo_nome: arquivoNota?.name ?? null,
         arquivo_caminho: caminhoArquivo,
         arquivo_mime_type: mimeArquivo,
