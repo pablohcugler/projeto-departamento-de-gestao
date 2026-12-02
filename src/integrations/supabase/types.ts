@@ -299,7 +299,7 @@ export type Database = {
           data_vencimento?: string
           finalizado?: boolean
           finalizado_em?: string | null
-          modalidade?: string
+          modalidade?: "convencional" | "diaria_motoristas"
           id?: string
           numero_empenho?: string
           periodo_aplicacao_dias?: number
