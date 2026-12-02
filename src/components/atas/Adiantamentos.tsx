@@ -1186,11 +1186,8 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
         }
 
         if (diariaMotorista) {
-          const motoristasResult = await motoristasQ.refetch();
-          if (motoristasResult.error) throw motoristasResult.error;
-          const motoristasPorId = new Map((motoristasResult.data ?? []).map((item) => [item.id, item.nome]));
           const linhasDiarias: LinhaDiariaMotorista[] = notasAtuais.map((nota, index) => {
-            const condutor = nota.motorista_id ? motoristasPorId.get(nota.motorista_id) : null;
+            const condutor = nota.fornecedor || null;
             if (!condutor || !nota.cidade_destino || nota.km_saida === null || nota.km_retorno === null) {
               throw new Error("Há uma diária sem motorista, destino ou quilometragem completa. Reabra o processo e corrija o lançamento.");
             }
@@ -1450,7 +1447,12 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
     }
     const notasSemComprovante = (notasParaConferir.data ?? []).filter((nota) => !nota.arquivo_caminho);
     if (notasSemComprovante.length > 0) {
-      toast.error(`Não é possível encerrar o adiantamento. Anexe a nota fiscal ou o cupom de: ${notasSemComprovante.map((nota) => `nota nº ${nota.numero_nota} — ${nota.fornecedor}`).join("; ")}.`);
+      const pendencias = notasSemComprovante.map((nota) =>
+        processoSelecionado.modalidade === "diaria_motoristas"
+          ? `diária nº ${nota.numero_nota} — ${nota.fornecedor}`
+          : `nota nº ${nota.numero_nota} — ${nota.fornecedor}`
+      );
+      toast.error(`Não é possível encerrar o adiantamento. Anexe o comprovante de: ${pendencias.join("; ")}.`);
       return;
     }
     const anexosParaConferir = [
@@ -1902,7 +1904,7 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
                   </p>
                 </div>
                 <Button onClick={() => void gerarPrestacaoContas()} disabled={gerandoPrestacao}>
-                  <FileText className="h-4 w-4" /> {gerandoPrestacao ? "Gerando relatórios..." : "Gerar ANEXO II e relatórios"}
+                  <FileText className="h-4 w-4" /> {gerandoPrestacao ? "Gerando relatórios..." : processoSelecionado.modalidade === "diaria_motoristas" ? "Gerar relatórios de diárias" : "Gerar ANEXO II e relatórios"}
                 </Button>
               </div>
             )}
