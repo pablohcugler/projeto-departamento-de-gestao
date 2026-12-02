@@ -15,7 +15,7 @@ import { gerarAnexoIIDiariasMotoristas, gerarRelatorioKmMotoristas, type LinhaDi
 import { criarArquivoZip } from "@/lib/zip";
 import {
   AlertTriangle, ArrowLeft, Calculator, CalendarClock, CheckCircle2, CircleDollarSign,
-  FileText, FileImage, Files, Paperclip, Pencil, Plus, RefreshCw, RotateCcw, Search, Settings2, Trash2, Upload, Wallet, X, Download, Archive, Eye, EyeOff,
+  FileText, FileImage, Files, Paperclip, Pencil, Plus, RefreshCw, RotateCcw, Search, Settings2, Trash2, Upload, Wallet, X, Download, Archive, Eye, EyeOff, Users,
 } from "lucide-react";
 
 type Adiantamento = Tables<"adiantamentos">;
@@ -1771,7 +1771,10 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
             </Button>
             <div className="min-w-0">
               <div className="app-eyebrow">PROCESSO DE ADIANTAMENTO</div>
-              <h2 className="app-page-title">{processoSelecionado.processo_1doc}</h2>
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="app-page-title">{processoSelecionado.processo_1doc}</h2>
+                {processoSelecionado.modalidade === "diaria_motoristas" && <Badge variant="outline">Diária de motoristas</Badge>}
+              </div>
               <p className="text-sm text-muted-foreground">Empenho nº {processoSelecionado.numero_empenho}</p>
             </div>
           </div>
@@ -2008,14 +2011,20 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
                     </span>
                     <div className="min-w-0 space-y-0.5">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-sm font-semibold leading-5">Nota nº {nota.numero_nota}</span>
+                      <span className="text-sm font-semibold leading-5">{processoSelecionado.modalidade === "diaria_motoristas" ? "Diária nº" : "Nota nº"} {nota.numero_nota}</span>
                       <Badge variant="outline" className="px-1.5 py-0 text-[10px] leading-4">{dataBR(nota.data_nota)}</Badge>
                     </div>
                     <div className="text-xs font-semibold leading-4">{nota.fornecedor}</div>
                     <p className="text-xs leading-4 text-muted-foreground">{nota.descricao}</p>
+                    {processoSelecionado.modalidade === "diaria_motoristas" && (
+                      <p className="text-xs leading-4 text-muted-foreground">
+                        Destino: {nota.cidade_destino || "—"} · KM saída: {kmBR(nota.km_saida)} · KM retorno: {kmBR(nota.km_retorno)} · Percorrido: {nota.km_saida !== null && nota.km_retorno !== null ? kmBR(nota.km_retorno - nota.km_saida) + " km" : "—"}
+                      </p>
+                    )}
                     <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
                       <span className="text-xs font-semibold tabular-nums">
                         {nota.valor_despesa === null ? "Valor não informado" : moedaBRL(nota.valor_despesa)}
+                        {processoSelecionado.modalidade === "diaria_motoristas" ? " · diária" : ""}
                       </span>
                       {!processoSelecionado.finalizado && (
                         <Button type="button" size="sm" variant="ghost" className="h-6 px-1.5 text-[11px]" onClick={() => abrirEdicaoValorNota(nota)}>
@@ -2036,7 +2045,7 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
                         {nota.arquivo_tamanho_bytes ? <span className="shrink-0 text-xs text-muted-foreground">({tamanhoArquivo(nota.arquivo_tamanho_bytes)})</span> : null}
                       </button>
                     ) : (
-                      <span className="inline-flex items-center gap-1 text-xs text-amber-700 dark:text-amber-400"><Paperclip className="h-3.5 w-3.5" /> Comprovante pendente</span>
+                      <span className="inline-flex items-center gap-1 text-xs text-amber-700 dark:text-amber-400"><Paperclip className="h-3.5 w-3.5" /> {processoSelecionado.modalidade === "diaria_motoristas" ? "Comprovante da diária pendente" : "Comprovante pendente"}</span>
                     )}
                     {!processoSelecionado.finalizado && (
                       <Button
@@ -2051,7 +2060,7 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
                         disabled={anexandoNotaId !== null}
                       >
                         <Upload className="mr-1 h-3 w-3" />
-                        {anexandoNotaId === nota.id ? "Enviando..." : nota.arquivo_caminho ? "Substituir comprovante" : "Anexar nota fiscal/cupom"}
+                        {anexandoNotaId === nota.id ? "Enviando..." : nota.arquivo_caminho ? "Substituir comprovante" : processoSelecionado.modalidade === "diaria_motoristas" ? "Anexar comprovante da diária" : "Anexar nota fiscal/cupom"}
                       </Button>
                     )}
                     <div className="mt-1.5 space-y-1">
@@ -2735,7 +2744,11 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
                     role="button"
                     aria-label={`Abrir processo ${item.processo_1doc} para lançar notas de despesas`}
                   >
-                    <td className="px-4 py-3 font-medium">{item.processo_1doc}</td>
+                    <td className="px-4 py-3 font-medium">
+                      <div className="flex items-center gap-2">{item.processo_1doc}
+                        {item.modalidade === "diaria_motoristas" && <Badge variant="outline" className="text-[10px]">Diárias</Badge>}
+                      </div>
+                    </td>
                     <td className="px-4 py-3 tabular-nums">{dataBR(item.data_recebimento)}</td>
                     <td className="px-4 py-3 tabular-nums">{item.periodo_aplicacao_dias} dia(s)</td>
                     <td className="px-4 py-3 tabular-nums">
