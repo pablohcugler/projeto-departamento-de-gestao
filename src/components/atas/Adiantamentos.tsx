@@ -2205,7 +2205,7 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
 
               {!valorRecebidoAtual && (
                 <div className="rounded-lg border border-amber-500/40 bg-amber-500/5 p-3 text-sm text-amber-800 dark:text-amber-300">
-                  Informe o valor recebido do adiantamento no formulário Nova nota antes de finalizar.
+                  O valor recebido não está informado no cadastro deste processo. Verifique os dados do adiantamento antes de finalizar.
                 </div>
               )}
               {valoresPendentes.length > 0 && (
