@@ -394,7 +394,7 @@ export async function gerarRelatorioKmMotoristas(data: DadosRelatoriosDiariasMot
   const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
   const pageW = 841.89;
   const pageH = 595.28;
-  const x = 40;
+  const x = 56;
   const columns = [
     { label: "DATA", width: 75, align: "center" as const },
     { label: "DESTINO", width: 140, align: "left" as const },
@@ -412,20 +412,58 @@ export async function gerarRelatorioKmMotoristas(data: DadosRelatoriosDiariasMot
   if (!rows.length) rows.push([]);
   const totalKm = data.linhas.reduce((sum, row) => sum + (row.km_retorno - row.km_saida), 0);
 
+  // O relatório permanece em A4 paisagem, mas recebe o mesmo papel timbrado
+  // dos demais documentos da Secretaria Municipal de Saúde.
+  const logo = await pdf.embedPng(bytesFromDataUrl(logoSaudeCajati));
+  const brasao = await pdf.embedPng(bytesFromDataUrl(brasaoMunicipio));
+
   for (let pageIndex = 0; pageIndex < rows.length; pageIndex++) {
     const page = pdf.addPage([pageW, pageH]);
-    centered(page, "KMS RODADOS NO PERÍODO", 548, bold, 14, 170, 500);
-    if (pageIndex === 0) {
-      page.drawText("PROCESSO Nº: " + data.processo_1doc, { x, y: 518, size: 8.5, font: bold, color: DARK });
-      page.drawText("EMPENHO Nº: " + data.numero_empenho, { x: 270, y: 518, size: 8.5, font: bold, color: DARK });
-      page.drawText("RECEBIDO: " + dataBR(data.data_recebimento), { x: 570, y: 518, size: 8.5, font: bold, color: DARK });
-    } else {
-      page.drawText("KMS RODADOS NO PERÍODO - CONTINUAÇÃO | PROCESSO Nº: " + data.processo_1doc, {
-        x, y: 518, size: 8.5, font: bold, color: DARK,
-      });
-    }
-    const y = 492;
-    const headerBottom = y - headerHeight;
+
+    // Cabeçalho institucional adaptado ao formato horizontal.
+    page.drawImage(logo, { x: 38, y: 525, width: 132, height: 44 });
+    centered(page, "PREFEITURA DO MUNICÍPIO DE CAJATI", 565, bold, 12, 184, 474);
+    centered(page, "- ESTADO DE SÃO PAULO -", 547, bold, 10, 184, 474);
+    centered(page, "SECRETARIA MUNICIPAL DE SAÚDE", 529, bold, 11, 184, 474);
+    page.drawImage(brasao, { x: 748, y: 520, width: 62, height: 50 });
+
+    // Faixas laterais azul e verde reproduzem o timbrado dos PDFs convencionais.
+    page.drawRectangle({ x: 18, y: 0, width: 7, height: 500, color: BLUE });
+    page.drawRectangle({ x: 35, y: 0, width: 4, height: 410, color: GREEN });
+
+    page.drawText(ADDRESS, { x: 60, y: 34, size: 7.2, font: regular, color: DARK });
+    page.drawText(CONTACT, { x: 60, y: 22, size: 7.2, font: regular, color: DARK });
+    const pageLabel = "Página " + (pageIndex + 1) + " de " + rows.length;
+    page.drawText(pageLabel, {
+      x: pageW - 72 - regular.widthOfTextAtSize(pageLabel, 7.5),
+      y: 22,
+      size: 7.5,
+      font: regular,
+      color: DARK,
+    });
+
+    centered(
+      page,
+      pageIndex === 0 ? "KMS RODADOS NO PERÍODO" : "KMS RODADOS NO PERÍODO (CONTINUAÇÃO)",
+      492,
+      bold,
+      pageIndex === 0 ? 13.5 : 11.5,
+      56,
+      tableWidth,
+    );
+
+    page.drawText("PROCESSO Nº: " + data.processo_1doc, {
+      x, y: 466, size: 8.5, font: bold, color: DARK,
+    });
+    page.drawText("EMPENHO Nº: " + data.numero_empenho, {
+      x: 330, y: 466, size: 8.5, font: bold, color: DARK,
+    });
+    page.drawText("RECEBIDO EM: " + dataBR(data.data_recebimento), {
+      x: 590, y: 466, size: 8.5, font: bold, color: DARK,
+    });
+
+    const tableTop = 446;
+    const headerBottom = tableTop - headerHeight;
     page.drawRectangle({
       x,
       y: headerBottom,
@@ -435,28 +473,31 @@ export async function gerarRelatorioKmMotoristas(data: DadosRelatoriosDiariasMot
       borderColor: rgb(0.15, 0.15, 0.15),
       borderWidth: 0.8,
     });
+
     let cx = x;
     columns.forEach((column) => {
       const textWidth = bold.widthOfTextAtSize(column.label, 8);
       page.drawText(column.label, {
         x: cx + (column.width - textWidth) / 2,
-        y: y - 20,
+        y: tableTop - 20,
         size: 8,
         font: bold,
         color: DARK,
       });
       cx += column.width;
     });
+
     let boundary = x;
     for (const column of columns.slice(0, -1)) {
       boundary += column.width;
       page.drawLine({
-        start: { x: boundary, y },
+        start: { x: boundary, y: tableTop },
         end: { x: boundary, y: headerBottom },
         thickness: 0.6,
         color: rgb(0.15, 0.15, 0.15),
       });
     }
+
     let rowY = headerBottom;
     (rows[pageIndex] ?? []).forEach((row, index) => {
       const bottom = rowY - rowHeight;
@@ -495,6 +536,7 @@ export async function gerarRelatorioKmMotoristas(data: DadosRelatoriosDiariasMot
       }
       rowY = bottom;
     });
+
     if (pageIndex === rows.length - 1) {
       const bottom = rowY - 26;
       page.drawRectangle({
@@ -522,15 +564,8 @@ export async function gerarRelatorioKmMotoristas(data: DadosRelatoriosDiariasMot
         color: DARK,
       });
     }
-    const pageLabel = "Página " + (pageIndex + 1) + " de " + rows.length;
-    page.drawText(pageLabel, {
-      x: pageW - 70 - regular.widthOfTextAtSize(pageLabel, 7),
-      y: 17,
-      size: 7,
-      font: regular,
-      color: DARK,
-    });
   }
+
   pdf.setTitle("KMS RODADOS NO PERÍODO - DIÁRIAS DE MOTORISTAS");
   return pdf.save();
 }
