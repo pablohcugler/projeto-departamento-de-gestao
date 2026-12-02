@@ -1,4 +1,4 @@
-export const VERSAO_SISTEMA = "1.0.18";
+export const VERSAO_SISTEMA = "1.0.19";
 
 export type NotaVersao = {
   versao: string;
@@ -9,6 +9,18 @@ export type NotaVersao = {
 };
 
 export const HISTORICO_ATUALIZACOES: NotaVersao[] = [
+  {
+    versao: "1.0.19",
+    data: "01/12/2026",
+    titulo: "Histórico de novidades com versões expansíveis",
+    descricao: "A tela de novidades passa a destacar somente a atualização mais recente em formato completo. As versões anteriores ficam organizadas em uma lista compacta e podem ser abertas individualmente.",
+    itens: [
+      "A última atualização é exibida aberta, com descrição e lista completa de alterações.",
+      "Versões anteriores ficam recolhidas por padrão, mostrando título, data e número da versão.",
+      "Cada versão anterior pode ser expandida ou recolhida ao clicar na respectiva linha.",
+    ],
+  },
+
   {
     versao: "1.0.18",
     data: "01/12/2026",
