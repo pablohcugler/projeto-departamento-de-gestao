@@ -238,7 +238,7 @@ export type Database = {
           nome: string
           cpf: string | null
           ativo: boolean
-          user_id: string
+          user_id: string | null
           created_at: string
           updated_at: string
         }
@@ -247,7 +247,7 @@ export type Database = {
           nome: string
           cpf?: string | null
           ativo?: boolean
-          user_id?: string
+          user_id?: string | null
           created_at?: string
           updated_at?: string
         }
@@ -256,7 +256,7 @@ export type Database = {
           nome?: string
           cpf?: string | null
           ativo?: boolean
-          user_id?: string
+          user_id?: string | null
           created_at?: string
           updated_at?: string
         }
@@ -269,7 +269,7 @@ export type Database = {
           data_vencimento: string
           finalizado: boolean
           finalizado_em: string | null
-          modalidade: string
+          modalidade: "convencional" | "diaria_motoristas"
           id: string
           numero_empenho: string
           periodo_aplicacao_dias: number
@@ -284,7 +284,7 @@ export type Database = {
           data_vencimento: string
           finalizado?: boolean
           finalizado_em?: string | null
-          modalidade?: string
+          modalidade?: "convencional" | "diaria_motoristas"
           id?: string
           numero_empenho: string
           periodo_aplicacao_dias: number
