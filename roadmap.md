@@ -5,6 +5,7 @@
 - [x] Campo Nº do Pregão Eletrônico
 - [x] Corrigir o caminho do brasão original e verificar outras imagens (login, painel e TV validados; falta atualizar a hospedagem de produção)
 - [x] Validar compilação automática e carregamento das imagens
-- [ ] Confirmar sincronização com GitHub (depende do status da conexão nas configurações)
+- [ ] Confirmar sincronização com GitHub (o agente não consegue conectar repositório; depende do usuário em Configurações → Git)
 - [x] Renovar LOVABLE_API_KEY (nova chave armazenada e propagada pelo serviço)
-- [ ] Atualizar a hospedagem de produção para carregar a nova chave e a correção (depende de nova publicação)
+- [ ] Conectar GitHub: criar o repositório em Configurações → Git (o agente não consegue conectar nem ver o status da sincronização)
+- [x] Publicar o sistema no endereço público (deploy solicitado; endereço respondendo)

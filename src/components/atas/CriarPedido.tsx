@@ -335,7 +335,7 @@ export function CriarPedido({
       setor_id: ataSelecionada.setor_id,
       ata_id: ataSelecionada.id,
       justificativa: justificativa.trim(),
-      itens: itensSnapshot as unknown as Json,
+      itens: itensSnapshot as unknown as NonNullable<Json>,
       total: totalPedido,
       data_saldo: dataRelatorio,
     });
