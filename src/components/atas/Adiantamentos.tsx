@@ -1771,8 +1771,9 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
     // independentemente do tipo que tenha sido gravado no metadado.
     const ordemTipoArquivo: Record<string, number> = {
       anexo_ii: 0,
-      deposito_saldo: 1,
-      relatorio_nota: 2,
+      relatorio_km: 1,
+      deposito_saldo: 2,
+      relatorio_nota: 3,
     };
     const arquivosPrestacaoVisiveis = arquivosPrestacao
       .filter((arquivo) => !ehComprovanteDevolucao(arquivo) && !ehArquivoZipPrestacao(arquivo))
@@ -1875,7 +1876,7 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
           <div className="rounded-xl border bg-card p-4"><div className="text-sm text-muted-foreground">Data do recebimento</div><div className="mt-2 text-lg font-semibold tabular-nums">{dataBR(processoSelecionado.data_recebimento)}</div></div>
           <div className="rounded-xl border bg-card p-4"><div className="text-sm text-muted-foreground">Período de aplicação</div><div className="mt-2 text-lg font-semibold tabular-nums">{processoSelecionado.periodo_aplicacao_dias} dia(s)</div></div>
           <div className="rounded-xl border bg-card p-4"><div className="text-sm text-muted-foreground">Data do vencimento</div><div className="mt-2 flex items-center gap-2 text-lg font-semibold tabular-nums">{dataBR(processoSelecionado.data_vencimento)}{vencido && <Badge variant="destructive">Vencido</Badge>}</div></div>
-          <div className="rounded-xl border bg-card p-4"><div className="text-sm text-muted-foreground">Notas cadastradas</div><div className="mt-2 text-lg font-semibold tabular-nums">{notas.length}</div></div>
+          <div className="rounded-xl border bg-card p-4"><div className="text-sm text-muted-foreground">{processoSelecionado.modalidade === "diaria_motoristas" ? "Diárias cadastradas" : "Notas cadastradas"}</div><div className="mt-2 text-lg font-semibold tabular-nums">{notas.length}</div></div>
           <div className="rounded-xl border bg-card p-4">
             <div className="text-sm text-muted-foreground">Execução financeira</div>
             <div className="mt-2 space-y-1.5">
@@ -1900,7 +1901,9 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
                 <div className="min-w-0">
                   <h3 className="font-semibold">Relatórios iniciais ainda não gerados</h3>
                   <p className="text-sm text-muted-foreground">
-                    Gere agora o ANEXO II e os PDFs individuais de todas as notas. Se houver saldo a devolver, o depósito e o ZIP completo serão liberados após anexar o comprovante.
+                    {processoSelecionado.modalidade === "diaria_motoristas"
+                      ? "Gere o ANEXO II de diárias, o relatório de KM rodados e os PDFs individuais dos lançamentos. Se houver saldo a devolver, o depósito e o ZIP completo serão liberados após anexar o comprovante."
+                      : "Gere agora o ANEXO II e os PDFs individuais de todas as notas. Se houver saldo a devolver, o depósito e o ZIP completo serão liberados após anexar o comprovante."}
                   </p>
                 </div>
                 <Button onClick={() => void gerarPrestacaoContas()} disabled={gerandoPrestacao}>
@@ -1973,7 +1976,7 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <h3 className="font-semibold">Prestação de contas confirmada</h3>
-                  <p className="text-sm text-muted-foreground">Não há saldo a devolver. Gere os relatórios e o arquivo ZIP para arquivamento.</p>
+                  <p className="text-sm text-muted-foreground">{processoSelecionado.modalidade === "diaria_motoristas" ? "Não há saldo a devolver. Gere o ANEXO II, o relatório de KM rodados e o arquivo ZIP para arquivamento." : "Não há saldo a devolver. Gere os relatórios e o arquivo ZIP para arquivamento."}</p>
                 </div>
                 {relatoriosIniciaisGerados && !prestacaoGerada && (
                   <Button onClick={() => void gerarPrestacaoContas()} disabled={gerandoPrestacao}>
