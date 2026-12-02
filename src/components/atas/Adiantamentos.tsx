@@ -2220,37 +2220,71 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
         <Dialog open={dialogNotaAberto} onOpenChange={(aberto) => { if (!aberto) fecharDialogNota(); else setDialogNotaAberto(true); }}>
           <DialogContent className="max-w-xl">
             <DialogHeader>
-              <DialogTitle className="flex items-center gap-2"><FileText className="h-5 w-5" /> Nova nota de despesa</DialogTitle>
-              <DialogDescription>Registre os dados da nota fiscal vinculada ao processo {processoSelecionado.processo_1doc}.</DialogDescription>
+              <DialogTitle className="flex items-center gap-2"><FileText className="h-5 w-5" /> {processoSelecionado.modalidade === "diaria_motoristas" ? "Lançar diária de motorista" : "Nova nota de despesa"}</DialogTitle>
+              <DialogDescription>{processoSelecionado.modalidade === "diaria_motoristas" ? "Informe o condutor, o destino, a quilometragem e o valor da diária do processo " : "Registre os dados da nota fiscal vinculada ao processo "}{processoSelecionado.processo_1doc}.</DialogDescription>
             </DialogHeader>
             <form id="form-nota-adiantamento" onSubmit={(e) => void salvarNota(e)} className="space-y-4">
               <div className="grid gap-4 sm:grid-cols-2">
-                <div className="space-y-1.5">
-                  <Label htmlFor="nota-numero">Número da Nota *</Label>
-                  <Input id="nota-numero" value={numeroNota} onChange={(e) => setNumeroNota(e.target.value)} placeholder="Número da nota fiscal" maxLength={80} required />
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="nota-data">Data *</Label>
-                  <Input id="nota-data" type="date" value={dataNota} onChange={(e) => setDataNota(e.target.value)} required />
-                </div>
+                {processoSelecionado.modalidade === "diaria_motoristas" ? (
+                  <>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="diaria-data">Data da diária *</Label>
+                      <Input id="diaria-data" type="date" value={dataNota} onChange={(e) => setDataNota(e.target.value)} required />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="diaria-motorista">Motorista / Condutor *</Label>
+                      <select id="diaria-motorista" value={motoristaId} onChange={(e) => setMotoristaId(e.target.value)} required className="h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm">
+                        <option value="">Selecione o motorista</option>
+                        {(motoristasQ.data ?? []).map((motorista) => <option key={motorista.id} value={motorista.id}>{motorista.nome}</option>)}
+                      </select>
+                      {motoristasQ.isError && <p className="text-xs text-destructive">Não foi possível carregar o cadastro de motoristas.</p>}
+                    </div>
+                    <div className="space-y-1.5 sm:col-span-2">
+                      <Label htmlFor="diaria-destino">Cidade de destino *</Label>
+                      <Input id="diaria-destino" value={cidadeDestino} onChange={(e) => setCidadeDestino(e.target.value)} placeholder="Ex.: São Paulo" maxLength={120} required />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="diaria-km-saida">KM de saída (ida) *</Label>
+                      <Input id="diaria-km-saida" type="number" inputMode="numeric" min={0} step={1} value={kmSaida} onChange={(e) => setKmSaida(e.target.value)} placeholder="Ex.: 90459" required />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="diaria-km-retorno">KM de retorno (volta) *</Label>
+                      <Input id="diaria-km-retorno" type="number" inputMode="numeric" min={1} step={1} value={kmRetorno} onChange={(e) => setKmRetorno(e.target.value)} placeholder="Ex.: 90928" required />
+                      {kmSaida && kmRetorno && Number(kmRetorno) > Number(kmSaida) && (
+                        <p className="text-xs text-muted-foreground">Distância percorrida: {kmBR(Number(kmRetorno) - Number(kmSaida))} km</p>
+                      )}
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="nota-numero">Número da Nota *</Label>
+                      <Input id="nota-numero" value={numeroNota} onChange={(e) => setNumeroNota(e.target.value)} placeholder="Número da nota fiscal" maxLength={80} required />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="nota-data">Data *</Label>
+                      <Input id="nota-data" type="date" value={dataNota} onChange={(e) => setDataNota(e.target.value)} required />
+                    </div>
+                    <div className="space-y-1.5 sm:col-span-2">
+                      <Label htmlFor="nota-fornecedor">Fornecedor *</Label>
+                      <Input id="nota-fornecedor" value={fornecedor} onChange={(e) => setFornecedor(e.target.value)} placeholder="Nome ou razão social do fornecedor" maxLength={180} required />
+                    </div>
+                    <div className="space-y-1.5 sm:col-span-2">
+                      <Label htmlFor="nota-descricao">Descrição sucinta da despesa (título) *</Label>
+                      <Input id="nota-descricao" value={descricaoNota} onChange={(e) => setDescricaoNota(e.target.value)} placeholder="Ex.: GARRAFAS PLÁSTICAS" maxLength={180} required />
+                    </div>
+                    <div className="space-y-1.5 sm:col-span-2">
+                      <Label htmlFor="nota-justificativa">Justificativa da despesa *</Label>
+                      <Textarea id="nota-justificativa" value={justificativaNota} onChange={(e) => setJustificativaNota(e.target.value)} placeholder="Informe a finalidade da aquisição/serviço e sua necessidade para a Administração..." rows={4} maxLength={4000} required />
+                    </div>
+                  </>
+                )}
                 <div className="space-y-1.5 sm:col-span-2">
-                  <Label htmlFor="nota-fornecedor">Fornecedor *</Label>
-                  <Input id="nota-fornecedor" value={fornecedor} onChange={(e) => setFornecedor(e.target.value)} placeholder="Nome ou razão social do fornecedor" maxLength={180} required />
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="nota-valor-despesa">Valor da despesa (R$) *</Label>
+                  <Label htmlFor="nota-valor-despesa">{processoSelecionado.modalidade === "diaria_motoristas" ? "Valor pago a título de diária (R$) *" : "Valor da despesa (R$) *"}</Label>
                   <Input id="nota-valor-despesa" type="text" inputMode="decimal" value={valorDespesa} onChange={(e) => setValorDespesa(e.target.value)} placeholder="Ex.: 250,00" required />
                 </div>
-                <div className="space-y-1.5 sm:col-span-2">
-                  <Label htmlFor="nota-descricao">Descrição sucinta da despesa (título) *</Label>
-                  <Input id="nota-descricao" value={descricaoNota} onChange={(e) => setDescricaoNota(e.target.value)} placeholder="Ex.: GARRAFAS PLÁSTICAS" maxLength={180} required />
-                </div>
-                <div className="space-y-1.5 sm:col-span-2">
-                  <Label htmlFor="nota-justificativa">Justificativa da despesa *</Label>
-                  <Textarea id="nota-justificativa" value={justificativaNota} onChange={(e) => setJustificativaNota(e.target.value)} placeholder="Informe a finalidade da aquisição/serviço e sua necessidade para a Administração..." rows={4} maxLength={4000} required />
-                </div>
                 <div className="space-y-2 sm:col-span-2">
-                  <Label>Nota fiscal (PDF ou imagem)</Label>
+                  <Label>{processoSelecionado.modalidade === "diaria_motoristas" ? "Comprovante da diária (PDF ou imagem)" : "Nota fiscal (PDF ou imagem)"}</Label>
                   <input
                     ref={inputArquivo}
                     type="file"
