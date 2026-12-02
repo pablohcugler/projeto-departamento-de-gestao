@@ -1,4 +1,4 @@
-export const VERSAO_SISTEMA = "1.0.17";
+export const VERSAO_SISTEMA = "1.0.18";
 
 export type NotaVersao = {
   versao: string;
@@ -9,6 +9,19 @@ export type NotaVersao = {
 };
 
 export const HISTORICO_ATUALIZACOES: NotaVersao[] = [
+  {
+    versao: "1.0.18",
+    data: "01/12/2026",
+    titulo: "Timbrado institucional no relatório de quilometragem",
+    descricao: "O PDF KMS RODADOS NO PERÍODO passa a utilizar o mesmo papel timbrado dos demais documentos da Secretaria Municipal de Saúde, adaptado ao formato horizontal.",
+    itens: [
+      "Inclusão do logotipo da Saúde e do brasão municipal no cabeçalho.",
+      "Cabeçalho da Prefeitura e da Secretaria Municipal de Saúde, com faixas laterais azul e verde.",
+      "Rodapé com endereço, telefone, e-mail e numeração de páginas.",
+      "Manutenção da tabela de quilometragem em A4 paisagem, com destino, condutor, KM de saída, KM de retorno e total percorrido.",
+    ],
+  },
+
   {
     versao: "1.0.17",
     data: "01/12/2026",
