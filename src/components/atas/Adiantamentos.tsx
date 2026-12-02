@@ -1825,7 +1825,6 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
             <Button
               variant={processoSelecionado.finalizado ? "outline" : "destructive"}
               onClick={() => {
-                setValorRecebido(valorParaInput(processoSelecionado.valor_recebido));
                 setDialogResumoAberto(true);
               }}
               disabled={notasQ.isLoading || notasQ.isError}
