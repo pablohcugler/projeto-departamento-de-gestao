@@ -65,6 +65,51 @@ ALTER TABLE public.adiantamento_notas
 CREATE INDEX IF NOT EXISTS adiantamento_notas_motorista_idx
   ON public.adiantamento_notas(motorista_id);
 
+-- Valida os campos próprios de diária conforme a modalidade do processo,
+-- mesmo quando o lançamento for enviado diretamente à API do banco.
+CREATE OR REPLACE FUNCTION public.validar_lancamento_modalidade_adiantamento()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $
+DECLARE
+  v_modalidade text;
+BEGIN
+  SELECT a.modalidade
+    INTO v_modalidade
+  FROM public.adiantamentos a
+  WHERE a.id = NEW.adiantamento_id;
+
+  IF v_modalidade IS NULL THEN
+    RAISE EXCEPTION 'Processo de adiantamento não encontrado.';
+  END IF;
+
+  IF v_modalidade = 'diaria_motoristas' THEN
+    IF NEW.motorista_id IS NULL
+       OR NEW.cidade_destino IS NULL OR btrim(NEW.cidade_destino) = ''
+       OR NEW.km_saida IS NULL OR NEW.km_retorno IS NULL
+       OR NEW.km_retorno <= NEW.km_saida THEN
+      RAISE EXCEPTION 'Diárias de motoristas exigem condutor, cidade de destino e quilometragens válidas.';
+    END IF;
+  ELSIF NEW.motorista_id IS NOT NULL
+     OR NEW.cidade_destino IS NOT NULL
+     OR NEW.km_saida IS NOT NULL
+     OR NEW.km_retorno IS NOT NULL THEN
+    RAISE EXCEPTION 'Dados específicos de diária só podem ser usados em processos de diária de motoristas.';
+  END IF;
+
+  RETURN NEW;
+END;
+$;
+
+DROP TRIGGER IF EXISTS trg_validar_lancamento_modalidade_adiantamento
+  ON public.adiantamento_notas;
+CREATE TRIGGER trg_validar_lancamento_modalidade_adiantamento
+BEFORE INSERT OR UPDATE ON public.adiantamento_notas
+FOR EACH ROW
+EXECUTE FUNCTION public.validar_lancamento_modalidade_adiantamento();
+
 -- A modalidade de diárias inclui um relatório de quilometragem adicional.
 ALTER TABLE public.adiantamento_prestacao_arquivos
   DROP CONSTRAINT IF EXISTS adiantamento_prestacao_arquivos_tipo_check;
