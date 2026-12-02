@@ -2917,7 +2917,7 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="motorista-cpf">CPF *</Label>
-              <Input id="motorista-cpf" value={cpfMotorista} onChange={(e) => setCpfMotorista(e.target.value.replace(/\\D/g, "").slice(0, 11))} inputMode="numeric" placeholder="11 dígitos do CPF" required />
+              <Input id="motorista-cpf" value={cpfMotorista} onChange={(e) => setCpfMotorista(e.target.value.replace(/\D/g, "").slice(0, 11))} inputMode="numeric" placeholder="11 dígitos do CPF" required />
               <p className="text-xs text-muted-foreground">O CPF é somente para controle interno e não será exibido nos PDFs.</p>
             </div>
           </form>
