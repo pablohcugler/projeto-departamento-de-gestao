@@ -240,7 +240,6 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
   const [edicaoDataRecebimento, setEdicaoDataRecebimento] = useState("");
   const [edicaoPeriodoAplicacao, setEdicaoPeriodoAplicacao] = useState("");
   const [edicaoNumeroEmpenho, setEdicaoNumeroEmpenho] = useState("");
-  const [edicaoValorRecebido, setEdicaoValorRecebido] = useState("");
 
   const consulta = useQuery({
     queryKey: ["adiantamentos"],
@@ -1588,7 +1587,6 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
     setEdicaoDataRecebimento(processoSelecionado.data_recebimento);
     setEdicaoPeriodoAplicacao(String(processoSelecionado.periodo_aplicacao_dias));
     setEdicaoNumeroEmpenho(processoSelecionado.numero_empenho);
-    setEdicaoValorRecebido(valorParaInput(processoSelecionado.valor_recebido));
     setDialogEditarProcessoAberto(true);
   }
 
@@ -1597,10 +1595,9 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
     if (!processoSelecionado || processoSelecionado.finalizado || salvandoEdicaoProcesso) return;
     const periodo = Number(edicaoPeriodoAplicacao);
     const vencimento = somarDias(edicaoDataRecebimento, periodo);
-    const valor = lerValorMonetario(edicaoValorRecebido);
     if (!edicaoProcesso1Doc.trim() || !edicaoDataRecebimento
       || !Number.isInteger(periodo) || periodo <= 0 || !vencimento
-      || !edicaoNumeroEmpenho.trim() || valor === null) {
+      || !edicaoNumeroEmpenho.trim()) {
       toast.error("Preencha todos os dados do processo com valores válidos.");
       return;
     }
@@ -1614,7 +1611,6 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
         periodo_aplicacao_dias: periodo,
         data_vencimento: vencimento,
         numero_empenho: edicaoNumeroEmpenho.trim(),
-        valor_recebido: valor,
       })
       .eq("id", processoSelecionado.id);
     setSalvandoEdicaoProcesso(false);
@@ -1631,7 +1627,6 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
       periodo_aplicacao_dias: periodo,
       data_vencimento: vencimento,
       numero_empenho: edicaoNumeroEmpenho.trim(),
-      valor_recebido: valor,
     });
     setDialogEditarProcessoAberto(false);
     toast.success("Dados do adiantamento atualizados.");
@@ -2666,10 +2661,6 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
               <div className="space-y-1.5">
                 <Label htmlFor="editar-adiantamento-empenho">Nº do empenho *</Label>
                 <Input id="editar-adiantamento-empenho" value={edicaoNumeroEmpenho} onChange={(e) => setEdicaoNumeroEmpenho(e.target.value)} maxLength={80} required />
-              </div>
-              <div className="space-y-1.5 sm:col-span-2">
-                <Label htmlFor="editar-adiantamento-valor">Valor do adiantamento recebido (R$) *</Label>
-                <Input id="editar-adiantamento-valor" type="text" inputMode="decimal" value={edicaoValorRecebido} onChange={(e) => setEdicaoValorRecebido(e.target.value)} placeholder="Ex.: 3.500,00" required />
               </div>
             </form>
             <DialogFooter>
