@@ -13,6 +13,7 @@ import { gerarRelatorioAdiantamento, type AnexoRelatorio } from "@/lib/relatorio
 import { gerarAnexoIIDespesas, gerarDepositoSaldoRemanescente } from "@/lib/relatorios-prestacao-adiantamento";
 import { gerarAnexoIIDiariasMotoristas, gerarRelatorioKmMotoristas, type LinhaDiariaMotorista } from "@/lib/relatorios-diarias-motoristas";
 import { criarArquivoZip } from "@/lib/zip";
+import { otimizarPdfAnexo } from "@/lib/pdf-compression";
 import {
   AlertTriangle, ArrowLeft, Calculator, CalendarClock, CheckCircle2, CircleDollarSign,
   FileText, FileImage, Files, Paperclip, Pencil, Plus, RefreshCw, RotateCcw, Search, Settings2, Trash2, Upload, Wallet, X, Download, Archive, Eye, EyeOff, Users,
@@ -636,8 +637,10 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
         const documentoId = crypto.randomUUID();
         const nomeSeguro = arquivo.name.normalize("NFD").replace(/[^\w.\-]+/g, "_");
         const caminho = `adiantamento/${processoSelecionado.id}/${nota.id}/complementares/${documentoId}_${nomeSeguro}`;
+        const preparado = await otimizarPdfAnexo(arquivo);
+        const arquivoParaEnvio = preparado.arquivo;
         const mime = arquivo.type || "application/octet-stream";
-        const { error } = await supabase.storage.from("anexos").upload(caminho, arquivo, {
+        const { error } = await supabase.storage.from("anexos").upload(caminho, arquivoParaEnvio, {
           contentType: mime,
           upsert: false,
         });
@@ -650,7 +653,7 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
           arquivo_nome: arquivo.name,
           arquivo_caminho: caminho,
           arquivo_mime_type: mime,
-          arquivo_tamanho_bytes: arquivo.size,
+          arquivo_tamanho_bytes: arquivoParaEnvio.size,
         });
       }
 
@@ -686,8 +689,10 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
     setAnexandoNotaId(nota.id);
     const nomeSeguro = file.name.normalize("NFD").replace(/[^\\w.\\-]+/g, "_");
     const caminho = `adiantamento/${processoSelecionado.id}/${nota.id}/${Date.now()}_${nomeSeguro}`;
+    const preparado = await otimizarPdfAnexo(file);
+    const arquivoParaEnvio = preparado.arquivo;
     const mime = file.type || (file.name.toLowerCase().endsWith(".pdf") ? "application/pdf" : "application/octet-stream");
-    const { error: erroUpload } = await supabase.storage.from("anexos").upload(caminho, file, {
+    const { error: erroUpload } = await supabase.storage.from("anexos").upload(caminho, arquivoParaEnvio, {
       contentType: mime,
       upsert: false,
     });
@@ -703,7 +708,7 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
         arquivo_nome: file.name,
         arquivo_caminho: caminho,
         arquivo_mime_type: mime,
-        arquivo_tamanho_bytes: file.size,
+        arquivo_tamanho_bytes: arquivoParaEnvio.size,
       })
       .eq("id", nota.id)
       .eq("adiantamento_id", processoSelecionado.id);
@@ -782,16 +787,19 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
     let mimeArquivo: string | null = null;
     const caminhosEnviados: string[] = [];
     let notaRegistrada = false;
+    let arquivoNotaParaEnvio: Blob | File | null = arquivoNota;
 
     try {
       if (arquivoNota) {
         const nomeSeguro = arquivoNota.name.normalize("NFD").replace(/[^\w.\-]+/g, "_");
         caminhoArquivo = `adiantamento/${processoSelecionado.id}/${notaId}/${Date.now()}_${nomeSeguro}`;
+        const preparado = await otimizarPdfAnexo(arquivoNota);
+        arquivoNotaParaEnvio = preparado.arquivo;
         mimeArquivo = arquivoNota.type || (arquivoNota.name.toLowerCase().endsWith(".pdf") ? "application/pdf" : "application/octet-stream");
 
         const { error: erroUpload } = await supabase.storage
           .from("anexos")
-          .upload(caminhoArquivo, arquivoNota, {
+          .upload(caminhoArquivo, arquivoNotaParaEnvio, {
             contentType: mimeArquivo,
             upsert: false,
           });
@@ -817,7 +825,7 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
         arquivo_nome: arquivoNota?.name ?? null,
         arquivo_caminho: caminhoArquivo,
         arquivo_mime_type: mimeArquivo,
-        arquivo_tamanho_bytes: arquivoNota?.size ?? null,
+        arquivo_tamanho_bytes: arquivoNotaParaEnvio?.size ?? null,
       });
       if (error) throw new Error("Não foi possível registrar a nota: " + error.message);
       notaRegistrada = true;
@@ -836,10 +844,12 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
           const documentoId = crypto.randomUUID();
           const nomeSeguro = arquivo.name.normalize("NFD").replace(/[^\w.\-]+/g, "_");
           const caminho = `adiantamento/${processoSelecionado.id}/${notaId}/complementares/${documentoId}_${nomeSeguro}`;
+          const preparado = await otimizarPdfAnexo(arquivo);
+          const arquivoParaEnvio = preparado.arquivo;
           const mime = arquivo.type || "application/octet-stream";
           const { error: erroUpload } = await supabase.storage
             .from("anexos")
-            .upload(caminho, arquivo, {
+            .upload(caminho, arquivoParaEnvio, {
               contentType: mime,
               upsert: false,
             });
@@ -854,7 +864,7 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
             arquivo_nome: arquivo.name,
             arquivo_caminho: caminho,
             arquivo_mime_type: mime,
-            arquivo_tamanho_bytes: arquivo.size,
+            arquivo_tamanho_bytes: arquivoParaEnvio.size,
           });
         }
 
@@ -997,7 +1007,9 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
     const id = crypto.randomUUID();
     const nome = comprovanteDevolucao.name;
     const caminho = `adiantamento/${processoSelecionado.id}/prestacao/comprovante_devolucao_${id}_${nomeSeguroArquivo(nome)}`;
-    const { error: uploadError } = await supabase.storage.from("anexos").upload(caminho, comprovanteDevolucao, {
+    const preparado = await otimizarPdfAnexo(comprovanteDevolucao);
+    const arquivoParaEnvio = preparado.arquivo;
+    const { error: uploadError } = await supabase.storage.from("anexos").upload(caminho, arquivoParaEnvio, {
       contentType: mime || (ext === "pdf" ? "application/pdf" : ext === "png" ? "image/png" : "image/jpeg"),
       upsert: false,
     });
@@ -1013,7 +1025,7 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
       arquivo_nome: nome,
       arquivo_caminho: caminho,
       arquivo_mime_type: mime || (ext === "pdf" ? "application/pdf" : ext === "png" ? "image/png" : "image/jpeg"),
-      arquivo_tamanho_bytes: comprovanteDevolucao.size,
+      arquivo_tamanho_bytes: arquivoParaEnvio.size,
     });
     if (insertError) {
       await supabase.storage.from("anexos").remove([caminho]);
@@ -1106,7 +1118,10 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
 
       const enviarPdf = async (nome: string, bytes: Uint8Array, tipo: string, notaId?: string) => {
         const caminho = "adiantamento/" + processoGeracao.id + "/prestacao/" + geracaoId + "/" + nome;
-        const blob = new Blob([bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer], { type: "application/pdf" });
+        const blobOriginal = new Blob([bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer], { type: "application/pdf" });
+        const preparado = await otimizarPdfAnexo(blobOriginal);
+        const pdfOtimo = new Uint8Array(await preparado.arquivo.arrayBuffer());
+        const blob = new Blob([pdfOtimo.buffer.slice(pdfOtimo.byteOffset, pdfOtimo.byteOffset + pdfOtimo.byteLength) as ArrayBuffer], { type: "application/pdf" });
         const { error } = await supabase.storage.from("anexos").upload(caminho, blob, { contentType: "application/pdf", upsert: false });
         if (error) throw new Error("Falha ao armazenar " + nome + ": " + error.message);
         caminhosEnviados.push(caminho);
@@ -1117,9 +1132,9 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
           arquivo_nome: nome,
           arquivo_caminho: caminho,
           arquivo_mime_type: "application/pdf",
-          arquivo_tamanho_bytes: bytes.byteLength,
+          arquivo_tamanho_bytes: pdfOtimo.byteLength,
         });
-        entries.push({ name: nome, bytes });
+        entries.push({ name: nome, bytes: pdfOtimo });
       };
 
       const baixarPdfGerado = async (arquivo: ArquivoPrestacao) => {
