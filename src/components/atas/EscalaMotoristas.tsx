@@ -170,7 +170,7 @@ function analisarVeiculos(origem: MotoristaEscala, destino: MotoristaEscala): An
 }
 function dadosDaProgramacao(valor: Json): DadosEscala {
   const dado = valor as unknown as Partial<DadosEscala>;
-  if (!Array.isArray(dado.motoristas)) return { motoristas: [] };
+  if (!Array.isArray(dado.motoristas)) return { motoristas: [], folgas: [], transferencias: [] };
   const registro = dado as Partial<DadosEscala>;
   return {
     motoristas: dado.motoristas.map((motorista) => ({
@@ -209,7 +209,7 @@ function textoDaCelula(celula: CelulaEscala | undefined, unidades: Unidade[], se
 export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
   const qc = useQueryClient();
   const [escalaAtiva, setEscalaAtiva] = useState<Programacao | null>(null);
-  const [dados, setDados] = useState<DadosEscala>({ motoristas: [] });
+  const [dados, setDados] = useState<DadosEscala>({ motoristas: [], folgas: [], transferencias: [] });
   const [observacoes, setObservacoes] = useState(OBSERVACAO_PADRAO);
   const [lembretes, setLembretes] = useState<Lembrete[]>(LEMBRETES_PADRAO.map((item) => ({ ...item })));
   const [dialogNova, setDialogNova] = useState(false);
@@ -317,12 +317,14 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
 
   function atualizarVeiculo(motoristaId: string, campo: "veiculo" | "placa", valor: string) {
     setDados((atual) => ({
+      ...atual,
       motoristas: atual.motoristas.map((motorista) => motorista.id === motoristaId ? { ...motorista, [campo]: valor } : motorista),
     }));
   }
 
   function atualizarFerias(motoristaId: string, campo: "ferias_inicio" | "ferias_fim", valor: string) {
     setDados((atual) => ({
+      ...atual,
       motoristas: atual.motoristas.map((motorista) => motorista.id === motoristaId ? { ...motorista, [campo]: valor || null } : motorista),
     }));
   }
@@ -349,6 +351,7 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
     }
     const key = chaveTurno(celulaEmEdicao.dia, celulaEmEdicao.turno);
     setDados((atual) => ({
+      ...atual,
       motoristas: atual.motoristas.map((motorista) => motorista.id === celulaEmEdicao.motoristaId
         ? { ...motorista, turnos: { ...motorista.turnos, [key]: rascunhoCelula } }
         : motorista),
@@ -792,6 +795,20 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
                 </div>
               </div>
 
+              <div className="rounded-lg border border-primary/20 bg-primary/5 p-3">
+                <label className="flex cursor-pointer items-start gap-2 text-sm font-medium">
+                  <Checkbox checked={replicarAnterior} disabled={!escalaAnteriorDisponivel} onCheckedChange={(value) => setReplicarAnterior(value === true)} />
+                  <span>
+                    <span className="block">Deseja replicar a escala do mês anterior?</span>
+                    <span className="mt-1 block text-xs font-normal text-muted-foreground">
+                      {escalaAnteriorDisponivel
+                        ? "Será copiada a programação semanal de " + competenciaNome(competenciaAnteriorSelecionada) + ". Veículos e férias serão confirmados para a nova competência."
+                        : "Não há escala cadastrada para " + competenciaNome(competenciaAnteriorSelecionada) + ". A nova escala começará vazia."}
+                    </span>
+                  </span>
+                </label>
+              </div>
+
               <div className="space-y-2">
                 <div>
                   <h3 className="font-semibold">Motoristas e veículos utilizados</h3>
@@ -874,6 +891,12 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
           <p className="text-sm text-muted-foreground">A tabela representa a rotina de segunda a sexta-feira, nos turnos da manhã e da tarde.</p>
         </div>
         <div className="flex flex-wrap gap-2">
+          <Button variant="outline" onClick={abrirDialogTransferencia} disabled={salvando || dados.motoristas.length < 2}>
+            <ArrowLeftRight className="h-4 w-4" /> Transferir tarefas
+          </Button>
+          <Button variant="outline" onClick={abrirDialogFolga} disabled={salvando || dados.motoristas.length < 2}>
+            <CalendarClock className="h-4 w-4" /> Cadastrar folga
+          </Button>
           <Button variant="outline" onClick={() => void salvarEscala()} disabled={salvando}>
             <Save className="h-4 w-4" /> {salvando ? "Salvando..." : "Salvar alterações"}
           </Button>
@@ -943,7 +966,10 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
                         const key = chaveTurno(dia.numero, "M");
                         const texto = textoDaCelula(motorista.turnos[key], unidades, servicos);
                         return (
-                          <td key={key} className="border-l border-t p-1">
+                          <td key={key} className={"border-l border-t p-1 " + (celula?.unidades.some((id) => {
+                            const unidade = unidades.find((item) => item.id === id);
+                            return !!unidade && ehSecretariaSaude(unidade);
+                          }) ? "bg-amber-50" : "")}>
                             <button type="button" onClick={() => abrirCelula(motorista, dia.numero, "M")} className="min-h-[65px] w-full whitespace-pre-wrap rounded-md px-2 py-2 text-left text-[11px] leading-relaxed transition-colors hover:bg-teal-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
                               {texto || <span className="text-muted-foreground/50">+ Adicionar atividade</span>}
                             </button>
@@ -957,7 +983,10 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
                         const key = chaveTurno(dia.numero, "T");
                         const texto = textoDaCelula(motorista.turnos[key], unidades, servicos);
                         return (
-                          <td key={key} className="border-l border-t p-1">
+                          <td key={key} className={"border-l border-t p-1 " + (celula?.unidades.some((id) => {
+                            const unidade = unidades.find((item) => item.id === id);
+                            return !!unidade && ehSecretariaSaude(unidade);
+                          }) ? "bg-amber-50" : "")}>
                             <button type="button" onClick={() => abrirCelula(motorista, dia.numero, "T")} className="min-h-[65px] w-full whitespace-pre-wrap rounded-md px-2 py-2 text-left text-[11px] leading-relaxed transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
                               {texto || <span className="text-muted-foreground/50">+ Adicionar atividade</span>}
                             </button>
@@ -1017,24 +1046,36 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
               <Label>Unidade(s) atendida(s)</Label>
               <div className="grid max-h-48 gap-2 overflow-y-auto rounded-lg border p-3 sm:grid-cols-2">
                 {unidades.map((unidade) => (
-                  <label key={unidade.id} className="flex cursor-pointer items-center gap-2 text-sm">
+                  <label key={unidade.id} className={"flex cursor-pointer items-center gap-2 rounded-md p-2 text-sm " + (ehSecretariaSaude(unidade) ? "border border-amber-300 bg-amber-50 font-semibold text-amber-950" : "")}>
                     <Checkbox checked={rascunhoCelula.unidades.includes(unidade.id)} onCheckedChange={() => setRascunhoCelula((atual) => ({
                       ...atual, unidades: alternarItem(atual.unidades, unidade.id),
                     }))} />
-                    {unidade.nome}
+                    <span className="flex-1">{unidade.nome}</span>
+                    {ehSecretariaSaude(unidade) && <Badge className="bg-amber-600 text-[9px] text-white hover:bg-amber-600">APOIO/CORINGA</Badge>}
                   </label>
                 ))}
               </div>
             </div>
             <div className="space-y-2">
               <Label>Serviço(s) a realizar</Label>
+              {celulaEmEdicao?.turno === "T" && (
+                <p className="rounded-md border border-amber-300 bg-amber-50 p-2 text-xs text-amber-900">
+                  <AlertTriangle className="mr-1 inline h-3.5 w-3.5" /> Coleta Domiciliar é bloqueada no período da tarde. Selecione esse serviço somente no turno da manhã.
+                </p>
+              )}
               <div className="grid gap-2 rounded-lg border p-3 sm:grid-cols-2">
                 {servicos.map((servico) => (
-                  <label key={servico.id} className="flex cursor-pointer items-center gap-2 text-sm">
-                    <Checkbox checked={rascunhoCelula.servicos.includes(servico.id)} onCheckedChange={() => setRascunhoCelula((atual) => ({
-                      ...atual, servicos: alternarItem(atual.servicos, servico.id),
-                    }))} />
-                    <span>{servico.nome} <span className="text-xs text-muted-foreground">({servico.sigla})</span></span>
+                  <label key={servico.id} className={"flex items-center gap-2 text-sm " + (celulaEmEdicao?.turno === "T" && ehColetaDomiciliar(servico.id, servicos) ? "cursor-not-allowed opacity-50" : "cursor-pointer")}>
+                    <Checkbox
+                      checked={rascunhoCelula.servicos.includes(servico.id)}
+                      disabled={celulaEmEdicao?.turno === "T" && ehColetaDomiciliar(servico.id, servicos)}
+                      onCheckedChange={() => setRascunhoCelula((atual) => ({
+                        ...atual, servicos: alternarItem(atual.servicos, servico.id),
+                      }))}
+                    />
+                    <span>{servico.nome} <span className="text-xs text-muted-foreground">({servico.sigla})</span>
+                      {celulaEmEdicao?.turno === "T" && ehColetaDomiciliar(servico.id, servicos) && <span className="ml-1 text-xs font-semibold text-destructive">Somente manhã</span>}
+                    </span>
                   </label>
                 ))}
               </div>
