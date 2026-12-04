@@ -25,7 +25,7 @@ function detectarRestricao(bytes: Uint8Array): "assinado" | "pdfa" | null {
   // Uma regravação altera os bytes e invalida assinaturas digitais; PDF/A também
   // é preservado integralmente para não comprometer sua conformidade documental.
   const texto = new TextDecoder("latin1").decode(bytes);
-  if (/\\/ByteRange\\s*\\[|\\/Type\\s*\\/Sig\\b|\\/FT\\s*\\/Sig\\b|\\/DocMDP\\b|\\/UR3\\b/i.test(texto)) return "assinado";
+  if (/\/ByteRange\s*\[|\/Type\s*\/Sig\b|\/FT\s*\/Sig\b|\/DocMDP\b|\/UR3\b/i.test(texto)) return "assinado";
   if (/pdfaid:part|GTS_PDFA/i.test(texto)) return "pdfa";
   return null;
 }
