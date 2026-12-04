@@ -687,7 +687,7 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
     }
 
     setAnexandoNotaId(nota.id);
-    const nomeSeguro = file.name.normalize("NFD").replace(/[^\\w.\\-]+/g, "_");
+    const nomeSeguro = file.name.normalize("NFD").replace(/[^\w.\-]+/g, "_");
     const caminho = `adiantamento/${processoSelecionado.id}/${nota.id}/${Date.now()}_${nomeSeguro}`;
     const preparado = await otimizarPdfAnexo(file);
     const arquivoParaEnvio = preparado.arquivo;
