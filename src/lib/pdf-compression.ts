@@ -81,17 +81,31 @@ export function ehPdf(arquivo: Blob & { name?: string }): boolean {
 export async function otimizarPdfAnexo(arquivo: Blob & { name?: string }): Promise<PdfPreparado> {
   if (!ehPdf(arquivo)) return { arquivo, resultado: null };
 
-  const original = await arquivo.arrayBuffer();
-  const resposta = await executarWorker(original);
-  const resultado = resposta.result;
-  if (!resultado || resultado.status !== "optimized" || !resposta.bytes) {
-    return { arquivo, resultado: resultado ?? null };
-  }
+  try {
+    const original = await arquivo.arrayBuffer();
+    const resposta = await executarWorker(original);
+    const resultado = resposta.result;
+    if (!resultado || resultado.status !== "optimized" || !resposta.bytes) {
+      return { arquivo, resultado: resultado ?? null };
+    }
 
-  return {
-    arquivo: new Blob([resposta.bytes], { type: "application/pdf" }),
-    resultado,
-  };
+    return {
+      arquivo: new Blob([resposta.bytes], { type: "application/pdf" }),
+      resultado,
+    };
+  } catch (erro) {
+    console.warn("O PDF será anexado sem otimização porque o processamento não pôde ser concluído:", erro);
+    return {
+      arquivo,
+      resultado: {
+        status: "skipped",
+        before: arquivo.size,
+        after: arquivo.size,
+        images: 0,
+        reason: "O mecanismo de otimização não ficou disponível; o original foi preservado.",
+      },
+    };
+  }
 }
 
 export function formatarTamanhoArquivo(bytes: number): string {
