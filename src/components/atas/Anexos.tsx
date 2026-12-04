@@ -4,6 +4,7 @@ import { Download, Paperclip, Trash2, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
+import { otimizarPdfAnexo, formatarTamanhoArquivo } from "@/lib/pdf-compression";
 
 export const TIPOS_DOC = ["Ata de Registro de Preços", "Termo de Referência", "Estudo Técnico Preliminar", "Contrato"] as const;
 
@@ -26,15 +27,32 @@ export function Anexos({ refTipo, refId }: { refTipo: "ata" | "contrato"; refId?
   const enviar = async (tipo: string, file?: File) => {
     if (!file) return;
     setEnviando(tipo);
-    const seguro = file.name.normalize("NFD").replace(/[^\w.\-]+/g, "_");
+    const seguro = file.name.normalize("NFD").replace(/[^\\w.\\-]+/g, "_");
     const caminho = `${refTipo}/${refId}/${Date.now()}_${seguro}`;
-    const up = await supabase.storage.from("anexos").upload(caminho, file);
-    if (up.error) { setEnviando(null); toast.error("Falha ao enviar: " + up.error.message); return; }
-    const { error } = await supabase.from("anexos").insert({ ref_tipo: refTipo, ref_id: refId, tipo_doc: tipo, nome: file.name, caminho });
-    setEnviando(null);
-    if (error) { toast.error(error.message); return; }
-    toast.success("Documento anexado");
-    qc.invalidateQueries({ queryKey: ["anexos", refTipo, refId] });
+    try {
+      const preparado = await otimizarPdfAnexo(file);
+      const mime = file.type || (file.name.toLowerCase().endsWith(".pdf") ? "application/pdf" : "application/octet-stream");
+      const up = await supabase.storage.from("anexos").upload(caminho, preparado.arquivo, {
+        contentType: mime,
+        upsert: false,
+      });
+      if (up.error) throw new Error(up.error.message);
+      const { error } = await supabase.from("anexos").insert({ ref_tipo: refTipo, ref_id: refId, tipo_doc: tipo, nome: file.name, caminho });
+      if (error) {
+        await supabase.storage.from("anexos").remove([caminho]);
+        throw new Error(error.message);
+      }
+      if (preparado.resultado?.status === "optimized") {
+        toast.success(`PDF anexado e otimizado: ${formatarTamanhoArquivo(file.size)} → ${formatarTamanhoArquivo(preparado.arquivo.size)}.`);
+      } else {
+        toast.success("Documento anexado");
+      }
+      qc.invalidateQueries({ queryKey: ["anexos", refTipo, refId] });
+    } catch (erro) {
+      toast.error("Falha ao enviar: " + (erro instanceof Error ? erro.message : "erro desconhecido"));
+    } finally {
+      setEnviando(null);
+    }
   };
 
   const baixar = async (caminho: string) => {
