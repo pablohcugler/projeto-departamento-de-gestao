@@ -16,7 +16,8 @@ type Action =
   | { action: "list-atas-admin" }
   | { action: "delete-atas-admin"; ata_ids: string[] }
   | { action: "export-backup" }
-  | { action: "update-system-setting"; key: "integracao_bll"; enabled: boolean };
+  | { action: "update-system-setting"; key: "integracao_bll"; enabled: boolean }
+  | { action: "update-system-setting"; key: "limite_anexos_mb"; limite_mb: number };
 
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
@@ -393,17 +394,33 @@ export async function handleRequest(req: Request) {
     }
 
     if (body.action === "update-system-setting") {
-      if (body.key !== "integracao_bll" || typeof body.enabled !== "boolean") {
-        return json({ error: "Configuração ou valor inválido." }, 400);
+      if (body.key === "integracao_bll") {
+        if (typeof body.enabled !== "boolean") return json({ error: "Configuração ou valor inválido." }, 400);
+        const { error } = await admin.from("configuracoes_sistema").upsert({
+          chave: "integracao_bll",
+          valor: { ativa: body.enabled },
+          atualizado_em: new Date().toISOString(),
+          atualizado_por: solicitante.id,
+        }, { onConflict: "chave" });
+        if (error) throw new Error("Não foi possível atualizar a integração BLL: " + error.message);
+        return json({ sucesso: true, chave: "integracao_bll", ativa: body.enabled });
       }
-      const { error } = await admin.from("configuracoes_sistema").upsert({
-        chave: "integracao_bll",
-        valor: { ativa: body.enabled },
-        atualizado_em: new Date().toISOString(),
-        atualizado_por: solicitante.id,
-      }, { onConflict: "chave" });
-      if (error) throw new Error("Não foi possível atualizar a integração BLL: " + error.message);
-      return json({ sucesso: true, chave: "integracao_bll", ativa: body.enabled });
+
+      if (body.key === "limite_anexos_mb") {
+        if (!Number.isInteger(body.limite_mb) || body.limite_mb < 1 || body.limite_mb > 50) {
+          return json({ error: "O limite por anexo deve ser um número inteiro entre 1 e 50 MB." }, 400);
+        }
+        const { error } = await admin.from("configuracoes_sistema").upsert({
+          chave: "limite_anexos_mb",
+          valor: { limite_mb: body.limite_mb },
+          atualizado_em: new Date().toISOString(),
+          atualizado_por: solicitante.id,
+        }, { onConflict: "chave" });
+        if (error) throw new Error("Não foi possível salvar o limite de anexos: " + error.message);
+        return json({ sucesso: true, chave: "limite_anexos_mb", limite_mb: body.limite_mb });
+      }
+
+      return json({ error: "Configuração ou valor inválido." }, 400);
     }
 
     if (body.action === "list-users") {
