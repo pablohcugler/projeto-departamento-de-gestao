@@ -6,6 +6,7 @@ import type { Tables } from "@/integrations/supabase/types";
 import type { DadosAtaExtraidos, ItemImportado } from "@/lib/importacao-ata";
 import { extrairDadosAtaPdf } from "@/lib/importar.functions";
 import { otimizarPdfAnexo } from "@/lib/pdf-compression";
+import { QUERY_KEY_LIMITE_ANEXOS, LIMITE_ANEXOS_PADRAO_MB, obterLimiteAnexosMB, validarTamanhoAnexo } from "@/lib/limite-anexos";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -119,6 +120,15 @@ export function ImportacaoLoteAtas() {
     enabled: aberto,
   });
 
+  const limiteAnexosQ = useQuery({
+    queryKey: QUERY_KEY_LIMITE_ANEXOS,
+    queryFn: obterLimiteAnexosMB,
+    enabled: aberto,
+    staleTime: 30_000,
+    refetchOnWindowFocus: true,
+  });
+  const limiteAnexosMB = limiteAnexosQ.data ?? LIMITE_ANEXOS_PADRAO_MB;
+
   const prontas = useMemo(
     () => rascunhos.filter((ata) => !ata.erro && validarRascunho(ata).length === 0 && ata.status !== "sucesso"),
     [rascunhos],
@@ -136,11 +146,16 @@ export function ImportacaoLoteAtas() {
       toast.error("O limite é de 20 atas por lote. Remova alguns arquivos ou conclua este lote antes de adicionar mais.");
       return;
     }
+    if (limiteAnexosQ.isLoading) {
+      toast.info("Aguarde o carregamento do limite de anexos configurado.");
+      return;
+    }
     const aceitos = selecionados.filter((arquivo) => {
       const pdf = arquivo.type === "application/pdf" || arquivo.name.toLowerCase().endsWith(".pdf");
+      const erroTamanho = validarTamanhoAnexo(arquivo, limiteAnexosMB);
       if (!pdf) toast.error(arquivo.name + ": selecione somente arquivos PDF.");
-      else if (!arquivo.size || arquivo.size > 10 * 1024 * 1024) toast.error(arquivo.name + ": arquivo vazio ou acima de 10 MB.");
-      return pdf && arquivo.size > 0 && arquivo.size <= 10 * 1024 * 1024;
+      else if (erroTamanho) toast.error(erroTamanho);
+      return pdf && !erroTamanho;
     });
     if (!aceitos.length) return;
 
@@ -279,6 +294,8 @@ export function ImportacaoLoteAtas() {
 
     const caminho = "ata/" + criada.id + "/" + Date.now() + "_" + nomeSeguro(ata.arquivo.name);
     const preparado = await otimizarPdfAnexo(ata.arquivo);
+    const erroTamanhoFinal = validarTamanhoAnexo({ name: ata.arquivo.name, size: preparado.arquivo.size }, limiteAnexosMB);
+    if (erroTamanhoFinal) throw new Error(erroTamanhoFinal);
     const upload = await supabase.storage.from("anexos").upload(caminho, preparado.arquivo, {
       contentType: "application/pdf",
       upsert: false,
@@ -353,10 +370,10 @@ export function ImportacaoLoteAtas() {
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <div className="font-medium">Selecionar arquivos PDF</div>
-                <p className="text-xs text-muted-foreground">Até 20 arquivos por lote; limite de 10 MB por PDF. A classificação e os números do 1Doc são preenchidos na revisão.</p>
+                <p className="text-xs text-muted-foreground">Até 20 arquivos por lote; limite atual de {limiteAnexosMB} MB por PDF. A classificação e os números do 1Doc são preenchidos na revisão.</p>
               </div>
               <input ref={inputRef} type="file" accept="application/pdf,.pdf" multiple className="hidden" disabled={analisando || salvandoLote} onChange={(e) => void analisarArquivos(e.target.files)} />
-              <Button type="button" variant="outline" disabled={analisando || salvandoLote || rascunhos.length >= 20} onClick={() => inputRef.current?.click()}>
+              <Button type="button" variant="outline" disabled={analisando || salvandoLote || rascunhos.length >= 20 || limiteAnexosQ.isLoading} onClick={() => inputRef.current?.click()}>
                 {analisando ? <><Loader2 className="h-4 w-4 animate-spin" /> Analisando PDFs...</> : <><Plus className="h-4 w-4" /> Adicionar PDFs</>}
               </Button>
             </div>

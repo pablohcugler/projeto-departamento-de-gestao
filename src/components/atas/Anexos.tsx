@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { otimizarPdfAnexo, formatarTamanhoArquivo } from "@/lib/pdf-compression";
+import { QUERY_KEY_LIMITE_ANEXOS, LIMITE_ANEXOS_PADRAO_MB, obterLimiteAnexosMB, validarTamanhoAnexo } from "@/lib/limite-anexos";
 
 export const TIPOS_DOC = ["Ata de Registro de Preços", "Termo de Referência", "Estudo Técnico Preliminar", "Contrato"] as const;
 
@@ -21,16 +22,35 @@ export function Anexos({ refTipo, refId }: { refTipo: "ata" | "contrato"; refId?
       return data;
     },
   });
+  const limiteAnexosQ = useQuery({
+    queryKey: QUERY_KEY_LIMITE_ANEXOS,
+    queryFn: obterLimiteAnexosMB,
+    staleTime: 30_000,
+    refetchOnWindowFocus: true,
+  });
+  const limiteAnexosMB = limiteAnexosQ.data ?? LIMITE_ANEXOS_PADRAO_MB;
+
 
   if (!refId) return <p className="text-sm text-muted-foreground">Salve primeiro para poder anexar documentos.</p>;
 
   const enviar = async (tipo: string, file?: File) => {
     if (!file) return;
+    if (limiteAnexosQ.isLoading) {
+      toast.info("Aguarde o carregamento do limite de anexos configurado.");
+      return;
+    }
+    const erroTamanho = validarTamanhoAnexo(file, limiteAnexosMB);
+    if (erroTamanho) {
+      toast.error(erroTamanho);
+      return;
+    }
     setEnviando(tipo);
     const seguro = file.name.normalize("NFD").replace(/[^\w.\-]+/g, "_");
     const caminho = `${refTipo}/${refId}/${Date.now()}_${seguro}`;
     try {
       const preparado = await otimizarPdfAnexo(file);
+      const erroTamanhoFinal = validarTamanhoAnexo({ name: file.name, size: preparado.arquivo.size }, limiteAnexosMB);
+      if (erroTamanhoFinal) throw new Error(erroTamanhoFinal);
       const mime = file.type || (file.name.toLowerCase().endsWith(".pdf") ? "application/pdf" : "application/octet-stream");
       const up = await supabase.storage.from("anexos").upload(caminho, preparado.arquivo, {
         contentType: mime,
@@ -78,7 +98,7 @@ export function Anexos({ refTipo, refId }: { refTipo: "ata" | "contrato"; refId?
             <div className="flex items-center justify-between gap-2">
               <span className="flex items-center gap-2 text-sm font-medium"><Paperclip className="h-4 w-4 text-muted-foreground" />{tipo}</span>
               <input type="file" className="hidden" ref={(el) => { inputs.current[tipo] = el; }} onChange={(e) => { void enviar(tipo, e.target.files?.[0]); e.target.value = ""; }} />
-              <Button type="button" size="sm" variant="outline" disabled={enviando === tipo} onClick={() => inputs.current[tipo]?.click()}>
+              <Button type="button" size="sm" variant="outline" disabled={enviando === tipo || limiteAnexosQ.isLoading} onClick={() => inputs.current[tipo]?.click()}>
                 <Upload className="h-4 w-4" /> {enviando === tipo ? "Enviando…" : "Anexar"}
               </Button>
             </div>

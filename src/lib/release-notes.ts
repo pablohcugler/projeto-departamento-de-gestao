@@ -1,4 +1,4 @@
-export const VERSAO_SISTEMA = "1.0.28";
+export const VERSAO_SISTEMA = "1.0.30";
 
 export type NotaVersao = {
   versao: string;
@@ -9,6 +9,30 @@ export type NotaVersao = {
 };
 
 export const HISTORICO_ATUALIZACOES: NotaVersao[] = [
+  {
+    versao: "1.0.30",
+    data: "03/12/2026",
+    titulo: "Status e exclusão de escalas por competência",
+    descricao: "A listagem destaca a escala vigente, identifica competências futuras e vencidas pela data real e permite excluir uma programação com confirmação.",
+    itens: [
+      "A escala do mês atual recebe destaque visual e o status Vigente.",
+      "Escalas futuras são identificadas como Programadas e escalas cujo último dia já passou recebem o status Vencida.",
+      "Novo botão de exclusão em cada cartão, com confirmação antes de remover somente a competência selecionada."
+    ]
+  },
+  {
+    versao: "1.0.29",
+    data: "03/12/2026",
+    titulo: "Limite configurável de anexos e compartilhamento da escala",
+    descricao: "O administrador define o tamanho máximo por arquivo anexado, e a Escala dos Motoristas pode ser compartilhada em PDF pelo WhatsApp.",
+    itens: [
+      "Novo ajuste no painel administrativo para definir o limite máximo por anexo, de 1 a 50 MB, aplicado aos novos envios.",
+      "Validação do tamanho dos arquivos nos módulos de atas, contratos, importação em lote e adiantamentos.",
+      "Botão Compartilhar escala, que gera e salva a programação em PDF antes de abrir o compartilhamento nativo do aparelho.",
+      "Em navegadores sem compartilhamento de arquivos, o PDF é baixado e o WhatsApp é aberto com uma mensagem pronta para envio manual do documento."
+    ]
+  },
+
   {
     versao: "1.0.28",
     data: "03/12/2026",

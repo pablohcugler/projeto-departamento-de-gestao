@@ -1,6 +1,6 @@
 import { Fragment, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, ArrowLeft, ArrowLeftRight, CalendarDays, CalendarClock, Download, Plus, Save, Trash2 } from "lucide-react";
+import { AlertTriangle, ArrowLeft, ArrowLeftRight, CalendarDays, CalendarClock, Download, Plus, RefreshCw, Save, Share2, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import type { Json, Tables } from "@/integrations/supabase/types";
@@ -107,6 +107,23 @@ function ultimoDiaCompetencia(valor: string) {
   const ultimo = new Date(partes[0], partes[1], 0).getDate();
   return valor + "-" + String(ultimo).padStart(2, "0");
 }
+
+function dataHojeLocal(): string {
+  const hoje = new Date();
+  return hoje.getFullYear() + "-" +
+    String(hoje.getMonth() + 1).padStart(2, "0") + "-" +
+    String(hoje.getDate()).padStart(2, "0");
+}
+
+type StatusEscala = "vigente" | "programada" | "vencida";
+
+function statusDaEscala(competencia: string): StatusEscala {
+  const hoje = dataHojeLocal();
+  if (hoje < competencia + "-01") return "programada";
+  if (hoje > ultimoDiaCompetencia(competencia)) return "vencida";
+  return "vigente";
+}
+
 function dataBR(valor: string | null | undefined) {
   if (!valor) return "—";
   const partes = valor.split("-");
@@ -225,6 +242,7 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
   const [feriasFormulario, setFeriasFormulario] = useState<Record<string, FeriasFormulario>>({});
   const [veiculosFormulario, setVeiculosFormulario] = useState<Record<string, VeiculoFormulario>>({});
   const [salvando, setSalvando] = useState(false);
+  const [excluindoEscalaId, setExcluindoEscalaId] = useState<string | null>(null);
   const [celulaEmEdicao, setCelulaEmEdicao] = useState<CelulaEmEdicao | null>(null);
   const [rascunhoCelula, setRascunhoCelula] = useState<CelulaEscala>(celulaVazia());
   const [replicarAnterior, setReplicarAnterior] = useState(false);
@@ -833,32 +851,105 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
     toast.success("Registro de folga removido. Salve a escala para confirmar.");
   }
 
-  async function baixarPdf() {
-    if (!escalaAtiva || salvando) return;
-    if (!(await salvarEscala())) return;
+  async function criarArquivoPdfEscala(): Promise<File | null> {
+    if (!escalaAtiva || salvando) return null;
+    if (!(await salvarEscala())) return null;
+
+    const bytes = await gerarPdfEscalaMotoristas({
+      competencia: escalaAtiva.competencia,
+      motoristas: dados.motoristas,
+      unidades,
+      servicos,
+      observacoes_gerais: observacoes,
+      lembretes_operacionais: lembretes,
+      folgas: dados.folgas ?? [],
+      transferencias: dados.transferencias ?? [],
+    });
+    const blob = new Blob([bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer], { type: "application/pdf" });
+    return new File([blob], "Escala_Motoristas_" + escalaAtiva.competencia + ".pdf", { type: "application/pdf" });
+  }
+
+  function baixarArquivoPdf(arquivo: File) {
+    const url = URL.createObjectURL(arquivo);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = arquivo.name;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  }
+
+
+  async function excluirEscala(programacao: Programacao) {
+    if (excluindoEscalaId) return;
+    const competenciaFormatada = competenciaNome(programacao.competencia);
+    const confirmar = window.confirm(
+      "Deseja realmente excluir a escala de " + competenciaFormatada +
+      "? Esta ação não pode ser desfeita e removerá toda a programação dessa competência."
+    );
+    if (!confirmar) return;
+
+    setExcluindoEscalaId(programacao.id);
     try {
-      const bytes = await gerarPdfEscalaMotoristas({
-        competencia: escalaAtiva.competencia,
-        motoristas: dados.motoristas,
-        unidades,
-        servicos,
-        observacoes_gerais: observacoes,
-        lembretes_operacionais: lembretes,
-        folgas: dados.folgas ?? [],
-        transferencias: dados.transferencias ?? [],
-      });
-      const blob = new Blob([bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer], { type: "application/pdf" });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = "Escala_Motoristas_" + escalaAtiva.competencia + ".pdf";
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      URL.revokeObjectURL(url);
+      const { error } = await supabase
+        .from("escala_motoristas_programacoes")
+        .delete()
+        .eq("id", programacao.id);
+      if (error) throw error;
+
+      await qc.invalidateQueries({ queryKey: ["escala-motoristas-programacoes"] });
+      toast.success("Escala de " + competenciaFormatada + " excluída.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Não foi possível excluir a escala.");
+    } finally {
+      setExcluindoEscalaId(null);
+    }
+  }
+
+  async function baixarPdf() {
+    try {
+      const arquivo = await criarArquivoPdfEscala();
+      if (!arquivo) return;
+      baixarArquivoPdf(arquivo);
       toast.success("PDF da escala gerado.");
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Não foi possível gerar o PDF.");
+    }
+  }
+
+  async function compartilharEscala() {
+    if (!escalaAtiva || salvando) return;
+    const janelaWhatsApp = window.open("about:blank", "_blank");
+    try {
+      const arquivo = await criarArquivoPdfEscala();
+      if (!arquivo) {
+        janelaWhatsApp?.close();
+        return;
+      }
+
+      const titulo = "Escala dos Motoristas - " + competenciaNome(escalaAtiva.competencia);
+      const mensagem = "Segue a escala dos motoristas referente a " + competenciaNome(escalaAtiva.competencia) + ".";
+      const podeCompartilharArquivo = typeof navigator.share === "function"
+        && (typeof navigator.canShare !== "function" || navigator.canShare({ files: [arquivo] }));
+
+      if (podeCompartilharArquivo) {
+        janelaWhatsApp?.close();
+        await navigator.share({ files: [arquivo], title: titulo, text: mensagem });
+        toast.success("Selecione o WhatsApp na lista de aplicativos para enviar o PDF.");
+        return;
+      }
+
+      baixarArquivoPdf(arquivo);
+      const textoWhatsApp = mensagem + " O PDF da escala foi baixado; anexe-o nesta conversa antes de enviar.";
+      const urlWhatsApp = "https://wa.me/?text=" + encodeURIComponent(textoWhatsApp);
+      if (janelaWhatsApp) janelaWhatsApp.location.href = urlWhatsApp;
+      else window.location.href = urlWhatsApp;
+      toast.info("PDF baixado. Anexe o arquivo na conversa do WhatsApp.");
+    } catch (error) {
+      janelaWhatsApp?.close();
+      if (error instanceof DOMException && error.name === "AbortError") return;
+      toast.error(error instanceof Error ? error.message : "Não foi possível compartilhar a escala.");
     }
   }
 
@@ -907,23 +998,55 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
           </div>
         ) : (
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-            {programacoes.map((programacao) => (
-              <article key={programacao.id} className="rounded-xl border bg-card p-4 shadow-sm">
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <div className="text-xs uppercase tracking-wide text-muted-foreground">Competência</div>
-                    <h3 className="mt-1 text-lg font-semibold capitalize">{competenciaNome(programacao.competencia)}</h3>
+            {programacoes.map((programacao) => {
+              const status = statusDaEscala(programacao.competencia);
+              const vigente = status === "vigente";
+              const vencida = status === "vencida";
+              return (
+                <article
+                  key={programacao.id}
+                  className={
+                    "rounded-xl border bg-card p-4 shadow-sm transition-shadow " +
+                    (vigente ? "border-primary bg-primary/5 ring-1 ring-primary/30 shadow-md" :
+                      vencida ? "border-destructive/25" : "")
+                  }
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <div className="text-xs uppercase tracking-wide text-muted-foreground">Competência</div>
+                      <h3 className="mt-1 text-lg font-semibold capitalize">{competenciaNome(programacao.competencia)}</h3>
+                    </div>
+                    <Badge variant={vigente ? "default" : vencida ? "destructive" : "secondary"}>
+                      {vigente ? "Vigente" : vencida ? "Vencida" : "Programada"}
+                    </Badge>
                   </div>
-                  <Badge variant="secondary">Escala semanal</Badge>
-                </div>
-                <p className="mt-2 text-xs text-muted-foreground">
-                  Atualizada em {new Date(programacao.updated_at).toLocaleDateString("pt-BR")}
-                </p>
-                <Button className="mt-4 w-full" variant="outline" onClick={() => abrirProgramacao(programacao)}>
-                  Abrir escala
-                </Button>
-              </article>
-            ))}
+                  {vigente && <p className="mt-2 text-xs font-medium text-primary">Escala vigente no mês atual</p>}
+                  {vencida && <p className="mt-2 text-xs text-muted-foreground">Competência encerrada em {new Date(ultimoDiaCompetencia(programacao.competencia) + "T12:00:00").toLocaleDateString("pt-BR")}</p>}
+                  <p className="mt-2 text-xs text-muted-foreground">
+                    Atualizada em {new Date(programacao.updated_at).toLocaleDateString("pt-BR")}
+                  </p>
+                  <div className="mt-4 grid grid-cols-[minmax(0,1fr)_auto] gap-2">
+                    <Button variant="outline" onClick={() => abrirProgramacao(programacao)}>
+                      Abrir escala
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                      title="Excluir escala"
+                      aria-label={"Excluir escala de " + competenciaNome(programacao.competencia)}
+                      onClick={() => void excluirEscala(programacao)}
+                      disabled={excluindoEscalaId !== null}
+                    >
+                      {excluindoEscalaId === programacao.id
+                        ? <RefreshCw className="h-4 w-4 animate-spin" />
+                        : <Trash2 className="h-4 w-4" />}
+                    </Button>
+                  </div>
+                </article>
+              );
+            })}
           </div>
         )}
 
@@ -1066,6 +1189,9 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
           </Button>
           <Button onClick={() => void baixarPdf()} disabled={salvando}>
             <Download className="h-4 w-4" /> Gerar PDF
+          </Button>
+          <Button variant="outline" onClick={() => void compartilharEscala()} disabled={salvando}>
+            <Share2 className="h-4 w-4" /> Compartilhar escala
           </Button>
         </div>
       </div>
@@ -1289,6 +1415,9 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
         </Button>
         <Button onClick={() => void baixarPdf()} disabled={salvando}>
           <Download className="h-4 w-4" /> Gerar PDF da escala
+        </Button>
+        <Button variant="outline" onClick={() => void compartilharEscala()} disabled={salvando}>
+          <Share2 className="h-4 w-4" /> Compartilhar escala
         </Button>
       </div>
 
