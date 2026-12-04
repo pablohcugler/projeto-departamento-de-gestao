@@ -1,6 +1,6 @@
 import { Fragment, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, ArrowLeft, ArrowLeftRight, CalendarDays, CalendarClock, Download, Plus, Save, Share2, Trash2 } from "lucide-react";
+import { AlertTriangle, ArrowLeft, ArrowLeftRight, CalendarDays, CalendarClock, Download, Plus, RefreshCw, Save, Share2, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import type { Json, Tables } from "@/integrations/supabase/types";
@@ -107,6 +107,23 @@ function ultimoDiaCompetencia(valor: string) {
   const ultimo = new Date(partes[0], partes[1], 0).getDate();
   return valor + "-" + String(ultimo).padStart(2, "0");
 }
+
+function dataHojeLocal(): string {
+  const hoje = new Date();
+  return hoje.getFullYear() + "-" +
+    String(hoje.getMonth() + 1).padStart(2, "0") + "-" +
+    String(hoje.getDate()).padStart(2, "0");
+}
+
+type StatusEscala = "vigente" | "programada" | "vencida";
+
+function statusDaEscala(competencia: string): StatusEscala {
+  const hoje = dataHojeLocal();
+  if (hoje < competencia + "-01") return "programada";
+  if (hoje > ultimoDiaCompetencia(competencia)) return "vencida";
+  return "vigente";
+}
+
 function dataBR(valor: string | null | undefined) {
   if (!valor) return "—";
   const partes = valor.split("-");
@@ -225,6 +242,7 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
   const [feriasFormulario, setFeriasFormulario] = useState<Record<string, FeriasFormulario>>({});
   const [veiculosFormulario, setVeiculosFormulario] = useState<Record<string, VeiculoFormulario>>({});
   const [salvando, setSalvando] = useState(false);
+  const [excluindoEscalaId, setExcluindoEscalaId] = useState<string | null>(null);
   const [celulaEmEdicao, setCelulaEmEdicao] = useState<CelulaEmEdicao | null>(null);
   const [rascunhoCelula, setRascunhoCelula] = useState<CelulaEscala>(celulaVazia());
   const [replicarAnterior, setReplicarAnterior] = useState(false);
@@ -862,6 +880,33 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
     URL.revokeObjectURL(url);
   }
 
+
+  async function excluirEscala(programacao: Programacao) {
+    if (excluindoEscalaId) return;
+    const competenciaFormatada = competenciaNome(programacao.competencia);
+    const confirmar = window.confirm(
+      "Deseja realmente excluir a escala de " + competenciaFormatada +
+      "? Esta ação não pode ser desfeita e removerá toda a programação dessa competência."
+    );
+    if (!confirmar) return;
+
+    setExcluindoEscalaId(programacao.id);
+    try {
+      const { error } = await supabase
+        .from("escala_motoristas_programacoes")
+        .delete()
+        .eq("id", programacao.id);
+      if (error) throw error;
+
+      await qc.invalidateQueries({ queryKey: ["escala-motoristas-programacoes"] });
+      toast.success("Escala de " + competenciaFormatada + " excluída.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Não foi possível excluir a escala.");
+    } finally {
+      setExcluindoEscalaId(null);
+    }
+  }
+
   async function baixarPdf() {
     try {
       const arquivo = await criarArquivoPdfEscala();
@@ -953,23 +998,55 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
           </div>
         ) : (
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-            {programacoes.map((programacao) => (
-              <article key={programacao.id} className="rounded-xl border bg-card p-4 shadow-sm">
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <div className="text-xs uppercase tracking-wide text-muted-foreground">Competência</div>
-                    <h3 className="mt-1 text-lg font-semibold capitalize">{competenciaNome(programacao.competencia)}</h3>
+            {programacoes.map((programacao) => {
+              const status = statusDaEscala(programacao.competencia);
+              const vigente = status === "vigente";
+              const vencida = status === "vencida";
+              return (
+                <article
+                  key={programacao.id}
+                  className={
+                    "rounded-xl border bg-card p-4 shadow-sm transition-shadow " +
+                    (vigente ? "border-primary bg-primary/5 ring-1 ring-primary/30 shadow-md" :
+                      vencida ? "border-destructive/25" : "")
+                  }
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <div className="text-xs uppercase tracking-wide text-muted-foreground">Competência</div>
+                      <h3 className="mt-1 text-lg font-semibold capitalize">{competenciaNome(programacao.competencia)}</h3>
+                    </div>
+                    <Badge variant={vigente ? "default" : vencida ? "destructive" : "secondary"}>
+                      {vigente ? "Vigente" : vencida ? "Vencida" : "Programada"}
+                    </Badge>
                   </div>
-                  <Badge variant="secondary">Escala semanal</Badge>
-                </div>
-                <p className="mt-2 text-xs text-muted-foreground">
-                  Atualizada em {new Date(programacao.updated_at).toLocaleDateString("pt-BR")}
-                </p>
-                <Button className="mt-4 w-full" variant="outline" onClick={() => abrirProgramacao(programacao)}>
-                  Abrir escala
-                </Button>
-              </article>
-            ))}
+                  {vigente && <p className="mt-2 text-xs font-medium text-primary">Escala vigente no mês atual</p>}
+                  {vencida && <p className="mt-2 text-xs text-muted-foreground">Competência encerrada em {new Date(ultimoDiaCompetencia(programacao.competencia) + "T12:00:00").toLocaleDateString("pt-BR")}</p>}
+                  <p className="mt-2 text-xs text-muted-foreground">
+                    Atualizada em {new Date(programacao.updated_at).toLocaleDateString("pt-BR")}
+                  </p>
+                  <div className="mt-4 grid grid-cols-[minmax(0,1fr)_auto] gap-2">
+                    <Button variant="outline" onClick={() => abrirProgramacao(programacao)}>
+                      Abrir escala
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                      title="Excluir escala"
+                      aria-label={"Excluir escala de " + competenciaNome(programacao.competencia)}
+                      onClick={() => void excluirEscala(programacao)}
+                      disabled={excluindoEscalaId !== null}
+                    >
+                      {excluindoEscalaId === programacao.id
+                        ? <RefreshCw className="h-4 w-4 animate-spin" />
+                        : <Trash2 className="h-4 w-4" />}
+                    </Button>
+                  </div>
+                </article>
+              );
+            })}
           </div>
         )}
 
