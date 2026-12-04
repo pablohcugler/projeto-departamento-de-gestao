@@ -1,4 +1,4 @@
-export const VERSAO_SISTEMA = "1.0.26";
+export const VERSAO_SISTEMA = "1.0.27";
 
 export type NotaVersao = {
   versao: string;
@@ -9,6 +9,20 @@ export type NotaVersao = {
 };
 
 export const HISTORICO_ATUALIZACOES: NotaVersao[] = [
+  {
+    versao: "1.0.27",
+    data: "03/12/2026",
+    titulo: "Otimização automática dos anexos em PDF",
+    descricao: "PDFs compatíveis são otimizados antes do armazenamento, e o acervo existente pode ser processado em lote pelo painel administrativo.",
+    itens: [
+      "Otimização em segundo plano de imagens JPEG compatíveis dentro dos PDFs, mantendo texto selecionável e elementos vetoriais.",
+      "Preservação integral de arquivos com assinatura digital, proteção por senha, conformidade PDF/A ou estrutura incompatível.",
+      "Ferramenta administrativa para localizar e processar PDFs já armazenados no bucket de anexos, com barra de progresso e relatório de economia.",
+      "Cópia temporária de segurança durante a substituição de PDFs antigos e atualização dos tamanhos registrados nos cadastros de adiantamentos.",
+      "Otimização aplicada aos anexos de atas e contratos, importação em lote, comprovantes e relatórios PDF da prestação de contas."
+    ]
+  },
+
   {
     versao: "1.0.26",
     data: "04/12/2026",
