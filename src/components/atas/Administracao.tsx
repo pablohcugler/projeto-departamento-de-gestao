@@ -10,7 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import {
   Search, ShieldCheck, UserRound, Users, KeyRound, Ban, CheckCircle2, RefreshCw,
-  Database, Download, FileArchive, FileText, Trash2, AlertTriangle, Cable, Settings2,
+  Database, Download, FileArchive, FileText, Trash2, AlertTriangle, Cable, Settings2, ChevronDown,
 } from "lucide-react";
 import { ImportacaoLoteAtas } from "@/components/atas/ImportacaoLoteAtas";
 import { VERSAO_SISTEMA } from "@/lib/release-notes";
@@ -82,6 +82,7 @@ function dataBR(valor: string) {
 export function Administracao() {
   const qc = useQueryClient();
   const [aba, setAba] = useState<AbaAdmin>("usuarios");
+  const [mostrarPermissoesModulos, setMostrarPermissoesModulos] = useState(false);
   const [busca, setBusca] = useState("");
   const [editando, setEditando] = useState<EdicaoUsuario | null>(null);
   const [salvando, setSalvando] = useState(false);
@@ -122,7 +123,7 @@ export function Administracao() {
       if (error) throw error;
       return data as PermissaoModuloSetor[];
     },
-    enabled: aba === "sistema",
+    enabled: aba === "sistema" && mostrarPermissoesModulos,
   });
   const permissoesModulos = permissoesModulosQ.data ?? [];
   const [salvandoPermissaoModulo, setSalvandoPermissaoModulo] = useState<string | null>(null);
@@ -648,20 +649,34 @@ export function Administracao() {
             </div>
           )}
 
-          <section className="space-y-4">
-            <div className="flex flex-wrap items-end justify-between gap-3">
-              <div>
+          <section className="space-y-4 rounded-xl border bg-card p-4 sm:p-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="min-w-0">
                 <h4 className="text-base font-semibold">Permissões de módulos por setor/lotação</h4>
-                <p className="max-w-3xl text-sm text-muted-foreground">
-                  Marque os módulos que cada setor poderá acessar. As alterações são aplicadas às contas vinculadas àquela lotação.
-                </p>
+                <p className="text-sm text-muted-foreground">Configure quais módulos cada lotação pode acessar.</p>
               </div>
-              <Button type="button" variant="outline" size="sm" onClick={() => void Promise.all([setoresQ.refetch(), permissoesModulosQ.refetch()])} disabled={setoresQ.isFetching || permissoesModulosQ.isFetching}>
-                <RefreshCw className="h-4 w-4" /> Atualizar permissões
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setMostrarPermissoesModulos((atual) => !atual)}
+                aria-expanded={mostrarPermissoesModulos}
+                className="shrink-0"
+              >
+                {mostrarPermissoesModulos ? "Recolher" : "Gerenciar permissões"}
+                <ChevronDown className={`h-4 w-4 transition-transform ${mostrarPermissoesModulos ? "rotate-180" : ""}`} />
               </Button>
             </div>
 
-            {setoresQ.isLoading || permissoesModulosQ.isLoading ? (
+            {mostrarPermissoesModulos && (
+              <div className="space-y-4 border-t pt-4">
+                <div className="flex justify-end">
+                  <Button type="button" variant="outline" size="sm" onClick={() => void Promise.all([setoresQ.refetch(), permissoesModulosQ.refetch()])} disabled={setoresQ.isFetching || permissoesModulosQ.isFetching}>
+                    <RefreshCw className="h-4 w-4" /> Atualizar permissões
+                  </Button>
+                </div>
+
+                {setoresQ.isLoading || permissoesModulosQ.isLoading ? (
               <div className="rounded-xl border p-6 text-sm text-muted-foreground">Carregando setores e permissões...</div>
             ) : setoresQ.isError || permissoesModulosQ.isError ? (
               <div className="rounded-xl border border-destructive/30 p-5 text-sm text-destructive">
@@ -715,6 +730,8 @@ export function Administracao() {
                     </div>
                   );
                 })}
+              </div>
+                )}
               </div>
             )}
           </section>
