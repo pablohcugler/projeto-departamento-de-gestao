@@ -14,6 +14,120 @@ export type Database = {
   }
   public: {
     Tables: {
+      escala_motoristas_condutores: {
+        Row: {
+          ativo: boolean
+          created_at: string
+          id: string
+          nome: string
+          ordem: number
+          placa_padrao: string | null
+          veiculo_padrao: string | null
+        }
+        Insert: {
+          ativo?: boolean
+          created_at?: string
+          id?: string
+          nome: string
+          ordem?: number
+          placa_padrao?: string | null
+          veiculo_padrao?: string | null
+        }
+        Update: {
+          ativo?: boolean
+          created_at?: string
+          id?: string
+          nome?: string
+          ordem?: number
+          placa_padrao?: string | null
+          veiculo_padrao?: string | null
+        }
+        Relationships: []
+      }
+      escala_motoristas_programacoes: {
+        Row: {
+          competencia: string
+          created_at: string
+          created_by: string | null
+          dados: Json
+          id: string
+          lembretes_operacionais: Json
+          observacoes_gerais: string
+          updated_at: string
+        }
+        Insert: {
+          competencia: string
+          created_at?: string
+          created_by?: string | null
+          dados?: Json
+          id?: string
+          lembretes_operacionais?: Json
+          observacoes_gerais?: string
+          updated_at?: string
+        }
+        Update: {
+          competencia?: string
+          created_at?: string
+          created_by?: string | null
+          dados?: Json
+          id?: string
+          lembretes_operacionais?: Json
+          observacoes_gerais?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      escala_motoristas_servicos: {
+        Row: {
+          ativo: boolean
+          created_at: string
+          id: string
+          nome: string
+          ordem: number
+          sigla: string
+        }
+        Insert: {
+          ativo?: boolean
+          created_at?: string
+          id?: string
+          nome: string
+          ordem?: number
+          sigla: string
+        }
+        Update: {
+          ativo?: boolean
+          created_at?: string
+          id?: string
+          nome?: string
+          ordem?: number
+          sigla?: string
+        }
+        Relationships: []
+      }
+      escala_motoristas_unidades: {
+        Row: {
+          ativo: boolean
+          created_at: string
+          id: string
+          nome: string
+          ordem: number
+        }
+        Insert: {
+          ativo?: boolean
+          created_at?: string
+          id?: string
+          nome: string
+          ordem?: number
+        }
+        Update: {
+          ativo?: boolean
+          created_at?: string
+          id?: string
+          nome?: string
+          ordem?: number
+        }
+        Relationships: []
+      }
       adiantamento_motoristas: {
         Row: {
           ativo: boolean
