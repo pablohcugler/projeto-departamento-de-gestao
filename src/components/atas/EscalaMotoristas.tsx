@@ -61,6 +61,10 @@ type TransferenciaRegistro = {
   veiculo_destino: string;
   tarefas_transferidas: number;
   alerta_veiculo: boolean;
+  escopo?: "escala" | "dia" | "periodo";
+  data_inicio?: string | null;
+  data_fim?: string | null;
+  detalhes?: TarefaCobertura[];
 };
 type DadosEscala = {
   motoristas: MotoristaEscala[];
@@ -227,6 +231,10 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
   const [dialogTransferencia, setDialogTransferencia] = useState(false);
   const [origemTransferencia, setOrigemTransferencia] = useState("");
   const [destinoTransferencia, setDestinoTransferencia] = useState("");
+  const [escopoTransferencia, setEscopoTransferencia] = useState<"escala" | "dia" | "periodo">("escala");
+  const [dataTransferencia, setDataTransferencia] = useState("");
+  const [inicioTransferencia, setInicioTransferencia] = useState("");
+  const [fimTransferencia, setFimTransferencia] = useState("");
   const [confirmarRiscoTransferencia, setConfirmarRiscoTransferencia] = useState(false);
   const [dialogFolga, setDialogFolga] = useState(false);
   const [folgaMotoristaId, setFolgaMotoristaId] = useState("");
@@ -549,6 +557,12 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
   function abrirDialogTransferencia() {
     setOrigemTransferencia(dados.motoristas[0]?.id ?? "");
     setDestinoTransferencia(dados.motoristas[1]?.id ?? "");
+    const inicioMes = escalaAtiva?.competencia ? escalaAtiva.competencia + "-01" : "";
+    const fimMes = escalaAtiva?.competencia ? ultimoDiaCompetencia(escalaAtiva.competencia) : "";
+    setEscopoTransferencia("escala");
+    setDataTransferencia(inicioMes);
+    setInicioTransferencia(inicioMes);
+    setFimTransferencia(fimMes);
     setConfirmarRiscoTransferencia(false);
     setDialogTransferencia(true);
   }
@@ -557,6 +571,60 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
     return DIAS.reduce((total, dia) => total + TURNOS.filter((turno) =>
       celulaTemAtividade(motorista.turnos[chaveTurno(dia.numero, turno)]),
     ).length, 0);
+  }
+
+  function datasAlvoTransferencia(): string[] | null {
+    if (!escalaAtiva || escopoTransferencia === "escala") return [];
+    const competencia = escalaAtiva.competencia;
+    const primeiroDia = competencia + "-01";
+    const ultimoDia = ultimoDiaCompetencia(competencia);
+    const inicio = escopoTransferencia === "dia" ? dataTransferencia : inicioTransferencia;
+    const fim = escopoTransferencia === "dia" ? dataTransferencia : fimTransferencia;
+
+    if (!inicio || !fim || inicio < primeiroDia || inicio > ultimoDia || fim < primeiroDia || fim > ultimoDia || fim < inicio) {
+      toast.error("Informe uma data ou período válido dentro da competência da escala.");
+      return null;
+    }
+    if (escopoTransferencia === "dia") {
+      const weekday = new Date(inicio + "T12:00:00").getDay();
+      if (weekday < 1 || weekday > 5) {
+        toast.error("A grade semanal contempla de segunda a sexta-feira. Selecione um dia útil.");
+        return null;
+      }
+      return [inicio];
+    }
+
+    const datas: string[] = [];
+    const cursor = new Date(inicio + "T12:00:00");
+    const limite = new Date(fim + "T12:00:00");
+    while (cursor <= limite) {
+      const weekday = cursor.getDay();
+      if (weekday >= 1 && weekday <= 5) {
+        datas.push(
+          cursor.getFullYear() + "-" +
+          String(cursor.getMonth() + 1).padStart(2, "0") + "-" +
+          String(cursor.getDate()).padStart(2, "0"),
+        );
+      }
+      cursor.setDate(cursor.getDate() + 1);
+    }
+    if (!datas.length) {
+      toast.error("O período selecionado não contém dias úteis para transferir.");
+      return null;
+    }
+    return datas;
+  }
+
+  function contarCelulasNoEscopo(motorista: MotoristaEscala): number {
+    if (escopoTransferencia === "escala") return contarCelulasComAtividades(motorista);
+    const datas = datasAlvoTransferencia();
+    if (!datas) return 0;
+    return datas.reduce((total, data) => {
+      const weekday = new Date(data + "T12:00:00").getDay();
+      return total + TURNOS.filter((turno) =>
+        celulaTemAtividade(motorista.turnos[chaveTurno(weekday, turno)]),
+      ).length;
+    }, 0);
   }
 
   function executarTransferencia() {
@@ -571,27 +639,60 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
       toast.error("Confirme que deseja prosseguir mesmo com veículos diferentes.");
       return;
     }
-    const quantidade = contarCelulasComAtividades(origem);
-    if (!quantidade) {
-      toast.warning("O motorista selecionado não possui tarefas cadastradas para transferir.");
-      return;
-    }
-    const turnosDestino = { ...destino.turnos };
-    const turnosOrigem = { ...origem.turnos };
-    for (const dia of DIAS) {
-      for (const turno of TURNOS) {
-        const key = chaveTurno(dia.numero, turno);
-        const tarefasOrigem = clonarCelula(turnosOrigem[key]);
-        if (!celulaTemAtividade(tarefasOrigem)) continue;
-        const tarefasDestino = clonarCelula(turnosDestino[key]);
-        turnosDestino[key] = {
-          unidades: Array.from(new Set([...tarefasDestino.unidades, ...tarefasOrigem.unidades])),
-          servicos: Array.from(new Set([...tarefasDestino.servicos, ...tarefasOrigem.servicos])),
-          descricao: [tarefasDestino.descricao.trim(), tarefasOrigem.descricao.trim()].filter(Boolean).join(" | "),
-        };
-        turnosOrigem[key] = celulaVazia();
+
+    let quantidade = 0;
+    let turnosOrigem = { ...origem.turnos };
+    let turnosDestino = { ...destino.turnos };
+    let detalhes: TarefaCobertura[] = [];
+    let datas: string[] = [];
+
+    if (escopoTransferencia === "escala") {
+      quantidade = contarCelulasComAtividades(origem);
+      if (!quantidade) {
+        toast.warning("O motorista selecionado não possui tarefas cadastradas para transferir.");
+        return;
       }
+      for (const dia of DIAS) {
+        for (const turno of TURNOS) {
+          const key = chaveTurno(dia.numero, turno);
+          const tarefasOrigem = clonarCelula(turnosOrigem[key]);
+          if (!celulaTemAtividade(tarefasOrigem)) continue;
+          const tarefasDestino = clonarCelula(turnosDestino[key]);
+          turnosDestino[key] = {
+            unidades: Array.from(new Set([...tarefasDestino.unidades, ...tarefasOrigem.unidades])),
+            servicos: Array.from(new Set([...tarefasDestino.servicos, ...tarefasOrigem.servicos])),
+            descricao: [tarefasDestino.descricao.trim(), tarefasOrigem.descricao.trim()].filter(Boolean).join(" | "),
+          };
+          turnosOrigem[key] = celulaVazia();
+        }
+      }
+    } else {
+      const datasSelecionadas = datasAlvoTransferencia();
+      if (!datasSelecionadas) return;
+      datas = datasSelecionadas;
+      for (const data of datasSelecionadas) {
+        const dia = new Date(data + "T12:00:00").getDay();
+        for (const turno of TURNOS) {
+          const key = chaveTurno(dia, turno);
+          const tarefasOrigem = clonarCelula(origem.turnos[key]);
+          if (!celulaTemAtividade(tarefasOrigem)) continue;
+          detalhes.push({
+            data,
+            dia,
+            turno,
+            tarefas_transferidas: tarefasOrigem,
+            tarefas_do_substituto: clonarCelula(destino.turnos[key]),
+          });
+        }
+      }
+      quantidade = detalhes.length;
+      if (!quantidade) {
+        toast.warning("Não há tarefas na escala do motorista de origem para as datas selecionadas.");
+        return;
+      }
+      // Transferências pontuais são exceções por data: não alteram a rotina semanal recorrente.
     }
+
     const registro: TransferenciaRegistro = {
       id: crypto.randomUUID(),
       data: new Date().toISOString(),
@@ -603,10 +704,16 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
       veiculo_destino: destino.veiculo,
       tarefas_transferidas: quantidade,
       alerta_veiculo: analise.diferente,
+      escopo: escopoTransferencia,
+      data_inicio: escopoTransferencia === "escala" ? null : datas[0] ?? null,
+      data_fim: escopoTransferencia === "escala" ? null : datas[datas.length - 1] ?? null,
+      detalhes,
     };
+
     setDados((atual) => ({
       ...atual,
       motoristas: atual.motoristas.map((item) => {
+        if (escopoTransferencia !== "escala") return item;
         if (item.id === origem.id) return { ...item, turnos: turnosOrigem };
         if (item.id === destino.id) return { ...item, turnos: turnosDestino };
         return item;
@@ -615,7 +722,12 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
     }));
     setDialogTransferencia(false);
     setConfirmarRiscoTransferencia(false);
-    toast.success(quantidade + " célula(s) de tarefas transferida(s) de " + origem.nome + " para " + destino.nome + ". Salve a escala para confirmar.");
+    const resumoEscopo = escopoTransferencia === "escala"
+      ? "da escala inteira"
+      : escopoTransferencia === "dia"
+        ? "do dia " + dataBR(datas[0])
+        : "do período de " + dataBR(datas[0]) + " a " + dataBR(datas[datas.length - 1]);
+    toast.success(quantidade + " turno(s) com tarefas " + resumoEscopo + " registrados para " + destino.nome + ". Salve a escala para confirmar.");
   }
 
   function abrirDialogFolga() {
@@ -733,6 +845,7 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
         observacoes_gerais: observacoes,
         lembretes_operacionais: lembretes,
         folgas: dados.folgas ?? [],
+        transferencias: dados.transferencias ?? [],
       });
       const blob = new Blob([bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer], { type: "application/pdf" });
       const url = URL.createObjectURL(blob);
@@ -1116,10 +1229,26 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
           <div className="mt-2 space-y-2">
             {dados.transferencias.map((registro) => (
               <div key={registro.id} className="flex flex-wrap items-center justify-between gap-2 border-t pt-2 text-sm">
-                <span>{registro.origem_nome} → {registro.destino_nome} · {registro.tarefas_transferidas} célula(s)</span>
+                <div className="min-w-0 flex-1">
+                  <span>{registro.origem_nome} → {registro.destino_nome} · {registro.tarefas_transferidas} turno(s) com tarefas</span>
+                  {(registro.detalhes ?? []).length > 0 && (
+                    <div className="mt-2 space-y-1 text-xs text-muted-foreground">
+                      {registro.detalhes!.map((detalhe, index) => (
+                        <div key={registro.id + "-" + index}>
+                          {dataBR(detalhe.data)} · {detalhe.turno === "M" ? "Manhã" : "Tarde"}: {textoDaCelula(detalhe.tarefas_transferidas, unidades, servicos)}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
                 <span className="text-xs text-muted-foreground">
-                  {new Date(registro.data).toLocaleDateString("pt-BR")}
-                  {registro.alerta_veiculo ? " · transferência confirmada com veículos diferentes" : ""}
+                  {registro.escopo === "dia"
+                    ? "Dia " + dataBR(registro.data_inicio ?? null)
+                    : registro.escopo === "periodo"
+                      ? "Período " + dataBR(registro.data_inicio ?? null) + " a " + dataBR(registro.data_fim ?? null)
+                      : "Escala inteira"}
+                  {" · " + new Date(registro.data).toLocaleDateString("pt-BR")}
+                  {registro.alerta_veiculo ? " · veículos diferentes confirmados" : ""}
                 </span>
               </div>
             ))}
@@ -1170,7 +1299,42 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
         <DialogContent className="max-h-[88vh] max-w-xl overflow-y-auto">
           <DialogHeader><DialogTitle className="flex items-center gap-2"><ArrowLeftRight className="h-5 w-5" /> Transferir tarefas entre motoristas</DialogTitle></DialogHeader>
           <div className="space-y-4">
-            <p className="text-sm text-muted-foreground">As tarefas da programação semanal do motorista de origem serão movidas para os mesmos dias e turnos do motorista de destino. As tarefas já existentes no destino serão preservadas e reunidas.</p>
+            <p className="text-sm text-muted-foreground">Escolha se deseja transferir a programação semanal inteira ou criar uma transferência pontual para uma data ou período. As tarefas do motorista de origem serão mantidas na escala-base quando a transferência for por data.</p>
+            <div className="space-y-1.5">
+              <Label>O que deseja transferir?</Label>
+              <select
+                className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+                value={escopoTransferencia}
+                onChange={(event) => {
+                  setEscopoTransferencia(event.target.value as "escala" | "dia" | "periodo");
+                  setConfirmarRiscoTransferencia(false);
+                }}
+              >
+                <option value="escala">Toda a escala (programação semanal completa)</option>
+                <option value="dia">Somente um dia específico</option>
+                <option value="periodo">Um período específico</option>
+              </select>
+            </div>
+            {escopoTransferencia === "dia" && (
+              <div className="space-y-1.5">
+                <Label>Data da transferência</Label>
+                <Input type="date" min={escalaAtiva.competencia + "-01"} max={ultimoDiaCompetencia(escalaAtiva.competencia)} value={dataTransferencia} onChange={(event) => setDataTransferencia(event.target.value)} />
+                <p className="text-xs text-muted-foreground">Serão transferidas as tarefas de manhã e/ou tarde existentes para esse dia.</p>
+              </div>
+            )}
+            {escopoTransferencia === "periodo" && (
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <Label>Data inicial</Label>
+                  <Input type="date" min={escalaAtiva.competencia + "-01"} max={ultimoDiaCompetencia(escalaAtiva.competencia)} value={inicioTransferencia} onChange={(event) => setInicioTransferencia(event.target.value)} />
+                </div>
+                <div className="space-y-1.5">
+                  <Label>Data final</Label>
+                  <Input type="date" min={escalaAtiva.competencia + "-01"} max={ultimoDiaCompetencia(escalaAtiva.competencia)} value={fimTransferencia} onChange={(event) => setFimTransferencia(event.target.value)} />
+                </div>
+                <p className="sm:col-span-2 text-xs text-muted-foreground">A transferência será aplicada somente aos dias úteis do intervalo selecionado e não modificará a programação recorrente dos demais dias.</p>
+              </div>
+            )}
             <div className="space-y-1.5">
               <Label>Motorista de origem</Label>
               <select className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm" value={origemTransferencia} onChange={(event) => { setOrigemTransferencia(event.target.value); setConfirmarRiscoTransferencia(false); }}>
@@ -1187,7 +1351,9 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
               <div className="rounded-lg border bg-muted/30 p-3 text-sm">
                 <div className="font-medium">Prévia da transferência</div>
                 <p className="mt-1 text-muted-foreground">
-                  {contarCelulasComAtividades(motoristaOrigemTransferencia)} célula(s) com atividades serão movidas. O motorista de origem ficará sem essas tarefas na grade semanal.
+                  {escopoTransferencia === "escala"
+                    ? contarCelulasComAtividades(motoristaOrigemTransferencia) + " célula(s) da escala semanal completa serão movidas. O motorista de origem ficará sem essas tarefas na programação recorrente."
+                    : contarCelulasNoEscopo(motoristaOrigemTransferencia) + " turno(s) com tarefas serão registrados para a transferência pontual. A rotina semanal-base dos dois motoristas será preservada."}
                 </p>
               </div>
             )}
