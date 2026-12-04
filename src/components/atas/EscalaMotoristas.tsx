@@ -1,0 +1,726 @@
+import { useMemo, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { ArrowLeft, CalendarDays, Download, Plus, Save, Trash2 } from "lucide-react";
+import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
+import type { Json, Tables } from "@/integrations/supabase/types";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Badge } from "@/components/ui/badge";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { gerarPdfEscalaMotoristas } from "@/lib/escala-motoristas-pdf";
+
+type Programacao = Tables<"escala_motoristas_programacoes">;
+type Condutor = Tables<"escala_motoristas_condutores">;
+type Unidade = Tables<"escala_motoristas_unidades">;
+type Servico = Tables<"escala_motoristas_servicos">;
+type Turno = "M" | "T";
+type CelulaEscala = { unidades: string[]; servicos: string[]; descricao: string };
+type MotoristaEscala = {
+  id: string;
+  condutor_id: string;
+  nome: string;
+  veiculo: string;
+  placa: string;
+  ferias_inicio: string | null;
+  ferias_fim: string | null;
+  turnos: Record<string, CelulaEscala>;
+};
+type DadosEscala = { motoristas: MotoristaEscala[] };
+type Lembrete = { titulo: string; texto: string };
+type FeriasFormulario = { ativo: boolean; inicio: string; fim: string };
+type VeiculoFormulario = { veiculo: string; placa: string };
+type CelulaEmEdicao = { motoristaId: string; dia: number; turno: Turno };
+
+const DIAS = [
+  { numero: 1, nome: "Segunda-feira" },
+  { numero: 2, nome: "Terça-feira" },
+  { numero: 3, nome: "Quarta-feira" },
+  { numero: 4, nome: "Quinta-feira" },
+  { numero: 5, nome: "Sexta-feira" },
+] as const;
+const TURNOS: Turno[] = ["M", "T"];
+const OBSERVACAO_PADRAO = "Malotes: Passar na Farmácia segunda e terça para retirar malotes e levar para DRS.";
+const LEMBRETES_PADRAO: Lembrete[] = [
+  { titulo: "PARAFUSO 1", texto: "2ª e 4ª quartas-feiras do mês" },
+  { titulo: "PARAFUSO 2", texto: "1ª e 3ª quartas-feiras do mês" },
+  { titulo: "BARRA DO AZEITE", texto: "Saúde do Trabalhador até as 21h" },
+];
+
+function competenciaAtual() {
+  const agora = new Date();
+  return agora.getFullYear() + "-" + String(agora.getMonth() + 1).padStart(2, "0");
+}
+function competenciaNome(valor: string) {
+  const partes = valor.split("-").map(Number);
+  if (!partes[0] || !partes[1]) return valor;
+  return new Date(partes[0], partes[1] - 1, 1, 12).toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
+}
+function ultimoDiaCompetencia(valor: string) {
+  const partes = valor.split("-").map(Number);
+  if (!partes[0] || !partes[1]) return valor + "-31";
+  const ultimo = new Date(partes[0], partes[1], 0).getDate();
+  return valor + "-" + String(ultimo).padStart(2, "0");
+}
+function dataBR(valor: string | null | undefined) {
+  if (!valor) return "—";
+  const partes = valor.split("-");
+  return partes.length === 3 ? partes[2] + "/" + partes[1] + "/" + partes[0] : valor;
+}
+function diasEntre(inicio: string, fim: string) {
+  const a = new Date(inicio + "T12:00:00").getTime();
+  const b = new Date(fim + "T12:00:00").getTime();
+  return Number.isFinite(a) && Number.isFinite(b) && b >= a ? Math.round((b - a) / 86_400_000) + 1 : 0;
+}
+function chaveTurno(dia: number, turno: Turno) {
+  return dia + "-" + turno;
+}
+function celulaVazia(): CelulaEscala {
+  return { unidades: [], servicos: [], descricao: "" };
+}
+function dadosDaProgramacao(valor: Json): DadosEscala {
+  const dado = valor as unknown as Partial<DadosEscala>;
+  if (!Array.isArray(dado.motoristas)) return { motoristas: [] };
+  return {
+    motoristas: dado.motoristas.map((motorista) => ({
+      id: String(motorista.id ?? crypto.randomUUID()),
+      condutor_id: String(motorista.condutor_id ?? ""),
+      nome: String(motorista.nome ?? ""),
+      veiculo: String(motorista.veiculo ?? ""),
+      placa: String(motorista.placa ?? ""),
+      ferias_inicio: motorista.ferias_inicio ?? null,
+      ferias_fim: motorista.ferias_fim ?? null,
+      turnos: motorista.turnos && typeof motorista.turnos === "object" ? motorista.turnos : {},
+    })),
+  };
+}
+function lembretesDaProgramacao(valor: Json): Lembrete[] {
+  if (!Array.isArray(valor)) return LEMBRETES_PADRAO.map((item) => ({ ...item }));
+  return valor.map((item) => {
+    const lembrete = item as { titulo?: unknown; texto?: unknown };
+    return { titulo: String(lembrete.titulo ?? ""), texto: String(lembrete.texto ?? "") };
+  });
+}
+function textoDaCelula(celula: CelulaEscala | undefined, unidades: Unidade[], servicos: Servico[]) {
+  if (!celula) return "";
+  const siglas = celula.servicos.map((id) => servicos.find((item) => item.id === id)?.sigla).filter(Boolean);
+  const nomesUnidades = celula.unidades.map((id) => unidades.find((item) => item.id === id)?.nome).filter(Boolean);
+  return [...siglas, ...nomesUnidades, celula.descricao.trim()].filter(Boolean).join(" ");
+}
+
+export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
+  const qc = useQueryClient();
+  const [escalaAtiva, setEscalaAtiva] = useState<Programacao | null>(null);
+  const [dados, setDados] = useState<DadosEscala>({ motoristas: [] });
+  const [observacoes, setObservacoes] = useState(OBSERVACAO_PADRAO);
+  const [lembretes, setLembretes] = useState<Lembrete[]>(LEMBRETES_PADRAO.map((item) => ({ ...item })));
+  const [dialogNova, setDialogNova] = useState(false);
+  const [competencia, setCompetencia] = useState(competenciaAtual());
+  const [temFerias, setTemFerias] = useState(false);
+  const [feriasFormulario, setFeriasFormulario] = useState<Record<string, FeriasFormulario>>({});
+  const [veiculosFormulario, setVeiculosFormulario] = useState<Record<string, VeiculoFormulario>>({});
+  const [salvando, setSalvando] = useState(false);
+  const [celulaEmEdicao, setCelulaEmEdicao] = useState<CelulaEmEdicao | null>(null);
+  const [rascunhoCelula, setRascunhoCelula] = useState<CelulaEscala>(celulaVazia());
+
+  const programacoesQ = useQuery({
+    queryKey: ["escala-motoristas-programacoes"],
+    queryFn: async () => {
+      const { data, error } = await supabase.from("escala_motoristas_programacoes").select("*").order("competencia", { ascending: false });
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+  const condutoresQ = useQuery({
+    queryKey: ["escala-motoristas-condutores"],
+    queryFn: async () => {
+      const { data, error } = await supabase.from("escala_motoristas_condutores").select("*").eq("ativo", true).order("ordem").order("nome");
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+  const unidadesQ = useQuery({
+    queryKey: ["escala-motoristas-unidades"],
+    queryFn: async () => {
+      const { data, error } = await supabase.from("escala_motoristas_unidades").select("*").eq("ativo", true).order("ordem").order("nome");
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+  const servicosQ = useQuery({
+    queryKey: ["escala-motoristas-servicos"],
+    queryFn: async () => {
+      const { data, error } = await supabase.from("escala_motoristas_servicos").select("*").eq("ativo", true).order("ordem").order("nome");
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+
+  const condutores = condutoresQ.data ?? [];
+  const unidades = unidadesQ.data ?? [];
+  const servicos = servicosQ.data ?? [];
+  const carregandoCatalogos = condutoresQ.isLoading || unidadesQ.isLoading || servicosQ.isLoading;
+  const erroCatalogos = condutoresQ.error ?? unidadesQ.error ?? servicosQ.error;
+  const programacoes = useMemo(() => programacoesQ.data ?? [], [programacoesQ.data]);
+
+  function abrirDialogNova() {
+    setCompetencia(competenciaAtual());
+    setVeiculosFormulario(Object.fromEntries(condutores.map((condutor) => [
+      condutor.id,
+      { veiculo: condutor.veiculo_padrao ?? "", placa: condutor.placa_padrao ?? "" },
+    ])));
+    setFeriasFormulario(Object.fromEntries(condutores.map((condutor) => [
+      condutor.id,
+      { ativo: false, inicio: "", fim: "" },
+    ])));
+    setTemFerias(false);
+    setDialogNova(true);
+  }
+
+  function abrirProgramacao(programacao: Programacao) {
+    setEscalaAtiva(programacao);
+    setDados(dadosDaProgramacao(programacao.dados));
+    setObservacoes(programacao.observacoes_gerais ?? OBSERVACAO_PADRAO);
+    setLembretes(lembretesDaProgramacao(programacao.lembretes_operacionais));
+    setCelulaEmEdicao(null);
+  }
+
+  function fecharEscala() {
+    setEscalaAtiva(null);
+    setCelulaEmEdicao(null);
+  }
+
+  function atualizarVeiculo(motoristaId: string, campo: "veiculo" | "placa", valor: string) {
+    setDados((atual) => ({
+      motoristas: atual.motoristas.map((motorista) => motorista.id === motoristaId ? { ...motorista, [campo]: valor } : motorista),
+    }));
+  }
+
+  function atualizarFerias(motoristaId: string, campo: "ferias_inicio" | "ferias_fim", valor: string) {
+    setDados((atual) => ({
+      motoristas: atual.motoristas.map((motorista) => motorista.id === motoristaId ? { ...motorista, [campo]: valor || null } : motorista),
+    }));
+  }
+
+  function abrirCelula(motorista: MotoristaEscala, dia: number, turno: Turno) {
+    setCelulaEmEdicao({ motoristaId: motorista.id, dia, turno });
+    setRascunhoCelula({ ...(motorista.turnos[chaveTurno(dia, turno)] ?? celulaVazia()) });
+  }
+
+  function alternarItem(lista: string[], item: string) {
+    return lista.includes(item) ? lista.filter((id) => id !== item) : [...lista, item];
+  }
+
+  function salvarCelula() {
+    if (!celulaEmEdicao) return;
+    const key = chaveTurno(celulaEmEdicao.dia, celulaEmEdicao.turno);
+    setDados((atual) => ({
+      motoristas: atual.motoristas.map((motorista) => motorista.id === celulaEmEdicao.motoristaId
+        ? { ...motorista, turnos: { ...motorista.turnos, [key]: rascunhoCelula } }
+        : motorista),
+    }));
+    setCelulaEmEdicao(null);
+  }
+
+  function atualizarLembrete(index: number, campo: "titulo" | "texto", valor: string) {
+    setLembretes((atuais) => atuais.map((item, i) => i === index ? { ...item, [campo]: valor } : item));
+  }
+  function adicionarLembrete() {
+    setLembretes((atuais) => [...atuais, { titulo: "", texto: "" }]);
+  }
+  function removerLembrete(index: number) {
+    setLembretes((atuais) => atuais.filter((_, i) => i !== index));
+  }
+
+  function validarFormularioNova() {
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(competencia)) {
+      toast.error("Informe uma competência válida.");
+      return false;
+    }
+    if (!condutores.length) {
+      toast.error("Cadastre pelo menos um motorista antes de gerar a escala.");
+      return false;
+    }
+    if (temFerias) {
+      const selecionadas = Object.entries(feriasFormulario).filter(([, valor]) => valor.ativo);
+      if (!selecionadas.length) {
+        toast.error("Marque o motorista que estará em férias.");
+        return false;
+      }
+      for (const [condutorId, valor] of selecionadas) {
+        const nome = condutores.find((item) => item.id === condutorId)?.nome ?? "Motorista";
+        if (!valor.inicio || !valor.fim || valor.fim < valor.inicio) {
+          toast.error("Informe o intervalo completo de férias de " + nome + ".");
+          return false;
+        }
+        if (!valor.inicio.startsWith(competencia) || !valor.fim.startsWith(competencia)) {
+          toast.error("O intervalo de férias deve estar dentro da competência selecionada.");
+          return false;
+        }
+      }
+    }
+    return true;
+  }
+
+  async function criarEscala() {
+    if (salvando || !validarFormularioNova()) return;
+    const existente = programacoes.find((item) => item.competencia === competencia);
+    if (existente) {
+      setDialogNova(false);
+      abrirProgramacao(existente);
+      toast.info("Já existe uma escala para essa competência. Abrimos a programação cadastrada.");
+      return;
+    }
+    setSalvando(true);
+    try {
+      const motoristas: MotoristaEscala[] = condutores.map((condutor) => {
+        const veiculo = veiculosFormulario[condutor.id] ?? { veiculo: condutor.veiculo_padrao ?? "", placa: condutor.placa_padrao ?? "" };
+        const ferias = feriasFormulario[condutor.id];
+        const turnos: Record<string, CelulaEscala> = {};
+        for (const dia of DIAS) for (const turno of TURNOS) turnos[chaveTurno(dia.numero, turno)] = celulaVazia();
+        return {
+          id: crypto.randomUUID(),
+          condutor_id: condutor.id,
+          nome: condutor.nome,
+          veiculo: veiculo.veiculo.trim(),
+          placa: veiculo.placa.trim(),
+          ferias_inicio: temFerias && ferias?.ativo ? ferias.inicio : null,
+          ferias_fim: temFerias && ferias?.ativo ? ferias.fim : null,
+          turnos,
+        };
+      });
+      const novoDado: DadosEscala = { motoristas };
+      const { data, error } = await supabase.from("escala_motoristas_programacoes").insert({
+        competencia,
+        dados: novoDado as unknown as Json,
+        observacoes_gerais: OBSERVACAO_PADRAO,
+        lembretes_operacionais: LEMBRETES_PADRAO as unknown as Json,
+      }).select("*").single();
+      if (error) {
+        if (error.code === "23505") {
+          const { data: concorrente } = await supabase.from("escala_motoristas_programacoes").select("*").eq("competencia", competencia).maybeSingle();
+          if (concorrente) {
+            setDialogNova(false);
+            abrirProgramacao(concorrente);
+            toast.info("A escala dessa competência foi criada em outra sessão. Abrimos a programação existente.");
+            return;
+          }
+        }
+        throw error;
+      }
+      setDialogNova(false);
+      abrirProgramacao(data);
+      await qc.invalidateQueries({ queryKey: ["escala-motoristas-programacoes"] });
+      toast.success("Escala criada. Preencha a programação semanal e salve as alterações.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Não foi possível criar a escala.");
+    } finally {
+      setSalvando(false);
+    }
+  }
+
+  async function salvarEscala(): Promise<boolean> {
+    if (!escalaAtiva || salvando) return false;
+    setSalvando(true);
+    try {
+      const { error } = await supabase.from("escala_motoristas_programacoes").update({
+        dados: dados as unknown as Json,
+        observacoes_gerais: observacoes,
+        lembretes_operacionais: lembretes as unknown as Json,
+        updated_at: new Date().toISOString(),
+      }).eq("id", escalaAtiva.id);
+      if (error) throw error;
+      setEscalaAtiva({
+        ...escalaAtiva,
+        dados: dados as unknown as Json,
+        observacoes_gerais: observacoes,
+        lembretes_operacionais: lembretes as unknown as Json,
+        updated_at: new Date().toISOString(),
+      });
+      await qc.invalidateQueries({ queryKey: ["escala-motoristas-programacoes"] });
+      toast.success("Escala salva com sucesso.");
+      return true;
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Não foi possível salvar a escala.");
+      return false;
+    } finally {
+      setSalvando(false);
+    }
+  }
+
+  async function baixarPdf() {
+    if (!escalaAtiva || salvando) return;
+    if (!(await salvarEscala())) return;
+    try {
+      const bytes = await gerarPdfEscalaMotoristas({
+        competencia: escalaAtiva.competencia,
+        motoristas: dados.motoristas,
+        unidades,
+        servicos,
+        observacoes_gerais: observacoes,
+        lembretes_operacionais: lembretes,
+      });
+      const blob = new Blob([bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer], { type: "application/pdf" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "Escala_Motoristas_" + escalaAtiva.competencia + ".pdf";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+      toast.success("PDF da escala gerado.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Não foi possível gerar o PDF.");
+    }
+  }
+
+  const tituloCelula = celulaEmEdicao
+    ? (dados.motoristas.find((item) => item.id === celulaEmEdicao.motoristaId)?.nome ?? "Motorista") +
+      " - " + (DIAS[celulaEmEdicao.dia - 1]?.nome ?? "") + " - " +
+      (celulaEmEdicao.turno === "M" ? "Manhã" : "Tarde")
+    : "";
+
+  if (!escalaAtiva) {
+    return (
+      <section className="space-y-5">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <Button variant="ghost" size="sm" className="mb-3 -ml-2" onClick={onVoltar}>
+              <ArrowLeft className="h-4 w-4" /> Voltar ao painel inicial
+            </Button>
+            <div className="app-eyebrow">ATENÇÃO BÁSICA · TRANSPORTE SANITÁRIO</div>
+            <h2 className="app-page-title flex items-center gap-2"><CalendarDays className="h-6 w-6" /> Escala dos Motoristas</h2>
+            <p className="text-sm text-muted-foreground">Crie, edite e gere o PDF da programação semanal por competência.</p>
+          </div>
+          <Button onClick={abrirDialogNova} disabled={carregandoCatalogos || programacoesQ.isLoading}>
+            <Plus className="h-4 w-4" /> Gerar escala
+          </Button>
+        </div>
+
+        {erroCatalogos && (
+          <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">
+            Não foi possível carregar os cadastros da escala. {erroCatalogos instanceof Error ? erroCatalogos.message : ""}
+          </div>
+        )}
+        {programacoesQ.isLoading ? (
+          <div className="rounded-xl border p-8 text-center text-sm text-muted-foreground">Carregando escalas...</div>
+        ) : programacoesQ.isError ? (
+          <div className="rounded-xl border border-destructive/30 p-6 text-sm text-destructive">
+            Não foi possível carregar as escalas. {programacoesQ.error instanceof Error ? programacoesQ.error.message : ""}
+          </div>
+        ) : programacoes.length === 0 ? (
+          <div className="rounded-2xl border border-dashed p-10 text-center">
+            <CalendarDays className="mx-auto h-10 w-10 text-muted-foreground" />
+            <h3 className="mt-3 font-semibold">Nenhuma escala cadastrada</h3>
+            <p className="mt-1 text-sm text-muted-foreground">Clique em "Gerar escala" para criar a primeira programação mensal.</p>
+            <Button className="mt-5" onClick={abrirDialogNova} disabled={carregandoCatalogos}>
+              <Plus className="h-4 w-4" /> Gerar primeira escala
+            </Button>
+          </div>
+        ) : (
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {programacoes.map((programacao) => (
+              <article key={programacao.id} className="rounded-xl border bg-card p-4 shadow-sm">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <div className="text-xs uppercase tracking-wide text-muted-foreground">Competência</div>
+                    <h3 className="mt-1 text-lg font-semibold capitalize">{competenciaNome(programacao.competencia)}</h3>
+                  </div>
+                  <Badge variant="secondary">Escala semanal</Badge>
+                </div>
+                <p className="mt-2 text-xs text-muted-foreground">
+                  Atualizada em {new Date(programacao.updated_at).toLocaleDateString("pt-BR")}
+                </p>
+                <Button className="mt-4 w-full" variant="outline" onClick={() => abrirProgramacao(programacao)}>
+                  Abrir escala
+                </Button>
+              </article>
+            ))}
+          </div>
+        )}
+
+        <Dialog open={dialogNova} onOpenChange={setDialogNova}>
+          <DialogContent className="max-h-[88vh] max-w-4xl overflow-y-auto">
+            <DialogHeader><DialogTitle>Gerar escala dos motoristas</DialogTitle></DialogHeader>
+            <div className="space-y-5">
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <Label htmlFor="escala-competencia">Competência (mês/ano)</Label>
+                  <Input id="escala-competencia" type="month" value={competencia} onChange={(event) => setCompetencia(event.target.value)} />
+                </div>
+                <div className="flex items-end rounded-lg border bg-muted/20 p-3">
+                  <label className="flex cursor-pointer items-center gap-2 text-sm font-medium">
+                    <Checkbox checked={temFerias} onCheckedChange={(value) => setTemFerias(value === true)} />
+                    Há motorista(s) em período de férias neste mês?
+                  </label>
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <div>
+                  <h3 className="font-semibold">Motoristas e veículos utilizados</h3>
+                  <p className="text-xs text-muted-foreground">Confirme o veículo e a placa usados na competência. Os dados foram pré-cadastrados a partir da escala de dezembro/2026.</p>
+                </div>
+                <div className="grid gap-3 md:grid-cols-2">
+                  {condutores.map((condutor) => {
+                    const veiculo = veiculosFormulario[condutor.id] ?? { veiculo: "", placa: "" };
+                    const ferias = feriasFormulario[condutor.id] ?? { ativo: false, inicio: "", fim: "" };
+                    return (
+                      <div key={condutor.id} className="space-y-2 rounded-lg border p-3">
+                        <div className="font-semibold">{condutor.nome}</div>
+                        <div className="grid grid-cols-2 gap-2">
+                          <div className="space-y-1">
+                            <Label className="text-xs">Veículo</Label>
+                            <Input value={veiculo.veiculo} placeholder="Ex.: SPIN" onChange={(event) => setVeiculosFormulario((atual) => ({
+                              ...atual, [condutor.id]: { ...veiculo, veiculo: event.target.value },
+                            }))} />
+                          </div>
+                          <div className="space-y-1">
+                            <Label className="text-xs">Placa</Label>
+                            <Input value={veiculo.placa} placeholder="Placa utilizada" onChange={(event) => setVeiculosFormulario((atual) => ({
+                              ...atual, [condutor.id]: { ...veiculo, placa: event.target.value },
+                            }))} />
+                          </div>
+                        </div>
+                        {temFerias && (
+                          <div className="space-y-2 rounded-md bg-muted/30 p-2">
+                            <label className="flex items-center gap-2 text-xs font-medium">
+                              <Checkbox checked={ferias.ativo} onCheckedChange={(value) => setFeriasFormulario((atual) => ({
+                                ...atual, [condutor.id]: { ...ferias, ativo: value === true },
+                              }))} />
+                              Este motorista estará de férias
+                            </label>
+                            {ferias.ativo && (
+                              <div className="grid grid-cols-2 gap-2">
+                                <div className="space-y-1">
+                                  <Label className="text-xs">Início</Label>
+                                  <Input type="date" min={competencia + "-01"} max={ultimoDiaCompetencia(competencia)} value={ferias.inicio} onChange={(event) => setFeriasFormulario((atual) => ({
+                                    ...atual, [condutor.id]: { ...ferias, inicio: event.target.value },
+                                  }))} />
+                                </div>
+                                <div className="space-y-1">
+                                  <Label className="text-xs">Término</Label>
+                                  <Input type="date" min={competencia + "-01"} max={ultimoDiaCompetencia(competencia)} value={ferias.fim} onChange={(event) => setFeriasFormulario((atual) => ({
+                                    ...atual, [condutor.id]: { ...ferias, fim: event.target.value },
+                                  }))} />
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setDialogNova(false)} disabled={salvando}>Cancelar</Button>
+              <Button onClick={() => void criarEscala()} disabled={salvando || carregandoCatalogos}>
+                {salvando ? "Criando escala..." : "Criar e abrir escala"}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      </section>
+    );
+  }
+
+  return (
+    <section className="space-y-5">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <Button variant="ghost" size="sm" className="mb-3 -ml-2" onClick={fecharEscala}>
+            <ArrowLeft className="h-4 w-4" /> Voltar às escalas
+          </Button>
+          <div className="app-eyebrow">PROGRAMAÇÃO SEMANAL · ATENÇÃO BÁSICA</div>
+          <h2 className="app-page-title capitalize">Escala dos Motoristas - {competenciaNome(escalaAtiva.competencia)}</h2>
+          <p className="text-sm text-muted-foreground">A tabela representa a rotina de segunda a sexta-feira, nos turnos da manhã e da tarde.</p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" onClick={() => void salvarEscala()} disabled={salvando}>
+            <Save className="h-4 w-4" /> {salvando ? "Salvando..." : "Salvar alterações"}
+          </Button>
+          <Button onClick={() => void baixarPdf()} disabled={salvando}>
+            <Download className="h-4 w-4" /> Gerar PDF
+          </Button>
+        </div>
+      </div>
+
+      <div className="rounded-xl border bg-card p-4">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 className="font-semibold">Programação semanal</h3>
+            <p className="text-xs text-muted-foreground">Clique em qualquer célula para selecionar unidades, serviços e detalhar a atividade.</p>
+          </div>
+          <Badge variant="outline">{dados.motoristas.length} motoristas</Badge>
+        </div>
+        <div className="overflow-x-auto rounded-lg border">
+          <table className="w-full min-w-[1120px] border-collapse text-xs">
+            <thead className="bg-slate-800 text-white">
+              <tr>
+                <th className="w-[200px] px-3 py-3 text-left">MOTORISTA / VEÍCULO</th>
+                <th className="w-[60px] px-2 py-3 text-center">TURNO</th>
+                {DIAS.map((dia) => <th key={dia.numero} className="min-w-[165px] px-2 py-3 text-center">{dia.nome.toUpperCase()}</th>)}
+              </tr>
+            </thead>
+            <tbody>
+              {dados.motoristas.map((motorista) => {
+                const emFerias = !!motorista.ferias_inicio && !!motorista.ferias_fim;
+                const holidayDays = emFerias ? diasEntre(motorista.ferias_inicio!, motorista.ferias_fim!) : 0;
+                return emFerias ? (
+                  <tr key={motorista.id} className="border-t border-rose-200 bg-rose-50">
+                    <td className="min-w-[200px] px-3 py-2 align-middle">
+                      <div className="font-bold uppercase text-slate-800">{motorista.nome}</div>
+                      <Input className="mt-1 h-7 text-[11px]" value={motorista.veiculo} placeholder="Veículo" aria-label={"Veículo utilizado por " + motorista.nome} onChange={(event) => atualizarVeiculo(motorista.id, "veiculo", event.target.value)} />
+                      <Input className="mt-1 h-7 text-[11px]" value={motorista.placa} placeholder="Placa" aria-label={"Placa utilizada por " + motorista.nome} onChange={(event) => atualizarVeiculo(motorista.id, "placa", event.target.value)} />
+                      <div className="mt-2 grid grid-cols-2 gap-1">
+                        <Input aria-label="Início das férias" type="date" className="h-7 px-1 text-[10px]" value={motorista.ferias_inicio ?? ""} onChange={(event) => atualizarFerias(motorista.id, "ferias_inicio", event.target.value)} />
+                        <Input aria-label="Fim das férias" type="date" className="h-7 px-1 text-[10px]" value={motorista.ferias_fim ?? ""} onChange={(event) => atualizarFerias(motorista.id, "ferias_fim", event.target.value)} />
+                      </div>
+                    </td>
+                    <td className="px-2 text-center font-semibold text-rose-700">M / T</td>
+                    <td colSpan={5} className="px-2 py-3 text-center font-bold text-rose-700">
+                      FÉRIAS - {dataBR(motorista.ferias_inicio)} A {dataBR(motorista.ferias_fim)} - {holidayDays} DIAS
+                    </td>
+                  </tr>
+                ) : (
+                  <>
+                    <tr key={motorista.id + "-M"} className="border-t">
+                      <td rowSpan={2} className="min-w-[200px] border-r bg-slate-50 px-3 py-2 align-middle">
+                        <div className="font-bold uppercase text-slate-800">{motorista.nome}</div>
+                        <Input className="mt-1 h-7 text-[11px]" value={motorista.veiculo} placeholder="Veículo" aria-label={"Veículo utilizado por " + motorista.nome} onChange={(event) => atualizarVeiculo(motorista.id, "veiculo", event.target.value)} />
+                        <Input className="mt-1 h-7 text-[11px]" value={motorista.placa} placeholder="Placa" aria-label={"Placa utilizada por " + motorista.nome} onChange={(event) => atualizarVeiculo(motorista.id, "placa", event.target.value)} />
+                        <div className="mt-2 grid grid-cols-2 gap-1">
+                          <div className="space-y-0.5">
+                            <Label className="text-[9px]">Início férias</Label>
+                            <Input aria-label="Início das férias" type="date" className="h-7 px-1 text-[10px]" value={motorista.ferias_inicio ?? ""} onChange={(event) => atualizarFerias(motorista.id, "ferias_inicio", event.target.value)} />
+                          </div>
+                          <div className="space-y-0.5">
+                            <Label className="text-[9px]">Fim férias</Label>
+                            <Input aria-label="Fim das férias" type="date" className="h-7 px-1 text-[10px]" value={motorista.ferias_fim ?? ""} onChange={(event) => atualizarFerias(motorista.id, "ferias_fim", event.target.value)} />
+                          </div>
+                        </div>
+                      </td>
+                      <td className="border-r bg-teal-50 text-center font-bold text-teal-700">M</td>
+                      {DIAS.map((dia) => {
+                        const key = chaveTurno(dia.numero, "M");
+                        const texto = textoDaCelula(motorista.turnos[key], unidades, servicos);
+                        return (
+                          <td key={key} className="border-l border-t p-1">
+                            <button type="button" onClick={() => abrirCelula(motorista, dia.numero, "M")} className="min-h-[65px] w-full whitespace-pre-wrap rounded-md px-2 py-2 text-left text-[11px] leading-relaxed transition-colors hover:bg-teal-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+                              {texto || <span className="text-muted-foreground/50">+ Adicionar atividade</span>}
+                            </button>
+                          </td>
+                        );
+                      })}
+                    </tr>
+                    <tr key={motorista.id + "-T"} className="border-t">
+                      <td className="border-r bg-slate-100 text-center font-bold text-slate-700">T</td>
+                      {DIAS.map((dia) => {
+                        const key = chaveTurno(dia.numero, "T");
+                        const texto = textoDaCelula(motorista.turnos[key], unidades, servicos);
+                        return (
+                          <td key={key} className="border-l border-t p-1">
+                            <button type="button" onClick={() => abrirCelula(motorista, dia.numero, "T")} className="min-h-[65px] w-full whitespace-pre-wrap rounded-md px-2 py-2 text-left text-[11px] leading-relaxed transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+                              {texto || <span className="text-muted-foreground/50">+ Adicionar atividade</span>}
+                            </button>
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  </>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div className="grid gap-4 xl:grid-cols-2">
+        <div className="space-y-2 rounded-xl border bg-card p-4">
+          <div>
+            <h3 className="font-semibold">Observações gerais e horários especiais</h3>
+            <p className="text-xs text-muted-foreground">Informações válidas para o mês inteiro e que precisam aparecer no PDF.</p>
+          </div>
+          <Textarea rows={4} value={observacoes} onChange={(event) => setObservacoes(event.target.value)} placeholder="Digite as observações e os horários especiais do mês..." />
+        </div>
+        <div className="space-y-3 rounded-xl border bg-card p-4">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <h3 className="font-semibold">Lembretes operacionais</h3>
+              <p className="text-xs text-muted-foreground">Regras recorrentes, dias específicos e horários especiais.</p>
+            </div>
+            <Button size="sm" variant="outline" onClick={adicionarLembrete}><Plus className="h-4 w-4" /> Adicionar</Button>
+          </div>
+          {lembretes.map((lembrete, index) => (
+            <div key={index} className="grid gap-2 sm:grid-cols-[150px_1fr_auto]">
+              <Input value={lembrete.titulo} onChange={(event) => atualizarLembrete(index, "titulo", event.target.value)} placeholder="Título" />
+              <Input value={lembrete.texto} onChange={(event) => atualizarLembrete(index, "texto", event.target.value)} placeholder="Orientação ou horário" />
+              <Button variant="ghost" size="icon" aria-label="Remover lembrete" onClick={() => removerLembrete(index)}><Trash2 className="h-4 w-4" /></Button>
+            </div>
+          ))}
+          {lembretes.length === 0 && <p className="text-sm text-muted-foreground">Nenhum lembrete cadastrado.</p>}
+        </div>
+      </div>
+
+      <div className="flex flex-wrap justify-end gap-2">
+        <Button variant="outline" onClick={() => void salvarEscala()} disabled={salvando}>
+          <Save className="h-4 w-4" /> {salvando ? "Salvando..." : "Salvar alterações"}
+        </Button>
+        <Button onClick={() => void baixarPdf()} disabled={salvando}>
+          <Download className="h-4 w-4" /> Gerar PDF da escala
+        </Button>
+      </div>
+
+      <Dialog open={!!celulaEmEdicao} onOpenChange={(open) => !open && setCelulaEmEdicao(null)}>
+        <DialogContent className="max-h-[88vh] max-w-2xl overflow-y-auto">
+          <DialogHeader><DialogTitle>{tituloCelula}</DialogTitle></DialogHeader>
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label>Unidade(s) atendida(s)</Label>
+              <div className="grid max-h-48 gap-2 overflow-y-auto rounded-lg border p-3 sm:grid-cols-2">
+                {unidades.map((unidade) => (
+                  <label key={unidade.id} className="flex cursor-pointer items-center gap-2 text-sm">
+                    <Checkbox checked={rascunhoCelula.unidades.includes(unidade.id)} onCheckedChange={() => setRascunhoCelula((atual) => ({
+                      ...atual, unidades: alternarItem(atual.unidades, unidade.id),
+                    }))} />
+                    {unidade.nome}
+                  </label>
+                ))}
+              </div>
+            </div>
+            <div className="space-y-2">
+              <Label>Serviço(s) a realizar</Label>
+              <div className="grid gap-2 rounded-lg border p-3 sm:grid-cols-2">
+                {servicos.map((servico) => (
+                  <label key={servico.id} className="flex cursor-pointer items-center gap-2 text-sm">
+                    <Checkbox checked={rascunhoCelula.servicos.includes(servico.id)} onCheckedChange={() => setRascunhoCelula((atual) => ({
+                      ...atual, servicos: alternarItem(atual.servicos, servico.id),
+                    }))} />
+                    <span>{servico.nome} <span className="text-xs text-muted-foreground">({servico.sigla})</span></span>
+                  </label>
+                ))}
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              <Label>Descrição complementar / outras atividades</Label>
+              <Textarea rows={3} value={rascunhoCelula.descricao} onChange={(event) => setRascunhoCelula((atual) => ({
+                ...atual, descricao: event.target.value,
+              }))} placeholder="Ex.: DRS + coletas; levar material nas ESF's; buscar malotes..." />
+              <p className="text-xs text-muted-foreground">Use este campo para deslocamentos e tarefas que não estejam na lista padronizada.</p>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setCelulaEmEdicao(null)}>Cancelar</Button>
+            <Button onClick={salvarCelula}>Aplicar na escala</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </section>
+  );
+}
