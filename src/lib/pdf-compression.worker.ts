@@ -156,22 +156,27 @@ async function otimizar(bytes: Uint8Array): Promise<{ result: WorkerResult; byte
   }
 }
 
-self.addEventListener("message", (event: MessageEvent<WorkerRequest>) => {
+const workerScope = self as unknown as {
+  addEventListener: (type: "message", listener: (event: MessageEvent<WorkerRequest>) => void) => void;
+  postMessage: (message: WorkerResponse, transfer?: Transferable[]) => void;
+};
+
+workerScope.addEventListener("message", (event: MessageEvent<WorkerRequest>) => {
   const { id, bytes } = event.data;
   void otimizar(new Uint8Array(bytes)).then(({ result, bytes: output }) => {
     const response: WorkerResponse = { id, result };
     if (output) {
       const transferable = output.buffer.slice(output.byteOffset, output.byteOffset + output.byteLength) as ArrayBuffer;
       response.bytes = transferable;
-      self.postMessage(response, [transferable]);
+      workerScope.postMessage(response, [transferable]);
     } else {
-      self.postMessage(response);
+      workerScope.postMessage(response);
     }
   }).catch((error: unknown) => {
     const response: WorkerResponse = {
       id,
       error: error instanceof Error ? error.message : "Falha inesperada na compactação do PDF.",
     };
-    self.postMessage(response);
+    workerScope.postMessage(response);
   });
 });
