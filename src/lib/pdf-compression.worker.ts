@@ -21,11 +21,13 @@ function getNumber(dict: InstanceType<typeof PDFDict>, key: string): number | nu
   return value instanceof PDFNumber ? value.asNumber() : null;
 }
 
-function estaAssinado(bytes: Uint8Array): boolean {
-  // A assinatura digital depende dos bytes originais do PDF. Qualquer regravação
-  // invalida a assinatura, então esses documentos são excluídos do processamento.
+function detectarRestricao(bytes: Uint8Array): "assinado" | "pdfa" | null {
+  // Uma regravação altera os bytes e invalida assinaturas digitais; PDF/A também
+  // é preservado integralmente para não comprometer sua conformidade documental.
   const texto = new TextDecoder("latin1").decode(bytes);
-  return /\/ByteRange\s*\[|\/Type\s*\/Sig\b|\/FT\s*\/Sig\b|\/DocMDP\b|\/UR3\b/i.test(texto);
+  if (/\\/ByteRange\\s*\\[|\\/Type\\s*\\/Sig\\b|\\/FT\\s*\\/Sig\\b|\\/DocMDP\\b|\\/UR3\\b/i.test(texto)) return "assinado";
+  if (/pdfaid:part|GTS_PDFA/i.test(texto)) return "pdfa";
+  return null;
 }
 
 function jaFoiOtimizado(documento: PDFDocument): boolean {
@@ -40,12 +42,11 @@ async function otimizar(bytes: Uint8Array): Promise<{ result: WorkerResult; byte
   if (before < 80_000) {
     return { result: { status: "skipped", before, after: before, images: 0, reason: "Arquivo pequeno; não há ganho esperado." } };
   }
-  if (estaAssinado(bytes)) {
+  const restricao = detectarRestricao(bytes);
+  if (restricao === "assinado") {
     return { result: { status: "skipped", before, after: before, images: 0, reason: "PDF com assinatura digital ou certificação; preservado sem alterações." } };
   }
-
-  const textoCabecalho = new TextDecoder("latin1").decode(bytes.subarray(0, Math.min(bytes.length, 2_000_000)));
-  if (/pdfaid:part|GTS_PDFA/i.test(textoCabecalho)) {
+  if (restricao === "pdfa") {
     return { result: { status: "skipped", before, after: before, images: 0, reason: "PDF/A identificado; preservado para evitar alterar sua conformidade." } };
   }
 
@@ -134,7 +135,7 @@ async function otimizar(bytes: Uint8Array): Promise<{ result: WorkerResult; byte
     let infoRef = documento.context.trailerInfo.Info;
     let infoDict = infoRef ? documento.context.lookupMaybe(infoRef, PDFDict) : undefined;
     if (!infoDict) {
-      infoDict = documento.context.obj({});
+      infoDict = documento.context.obj({}) as PDFDict;
       infoRef = documento.context.register(infoDict);
       documento.context.trailerInfo.Info = infoRef;
     }
