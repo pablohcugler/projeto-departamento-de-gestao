@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { otimizarPdfAnexo } from "@/lib/pdf-compression";
 import type { Tables } from "@/integrations/supabase/types";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -545,7 +546,11 @@ export function Painel({ nome, userId }: { nome?: string | null; userId: string 
     if (arquivoPdfAta && ataIdSalva) {
       const seguro = arquivoPdfAta.name.normalize("NFD").replace(/[^\w.\-]+/g, "_");
       const caminho = "ata/" + ataIdSalva + "/" + Date.now() + "_" + seguro;
-      const upload = await supabase.storage.from("anexos").upload(caminho, arquivoPdfAta);
+      const preparado = await otimizarPdfAnexo(arquivoPdfAta);
+      const upload = await supabase.storage.from("anexos").upload(caminho, preparado.arquivo, {
+        contentType: "application/pdf",
+        upsert: false,
+      });
       if (upload.error) {
         toast.warning("Ata salva, mas não foi possível anexar o PDF: " + upload.error.message);
       } else {
