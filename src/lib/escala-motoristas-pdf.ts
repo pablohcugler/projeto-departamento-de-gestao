@@ -276,7 +276,7 @@ export async function gerarPdfEscalaMotoristas(data: DadosEscalaMotoristasPdf): 
 
   // Legenda das siglas de turno e dos serviços cadastrados.
   const legendTop = obsTop - obsH - 9;
-  const legendH = 48;
+  const legendH = 56;
   page.drawRectangle({ x: MARGIN, y: legendTop - legendH, width: CONTENT_W, height: legendH, color: WHITE, borderColor: GRID, borderWidth: 0.6 });
   drawText(page, "LEGENDA", MARGIN + 12, legendTop - 13, bold, 7.5, NAVY);
   const legendItems = [
