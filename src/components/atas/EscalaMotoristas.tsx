@@ -243,6 +243,9 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
   const [veiculosFormulario, setVeiculosFormulario] = useState<Record<string, VeiculoFormulario>>({});
   const [salvando, setSalvando] = useState(false);
   const [excluindoEscalaId, setExcluindoEscalaId] = useState<string | null>(null);
+  const [dialogCompartilhar, setDialogCompartilhar] = useState(false);
+  const [arquivoCompartilhar, setArquivoCompartilhar] = useState<File | null>(null);
+  const [preparandoCompartilhamento, setPreparandoCompartilhamento] = useState(false);
   const [celulaEmEdicao, setCelulaEmEdicao] = useState<CelulaEmEdicao | null>(null);
   const [rascunhoCelula, setRascunhoCelula] = useState<CelulaEscala>(celulaVazia());
   const [replicarAnterior, setReplicarAnterior] = useState(false);
@@ -918,39 +921,65 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
     }
   }
 
-  async function compartilharEscala() {
-    if (!escalaAtiva || salvando) return;
-    const janelaWhatsApp = window.open("about:blank", "_blank");
+  function navegadorCompartilhaArquivo(arquivo: File | null): boolean {
+    return !!arquivo
+      && typeof navigator !== "undefined"
+      && typeof navigator.share === "function"
+      && typeof navigator.canShare === "function"
+      && navigator.canShare({ files: [arquivo] });
+  }
+
+  async function prepararCompartilhamento() {
+    if (!escalaAtiva || salvando || preparandoCompartilhamento) return;
+    setPreparandoCompartilhamento(true);
     try {
       const arquivo = await criarArquivoPdfEscala();
-      if (!arquivo) {
-        janelaWhatsApp?.close();
-        return;
-      }
-
-      const titulo = "Escala dos Motoristas - " + competenciaNome(escalaAtiva.competencia);
-      const mensagem = "Segue a escala dos motoristas referente a " + competenciaNome(escalaAtiva.competencia) + ".";
-      const podeCompartilharArquivo = typeof navigator.share === "function"
-        && (typeof navigator.canShare !== "function" || navigator.canShare({ files: [arquivo] }));
-
-      if (podeCompartilharArquivo) {
-        janelaWhatsApp?.close();
-        await navigator.share({ files: [arquivo], title: titulo, text: mensagem });
-        toast.success("Selecione o WhatsApp na lista de aplicativos para enviar o PDF.");
-        return;
-      }
-
-      baixarArquivoPdf(arquivo);
-      const textoWhatsApp = mensagem + " O PDF da escala foi baixado; anexe-o nesta conversa antes de enviar.";
-      const urlWhatsApp = "https://wa.me/?text=" + encodeURIComponent(textoWhatsApp);
-      if (janelaWhatsApp) janelaWhatsApp.location.href = urlWhatsApp;
-      else window.location.href = urlWhatsApp;
-      toast.info("PDF baixado. Anexe o arquivo na conversa do WhatsApp.");
+      if (!arquivo) return;
+      setArquivoCompartilhar(arquivo);
+      setDialogCompartilhar(true);
+      toast.success("PDF da escala preparado. Escolha como deseja compartilhá-lo.");
     } catch (error) {
-      janelaWhatsApp?.close();
-      if (error instanceof DOMException && error.name === "AbortError") return;
-      toast.error(error instanceof Error ? error.message : "Não foi possível compartilhar a escala.");
+      toast.error(error instanceof Error ? error.message : "Não foi possível preparar o PDF da escala.");
+    } finally {
+      setPreparandoCompartilhamento(false);
     }
+  }
+
+  function compartilharArquivoPreparado() {
+    const arquivo = arquivoCompartilhar;
+    if (!arquivo || !escalaAtiva) return;
+
+    const titulo = "Escala dos Motoristas - " + competenciaNome(escalaAtiva.competencia);
+    const mensagem = "Segue a escala dos motoristas referente a " + competenciaNome(escalaAtiva.competencia) + ".";
+
+    if (navegadorCompartilhaArquivo(arquivo)) {
+      // A chamada precisa acontecer diretamente no clique deste botão:
+      // não inserir await, timer ou outra operação assíncrona antes de navigator.share().
+      void navigator.share({ files: [arquivo], title: titulo, text: mensagem })
+        .then(() => {
+          setDialogCompartilhar(false);
+          setArquivoCompartilhar(null);
+          toast.success("Compartilhamento concluído.");
+        })
+        .catch((error: unknown) => {
+          if (error instanceof DOMException && error.name === "AbortError") return;
+          toast.error(error instanceof Error ? error.message : "Não foi possível compartilhar a escala.");
+        });
+      return;
+    }
+
+    baixarEabrirWhatsApp(arquivo, mensagem);
+  }
+
+  function baixarEabrirWhatsApp(arquivo: File, mensagem: string) {
+    baixarArquivoPdf(arquivo);
+    const textoWhatsApp = mensagem + " O PDF da escala foi baixado; anexe-o nesta conversa antes de enviar.";
+    const urlWhatsApp = "https://wa.me/?text=" + encodeURIComponent(textoWhatsApp);
+    const janela = window.open(urlWhatsApp, "_blank", "noopener,noreferrer");
+    if (!janela) window.location.href = urlWhatsApp;
+    setDialogCompartilhar(false);
+    setArquivoCompartilhar(null);
+    toast.info("PDF baixado. Anexe o arquivo na conversa do WhatsApp antes de enviar.");
   }
 
   const tituloCelula = celulaEmEdicao
@@ -1190,8 +1219,8 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
           <Button onClick={() => void baixarPdf()} disabled={salvando}>
             <Download className="h-4 w-4" /> Gerar PDF
           </Button>
-          <Button variant="outline" onClick={() => void compartilharEscala()} disabled={salvando}>
-            <Share2 className="h-4 w-4" /> Compartilhar escala
+          <Button variant="outline" onClick={() => void prepararCompartilhamento()} disabled={salvando || preparandoCompartilhamento}>
+            <Share2 className="h-4 w-4" /> {preparandoCompartilhamento ? "Preparando PDF..." : "Compartilhar escala"}
           </Button>
         </div>
       </div>
@@ -1416,10 +1445,50 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
         <Button onClick={() => void baixarPdf()} disabled={salvando}>
           <Download className="h-4 w-4" /> Gerar PDF da escala
         </Button>
-        <Button variant="outline" onClick={() => void compartilharEscala()} disabled={salvando}>
-          <Share2 className="h-4 w-4" /> Compartilhar escala
+        <Button variant="outline" onClick={() => void prepararCompartilhamento()} disabled={salvando || preparandoCompartilhamento}>
+          <Share2 className="h-4 w-4" /> {preparandoCompartilhamento ? "Preparando PDF..." : "Compartilhar escala"}
         </Button>
       </div>
+
+      <Dialog open={dialogCompartilhar} onOpenChange={(open) => {
+        setDialogCompartilhar(open);
+        if (!open) setArquivoCompartilhar(null);
+      }}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Share2 className="h-5 w-5" /> Compartilhar escala
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3">
+            <p className="text-sm text-muted-foreground">
+              O PDF está pronto. Escolha o compartilhamento do aparelho ou baixe o arquivo para anexá-lo manualmente no WhatsApp.
+            </p>
+            {arquivoCompartilhar && (
+              <div className="rounded-lg border bg-muted/30 p-3 text-sm">
+                <p className="font-medium">{arquivoCompartilhar.name}</p>
+                <p className="text-xs text-muted-foreground">
+                  {(arquivoCompartilhar.size / (1024 * 1024)).toFixed(2).replace(".", ",")} MB · PDF
+                </p>
+              </div>
+            )}
+          </div>
+          <DialogFooter className="flex-col gap-2 sm:flex-row">
+            {navegadorCompartilhaArquivo(arquivoCompartilhar) && (
+              <Button onClick={compartilharArquivoPreparado}>
+                <Share2 className="h-4 w-4" /> Compartilhar PDF
+              </Button>
+            )}
+            <Button variant="outline" onClick={() => {
+              if (!arquivoCompartilhar || !escalaAtiva) return;
+              const mensagem = "Segue a escala dos motoristas referente a " + competenciaNome(escalaAtiva.competencia) + ".";
+              baixarEabrirWhatsApp(arquivoCompartilhar, mensagem);
+            }} disabled={!arquivoCompartilhar}>
+              <Download className="h-4 w-4" /> Baixar PDF e abrir WhatsApp
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={dialogTransferencia} onOpenChange={(open) => {
         setDialogTransferencia(open);
