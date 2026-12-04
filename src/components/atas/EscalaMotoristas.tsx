@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, CalendarDays, Download, Plus, Save, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -589,7 +589,7 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
                     </td>
                   </tr>
                 ) : (
-                  <>
+                  <Fragment key={motorista.id}>
                     <tr key={motorista.id + "-M"} className="border-t">
                       <td rowSpan={2} className="min-w-[200px] border-r bg-slate-50 px-3 py-2 align-middle">
                         <div className="font-bold uppercase text-slate-800">{motorista.nome}</div>
@@ -633,7 +633,7 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
                         );
                       })}
                     </tr>
-                  </>
+                  </Fragment>
                 );
               })}
             </tbody>
