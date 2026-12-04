@@ -113,6 +113,10 @@ function diasEntre(inicio: string, fim: string) {
   const b = new Date(fim + "T12:00:00").getTime();
   return Number.isFinite(a) && Number.isFinite(b) && b >= a ? Math.round((b - a) / 86_400_000) + 1 : 0;
 }
+function intervaloFeriasAlcancaCompetencia(inicio: string | null, fim: string | null, competencia: string) {
+  if (!inicio || !fim || fim < inicio || !/^\d{4}-(0[1-9]|1[0-2])$/.test(competencia)) return false;
+  return fim >= competencia + "-01" && inicio <= ultimoDiaCompetencia(competencia);
+}
 function chaveTurno(dia: number, turno: Turno) {
   return dia + "-" + turno;
 }
@@ -273,6 +277,29 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
   const erroCatalogos = condutoresQ.error ?? unidadesQ.error ?? servicosQ.error;
   const programacoes = useMemo(() => programacoesQ.data ?? [], [programacoesQ.data]);
 
+  function feriasImportadasParaCompetencia(competenciaDestino: string): Record<string, FeriasFormulario> {
+    const escalasAnteriores = [...programacoes]
+      .filter((item) => item.competencia < competenciaDestino)
+      .sort((a, b) => b.competencia.localeCompare(a.competencia));
+    return Object.fromEntries(condutores.map((condutor) => {
+      let intervalo: { inicio: string; fim: string } | null = null;
+      for (const programacao of escalasAnteriores) {
+        const motorista = dadosDaProgramacao(programacao.dados).motoristas.find((item) =>
+          item.condutor_id === condutor.id || normalizarTexto(item.nome) === normalizarTexto(condutor.nome));
+        if (motorista?.ferias_inicio && motorista.ferias_fim &&
+            intervaloFeriasAlcancaCompetencia(motorista.ferias_inicio, motorista.ferias_fim, competenciaDestino)) {
+          intervalo = { inicio: motorista.ferias_inicio, fim: motorista.ferias_fim };
+          break;
+        }
+      }
+      return [condutor.id, {
+        ativo: !!intervalo,
+        inicio: intervalo?.inicio ?? "",
+        fim: intervalo?.fim ?? "",
+      }];
+    }));
+  }
+
   const competenciaAnteriorSelecionada = competenciaAnterior(competencia);
   const escalaAnteriorDisponivel = programacoes.some((item) => item.competencia === competenciaAnteriorSelecionada);
   const motoristaOrigemTransferencia = dados.motoristas.find((item) => item.id === origemTransferencia) ?? null;
@@ -287,17 +314,16 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
     : { diferente: false, mensagem: "" };
 
   function abrirDialogNova() {
+    const competenciaInicial = competenciaAtual();
+    const feriasImportadas = feriasImportadasParaCompetencia(competenciaInicial);
     setReplicarAnterior(false);
-    setCompetencia(competenciaAtual());
+    setCompetencia(competenciaInicial);
     setVeiculosFormulario(Object.fromEntries(condutores.map((condutor) => [
       condutor.id,
       { veiculo: condutor.veiculo_padrao ?? "", placa: condutor.placa_padrao ?? "" },
     ])));
-    setFeriasFormulario(Object.fromEntries(condutores.map((condutor) => [
-      condutor.id,
-      { ativo: false, inicio: "", fim: "" },
-    ])));
-    setTemFerias(false);
+    setFeriasFormulario(feriasImportadas);
+    setTemFerias(Object.values(feriasImportadas).some((item) => item.ativo));
     setDialogNova(true);
   }
 
@@ -389,8 +415,8 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
           toast.error("Informe o intervalo completo de férias de " + nome + ".");
           return false;
         }
-        if (!valor.inicio.startsWith(competencia) || !valor.fim.startsWith(competencia)) {
-          toast.error("O intervalo de férias deve estar dentro da competência selecionada.");
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(valor.inicio) || !/^\d{4}-\d{2}-\d{2}$/.test(valor.fim)) {
+          toast.error("Informe datas válidas para o período de férias de " + nome + ".");
           return false;
         }
       }
@@ -795,7 +821,18 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="space-y-1.5">
                   <Label htmlFor="escala-competencia">Competência (mês/ano)</Label>
-                  <Input id="escala-competencia" type="month" value={competencia} onChange={(event) => setCompetencia(event.target.value)} />
+                  <Input
+                    id="escala-competencia"
+                    type="month"
+                    value={competencia}
+                    onChange={(event) => {
+                      const proximaCompetencia = event.target.value;
+                      setCompetencia(proximaCompetencia);
+                      const feriasImportadas = feriasImportadasParaCompetencia(proximaCompetencia);
+                      setFeriasFormulario(feriasImportadas);
+                      setTemFerias(Object.values(feriasImportadas).some((item) => item.ativo));
+                    }}
+                  />
                 </div>
                 <div className="flex items-end rounded-lg border bg-muted/20 p-3">
                   <label className="flex cursor-pointer items-center gap-2 text-sm font-medium">
@@ -804,6 +841,10 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
                   </label>
                 </div>
               </div>
+
+              <p className="rounded-lg border border-sky-200 bg-sky-50 p-3 text-xs text-sky-900">
+                Os períodos de férias podem começar antes ou terminar depois da competência. Quando uma escala de outro mês for criada, as férias já cadastradas em escalas anteriores serão importadas automaticamente se alcançarem a nova competência.
+              </p>
 
               <div className="rounded-lg border border-primary/20 bg-primary/5 p-3">
                 <label className="flex cursor-pointer items-start gap-2 text-sm font-medium">
@@ -857,13 +898,13 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
                               <div className="grid grid-cols-2 gap-2">
                                 <div className="space-y-1">
                                   <Label className="text-xs">Início</Label>
-                                  <Input type="date" min={competencia + "-01"} max={ultimoDiaCompetencia(competencia)} value={ferias.inicio} onChange={(event) => setFeriasFormulario((atual) => ({
+                                  <Input type="date" value={ferias.inicio} onChange={(event) => setFeriasFormulario((atual) => ({
                                     ...atual, [condutor.id]: { ...ferias, inicio: event.target.value },
                                   }))} />
                                 </div>
                                 <div className="space-y-1">
                                   <Label className="text-xs">Término</Label>
-                                  <Input type="date" min={competencia + "-01"} max={ultimoDiaCompetencia(competencia)} value={ferias.fim} onChange={(event) => setFeriasFormulario((atual) => ({
+                                  <Input type="date" value={ferias.fim} onChange={(event) => setFeriasFormulario((atual) => ({
                                     ...atual, [condutor.id]: { ...ferias, fim: event.target.value },
                                   }))} />
                                 </div>
@@ -935,7 +976,11 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
             </thead>
             <tbody>
               {dados.motoristas.map((motorista) => {
-                const emFerias = !!motorista.ferias_inicio && !!motorista.ferias_fim;
+                const emFerias = intervaloFeriasAlcancaCompetencia(
+                  motorista.ferias_inicio,
+                  motorista.ferias_fim,
+                  escalaAtiva.competencia,
+                );
                 const holidayDays = emFerias ? diasEntre(motorista.ferias_inicio!, motorista.ferias_fim!) : 0;
                 return emFerias ? (
                   <tr key={motorista.id} className="border-t border-rose-200 bg-rose-50">
