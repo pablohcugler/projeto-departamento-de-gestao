@@ -13,12 +13,12 @@ export const HISTORICO_ATUALIZACOES: NotaVersao[] = [
     versao: "1.0.25",
     data: "04/12/2026",
     titulo: "Transferência de escala por dia ou período e novo serviço",
-    descricao: "A transferência entre motoristas passa a permitir mover a escala inteira, um dia específico ou um período, e o catálogo recebe o serviço Coleta para Registro.",
+    descricao: "A transferência entre motoristas passa a permitir mover a escala inteira, um dia específico ou um período, e o catálogo recebe novos serviços da Atenção Básica.",
     itens: [
       "Opções de transferência: escala semanal completa, data específica ou intervalo de datas.",
       "Transferências por dia e período ficam registradas como exceções, sem alterar a rotina semanal recorrente dos motoristas.",
       "Prévia das tarefas e alerta de compatibilidade de veículos continuam obrigatórios quando os modelos são diferentes.",
-      "Novo serviço Coleta para Registro disponível no catálogo da escala, com sigla CR na legenda do PDF.",
+      "Serviços Coleta para Registro (CR), Visita Nutricionista (VN) e Buscar Medicamento de Alto Custo (BMAC) disponíveis no catálogo e na legenda do PDF.",
     ],
   },
 
