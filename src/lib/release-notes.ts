@@ -1,4 +1,4 @@
-export const VERSAO_SISTEMA = "1.0.29";
+export const VERSAO_SISTEMA = "1.0.30";
 
 export type NotaVersao = {
   versao: string;
@@ -9,6 +9,17 @@ export type NotaVersao = {
 };
 
 export const HISTORICO_ATUALIZACOES: NotaVersao[] = [
+  {
+    versao: "1.0.30",
+    data: "03/12/2026",
+    titulo: "Status e exclusão de escalas por competência",
+    descricao: "A listagem destaca a escala vigente, identifica competências futuras e vencidas pela data real e permite excluir uma programação com confirmação.",
+    itens: [
+      "A escala do mês atual recebe destaque visual e o status Vigente.",
+      "Escalas futuras são identificadas como Programadas e escalas cujo último dia já passou recebem o status Vencida.",
+      "Novo botão de exclusão em cada cartão, com confirmação antes de remover somente a competência selecionada."
+    ]
+  },
   {
     versao: "1.0.29",
     data: "03/12/2026",
