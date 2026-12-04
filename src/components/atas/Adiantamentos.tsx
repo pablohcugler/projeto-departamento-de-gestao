@@ -14,6 +14,7 @@ import { gerarAnexoIIDespesas, gerarDepositoSaldoRemanescente } from "@/lib/rela
 import { gerarAnexoIIDiariasMotoristas, gerarRelatorioKmMotoristas, type LinhaDiariaMotorista } from "@/lib/relatorios-diarias-motoristas";
 import { criarArquivoZip } from "@/lib/zip";
 import { otimizarPdfAnexo } from "@/lib/pdf-compression";
+import { QUERY_KEY_LIMITE_ANEXOS, LIMITE_ANEXOS_PADRAO_MB, obterLimiteAnexosMB, validarTamanhoAnexo } from "@/lib/limite-anexos";
 import {
   AlertTriangle, ArrowLeft, Calculator, CalendarClock, CheckCircle2, CircleDollarSign,
   FileText, FileImage, Files, Paperclip, Pencil, Plus, RefreshCw, RotateCcw, Search, Settings2, Trash2, Upload, Wallet, X, Download, Archive, Eye, EyeOff, Users,
@@ -25,7 +26,6 @@ type DocumentoComplementar = Tables<"adiantamento_nota_documentos">;
 type ArquivoPrestacao = Tables<"adiantamento_prestacao_arquivos">;
 type Motorista = Tables<"adiantamento_motoristas">;
 
-const LIMITE_ARQUIVO_BYTES = 15 * 1024 * 1024;
 const LIMITE_DOCUMENTOS_COMPLEMENTARES = 20;
 const LIMITE_TOTAL_COMPLEMENTARES_BYTES = 100 * 1024 * 1024;
 
@@ -121,7 +121,7 @@ function tamanhoArquivo(bytes: number): string {
     : `${Math.max(1, Math.round(bytes / 1024))} KB`;
 }
 
-function validarArquivo(file: File): string | null {
+function validarArquivo(file: File, limiteMB: number): string | null {
   const extensao = file.name.split(".").pop()?.toLowerCase() ?? "";
   const extensoesImagem = ["jpg", "jpeg", "png", "webp", "gif", "avif", "heic", "heif"];
   const mimeValido = file.type === "application/pdf"
@@ -129,12 +129,10 @@ function validarArquivo(file: File): string | null {
   const extensaoValida = extensao === "pdf" || extensoesImagem.includes(extensao);
   if (!mimeValido && !extensaoValida) return "Anexe somente arquivos PDF ou imagens (JPG, PNG, WEBP, GIF, AVIF ou HEIC).";
   if (file.type === "image/svg+xml" || extensao === "svg") return "Arquivos SVG não são aceitos. Anexe uma imagem em formato raster ou PDF.";
-  if (file.size <= 0) return "O arquivo selecionado está vazio.";
-  if (file.size > LIMITE_ARQUIVO_BYTES) return "O arquivo deve ter no máximo 15 MB.";
-  return null;
+  return validarTamanhoAnexo(file, limiteMB);
 }
 
-function validarDocumentoComplementar(file: File): string | null {
+function validarDocumentoComplementar(file: File, limiteMB: number): string | null {
   const extensao = file.name.split(".").pop()?.toLowerCase() ?? "";
   const extensoesPermitidas = [
     "pdf", "jpg", "jpeg", "png", "webp", "gif", "avif", "heic", "heif",
@@ -153,13 +151,19 @@ function validarDocumentoComplementar(file: File): string | null {
   if (!extensoesPermitidas.includes(extensao) && !mimePermitido) {
     return "Formato não permitido. Use PDF, imagens, Word, Excel, PowerPoint ou TXT.";
   }
-  if (file.size <= 0) return "Um dos arquivos selecionados está vazio.";
-  if (file.size > LIMITE_ARQUIVO_BYTES) return `O arquivo ${file.name} ultrapassa o limite de 15 MB.`;
-  return null;
+  return validarTamanhoAnexo(file, limiteMB);
 }
 
 export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
   const qc = useQueryClient();
+  const limiteAnexosQ = useQuery({
+    queryKey: QUERY_KEY_LIMITE_ANEXOS,
+    queryFn: obterLimiteAnexosMB,
+    staleTime: 30_000,
+    refetchOnWindowFocus: true,
+  });
+  const limiteAnexosMB = limiteAnexosQ.data ?? LIMITE_ANEXOS_PADRAO_MB;
+
   const inputArquivo = useRef<HTMLInputElement>(null);
   const inputAnexoPosterior = useRef<HTMLInputElement>(null);
   const [notaParaAnexar, setNotaParaAnexar] = useState<NotaDespesa | null>(null);
@@ -547,7 +551,7 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
       setArquivoNota(null);
       return;
     }
-    const erro = validarArquivo(file);
+    const erro = validarArquivo(file, limiteAnexosMB);
     if (erro) {
       setArquivoNota(null);
       if (inputArquivo.current) inputArquivo.current.value = "";
@@ -562,7 +566,7 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
     const novos = Array.from(files);
     const combinados = [...arquivosComplementares];
     for (const arquivo of novos) {
-      const erro = validarDocumentoComplementar(arquivo);
+      const erro = validarDocumentoComplementar(arquivo, limiteAnexosMB);
       if (erro) {
         toast.error(erro);
         continue;
@@ -612,7 +616,7 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
     }
 
     for (const arquivo of selecionados) {
-      const erro = validarDocumentoComplementar(arquivo);
+      const erro = validarDocumentoComplementar(arquivo, limiteAnexosMB);
       if (erro) {
         toast.error(`${arquivo.name}: ${erro}`);
         if (inputDocumentosPosteriores.current) inputDocumentosPosteriores.current.value = "";
@@ -638,6 +642,8 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
         const nomeSeguro = arquivo.name.normalize("NFD").replace(/[^\w.\-]+/g, "_");
         const caminho = `adiantamento/${processoSelecionado.id}/${nota.id}/complementares/${documentoId}_${nomeSeguro}`;
         const preparado = await otimizarPdfAnexo(arquivo);
+        const erroTamanhoFinal = validarTamanhoAnexo({ name: arquivo.name, size: preparado.arquivo.size }, limiteAnexosMB);
+        if (erroTamanhoFinal) throw new Error(erroTamanhoFinal);
         const arquivoParaEnvio = preparado.arquivo;
         const mime = arquivo.type || "application/octet-stream";
         const { error } = await supabase.storage.from("anexos").upload(caminho, arquivoParaEnvio, {
@@ -679,7 +685,7 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
   async function anexarArquivoPosterior(file?: File) {
     const nota = notaParaAnexar;
     if (!file || !nota || !processoSelecionado || processoSelecionado.finalizado || anexandoNotaId) return;
-    const erroArquivo = validarArquivo(file);
+    const erroArquivo = validarArquivo(file, limiteAnexosMB);
     if (erroArquivo) {
       toast.error(erroArquivo);
       if (inputAnexoPosterior.current) inputAnexoPosterior.current.value = "";
@@ -690,6 +696,8 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
     const nomeSeguro = file.name.normalize("NFD").replace(/[^\w.\-]+/g, "_");
     const caminho = `adiantamento/${processoSelecionado.id}/${nota.id}/${Date.now()}_${nomeSeguro}`;
     const preparado = await otimizarPdfAnexo(file);
+    const erroTamanhoFinal = validarTamanhoAnexo({ name: file.name, size: preparado.arquivo.size }, limiteAnexosMB);
+    if (erroTamanhoFinal) throw new Error(erroTamanhoFinal);
     const arquivoParaEnvio = preparado.arquivo;
     const mime = file.type || (file.name.toLowerCase().endsWith(".pdf") ? "application/pdf" : "application/octet-stream");
     const { error: erroUpload } = await supabase.storage.from("anexos").upload(caminho, arquivoParaEnvio, {
@@ -774,7 +782,7 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
       ? `Destino: ${cidadeDestino.trim()}. KM saída: ${kmBR(kmSaidaNumerico)}. KM retorno: ${kmBR(kmRetornoNumerico)}.`
       : justificativaNota.trim();
     if (arquivoNota) {
-      const erroArquivo = validarArquivo(arquivoNota);
+      const erroArquivo = validarArquivo(arquivoNota, limiteAnexosMB);
       if (erroArquivo) {
         toast.error(erroArquivo);
         return;
@@ -794,6 +802,8 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
         const nomeSeguro = arquivoNota.name.normalize("NFD").replace(/[^\w.\-]+/g, "_");
         caminhoArquivo = `adiantamento/${processoSelecionado.id}/${notaId}/${Date.now()}_${nomeSeguro}`;
         const preparado = await otimizarPdfAnexo(arquivoNota);
+        const erroTamanhoFinal = validarTamanhoAnexo({ name: arquivoNota.name, size: preparado.arquivo.size }, limiteAnexosMB);
+        if (erroTamanhoFinal) throw new Error(erroTamanhoFinal);
         arquivoNotaParaEnvio = preparado.arquivo;
         mimeArquivo = arquivoNota.type || (arquivoNota.name.toLowerCase().endsWith(".pdf") ? "application/pdf" : "application/octet-stream");
 
@@ -845,6 +855,8 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
           const nomeSeguro = arquivo.name.normalize("NFD").replace(/[^\w.\-]+/g, "_");
           const caminho = `adiantamento/${processoSelecionado.id}/${notaId}/complementares/${documentoId}_${nomeSeguro}`;
           const preparado = await otimizarPdfAnexo(arquivo);
+          const erroTamanhoFinal = validarTamanhoAnexo({ name: arquivo.name, size: preparado.arquivo.size }, limiteAnexosMB);
+          if (erroTamanhoFinal) throw new Error(erroTamanhoFinal);
           const arquivoParaEnvio = preparado.arquivo;
           const mime = arquivo.type || "application/octet-stream";
           const { error: erroUpload } = await supabase.storage
@@ -998,8 +1010,9 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
       toast.error("Anexe o comprovante em PDF, JPG ou PNG.");
       return;
     }
-    if (comprovanteDevolucao.size <= 0 || comprovanteDevolucao.size > LIMITE_ARQUIVO_BYTES) {
-      toast.error("O comprovante deve ter até 15 MB.");
+    const erroTamanhoComprovante = validarTamanhoAnexo(comprovanteDevolucao, limiteAnexosMB);
+    if (erroTamanhoComprovante) {
+      toast.error(erroTamanhoComprovante);
       return;
     }
 
@@ -1008,6 +1021,12 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
     const nome = comprovanteDevolucao.name;
     const caminho = `adiantamento/${processoSelecionado.id}/prestacao/comprovante_devolucao_${id}_${nomeSeguroArquivo(nome)}`;
     const preparado = await otimizarPdfAnexo(comprovanteDevolucao);
+    const erroTamanhoFinal = validarTamanhoAnexo({ name: comprovanteDevolucao.name, size: preparado.arquivo.size }, limiteAnexosMB);
+    if (erroTamanhoFinal) {
+      setEnviandoComprovante(false);
+      toast.error(erroTamanhoFinal);
+      return;
+    }
     const arquivoParaEnvio = preparado.arquivo;
     const { error: uploadError } = await supabase.storage.from("anexos").upload(caminho, arquivoParaEnvio, {
       contentType: mime || (ext === "pdf" ? "application/pdf" : ext === "png" ? "image/png" : "image/jpeg"),
@@ -2407,7 +2426,7 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
                       <span className="shrink-0 text-xs text-muted-foreground">{tamanhoArquivo(arquivoNota.size)}</span>
                     </div>
                   ) : (
-                    <p className="text-xs text-muted-foreground">Selecione um PDF ou uma imagem. Tamanho máximo: 15 MB. O anexo é opcional.</p>
+                    <p className="text-xs text-muted-foreground">Selecione um PDF ou uma imagem. Tamanho máximo: {limiteAnexosMB} MB. O anexo é opcional.</p>
                   )}
                   {arquivosComplementares.length > 0 ? (
                     <div className="space-y-2 rounded-lg border bg-muted/30 p-3">
@@ -2428,7 +2447,7 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
                       </ul>
                     </div>
                   ) : (
-                    <p className="text-xs text-muted-foreground">Use este botão para anexar vários documentos de apoio, como listas de presença, certificados, comprovantes e relatórios. São aceitos PDF, imagens, Word, Excel, PowerPoint e TXT, até 15 MB por arquivo (máximo de 20 arquivos e 100 MB por nota).</p>
+                    <p className="text-xs text-muted-foreground">Use este botão para anexar vários documentos de apoio, como listas de presença, certificados, comprovantes e relatórios. São aceitos PDF, imagens, Word, Excel, PowerPoint e TXT, até {limiteAnexosMB} MB por arquivo (máximo de 20 arquivos e 100 MB por nota).</p>
                   )}
                 </div>
               </div>
