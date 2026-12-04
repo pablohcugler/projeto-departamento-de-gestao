@@ -42,6 +42,24 @@ export type FolgaEscalaPdf = {
     tarefas_do_substituto: CelulaCoberturaPdf;
   }>;
 };
+export type TransferenciaEscalaPdf = {
+  id: string;
+  origem_nome: string;
+  destino_nome: string;
+  veiculo_origem: string;
+  veiculo_destino: string;
+  tarefas_transferidas: number;
+  alerta_veiculo: boolean;
+  escopo?: "escala" | "dia" | "periodo";
+  data_inicio?: string | null;
+  data_fim?: string | null;
+  detalhes?: Array<{
+    data: string;
+    turno: "M" | "T";
+    tarefas_transferidas: CelulaCoberturaPdf;
+    tarefas_do_substituto: CelulaCoberturaPdf;
+  }>;
+};
 export type DadosEscalaMotoristasPdf = {
   competencia: string;
   motoristas: EscalaMotoristaPdf[];
@@ -50,6 +68,7 @@ export type DadosEscalaMotoristasPdf = {
   observacoes_gerais: string;
   lembretes_operacionais: Array<{ titulo: string; texto: string }>;
   folgas?: FolgaEscalaPdf[];
+  transferencias?: TransferenciaEscalaPdf[];
 };
 
 const PAGE_W = 1191;
@@ -409,13 +428,52 @@ export async function gerarPdfEscalaMotoristas(data: DadosEscalaMotoristasPdf): 
     });
   });
 
+  const transferencias = data.transferencias ?? [];
+  const linhasTransferencia = transferencias.flatMap((transferencia) => {
+    const tipo = transferencia.escopo === "dia"
+      ? "TRANSFERÊNCIA - DIA"
+      : transferencia.escopo === "periodo"
+        ? "TRANSFERÊNCIA - PERÍODO"
+        : "TRANSFERÊNCIA - ESCALA";
+    if (transferencia.detalhes?.length) {
+      return transferencia.detalhes.map((detalhe) => {
+        const transferidas = textoCobertura(detalhe.tarefas_transferidas);
+        const existentes = textoCobertura(detalhe.tarefas_do_substituto);
+        return {
+          data: dataBR(detalhe.data),
+          turno: detalhe.turno === "M" ? "MANHÃ" : "TARDE",
+          tipo,
+          motorista: transferencia.origem_nome,
+          substituto: transferencia.destino_nome,
+          veiculos: [transferencia.veiculo_origem, transferencia.veiculo_destino].filter(Boolean).join(" → "),
+          atividades: [
+            transferidas ? "TRANSFERIDAS: " + transferidas : "",
+            existentes ? "JÁ PROGRAMADAS PARA O DESTINO: " + existentes : "",
+          ].filter(Boolean).join(" | ") || "Sem detalhamento de tarefa.",
+        };
+      });
+    }
+    return [{
+      data: transferencia.escopo === "escala"
+        ? "ESCALA INTEIRA"
+        : dataBR(transferencia.data_inicio ?? null) + " a " + dataBR(transferencia.data_fim ?? null),
+      turno: "M / T",
+      tipo,
+      motorista: transferencia.origem_nome,
+      substituto: transferencia.destino_nome,
+      veiculos: [transferencia.veiculo_origem, transferencia.veiculo_destino].filter(Boolean).join(" → "),
+      atividades: transferencia.tarefas_transferidas + " célula(s) recorrentes transferidas na programação semanal.",
+    }];
+  });
+
+  const linhasComplementares = [...linhasCobertura, ...linhasTransferencia];
   const rowsPerCoveragePage = 17;
-  for (let start = 0; start < linhasCobertura.length; start += rowsPerCoveragePage) {
-    const rows = linhasCobertura.slice(start, start + rowsPerCoveragePage);
+  for (let start = 0; start < linhasComplementares.length; start += rowsPerCoveragePage) {
+    const rows = linhasComplementares.slice(start, start + rowsPerCoveragePage);
     const coveragePage = pdf.addPage([PAGE_W, PAGE_H]);
     coveragePage.drawRectangle({ x: MARGIN, y: 780, width: CONTENT_W, height: 45, color: NAVY });
     coveragePage.drawRectangle({ x: MARGIN, y: 780, width: 7, height: 45, color: TEAL });
-    drawText(coveragePage, "FOLGAS PROGRAMADAS E COBERTURAS", MARGIN + 22, 805, bold, 17, WHITE);
+    drawText(coveragePage, "FOLGAS, COBERTURAS E TRANSFERÊNCIAS", MARGIN + 22, 805, bold, 15, WHITE);
     drawText(coveragePage, "ATENÇÃO BÁSICA  |  " + month, MARGIN + 22, 789, regular, 8.5, rgb(0.83, 0.90, 0.94));
     drawText(coveragePage, "CONTINUAÇÃO DA ESCALA", PAGE_W - MARGIN - 190, 805, bold, 8, rgb(0.85, 0.92, 0.95));
     drawText(coveragePage, "REGISTRO DE SUBSTITUIÇÕES", PAGE_W - MARGIN - 190, 789, regular, 7.4, rgb(0.85, 0.92, 0.95));
@@ -478,7 +536,15 @@ export async function gerarPdfEscalaMotoristas(data: DadosEscalaMotoristasPdf): 
       rowTop -= rowHeight;
     });
 
-    drawText(coveragePage, "Folgas e coberturas registradas: " + folgas.length, MARGIN, 24, regular, 7, MUTED);
+    drawText(
+      coveragePage,
+      "Folgas: " + folgas.length + "  |  Transferências: " + transferencias.length,
+      MARGIN,
+      24,
+      regular,
+      7,
+      MUTED,
+    );
     const pageLabel = "Página complementar " + (Math.floor(start / rowsPerCoveragePage) + 1);
     drawText(coveragePage, pageLabel, PAGE_W - MARGIN - regular.widthOfTextAtSize(pageLabel, 7), 24, regular, 7, MUTED);
   }
