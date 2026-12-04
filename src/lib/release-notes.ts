@@ -1,4 +1,4 @@
-export const VERSAO_SISTEMA = "1.0.25";
+export const VERSAO_SISTEMA = "1.0.26";
 
 export type NotaVersao = {
   versao: string;
@@ -9,6 +9,18 @@ export type NotaVersao = {
 };
 
 export const HISTORICO_ATUALIZACOES: NotaVersao[] = [
+  {
+    versao: "1.0.26",
+    data: "04/12/2026",
+    titulo: "Estabilidade na escala de motoristas e no backup",
+    descricao: "Correções internas que eliminam falhas de carregamento na tela de escala de motoristas e garantem a geração do pacote de backup.",
+    itens: [
+      "A legenda do PDF da escala lista somente serviços com sigla definida, evitando a falha ao gerar o documento.",
+      "Datas de folgas e transferências voltam a sair corretamente nas páginas complementares do PDF.",
+      "O salvamento da programação grava os dados no formato aceito pelo banco.",
+      "A função de backup entrega o arquivo .zip sem erro de compatibilidade.",
+    ],
+  },
   {
     versao: "1.0.25",
     data: "04/12/2026",

@@ -354,7 +354,8 @@ async function criarBackupZip(admin: SupabaseClient) {
   );
   const zip = zipSync(arquivosZip, { level: 6 });
   const dataNome = new Date().toISOString().slice(0, 10);
-  return new Response(zip, {
+  // Cópia em buffer próprio: mantém o tipo aceito pelo corpo da resposta no runtime do Deno.
+  return new Response(new Uint8Array(zip), {
     status: 200,
     headers: {
       ...corsHeaders,

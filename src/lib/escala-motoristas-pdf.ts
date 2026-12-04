@@ -1,4 +1,5 @@
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
+import { dataBR } from "@/lib/vencimento";
 
 export type EscalaMotoristaPdf = {
   id: string;
@@ -343,7 +344,9 @@ export async function gerarPdfEscalaMotoristas(data: DadosEscalaMotoristasPdf): 
   const legendItems = [
     { sigla: "M", label: "Manhã" },
     { sigla: "T", label: "Tarde" },
-    ...data.servicos.map((service) => ({ sigla: service.sigla, label: service.nome })),
+    ...data.servicos
+      .filter((service) => !!service.sigla)
+      .map((service) => ({ sigla: service.sigla ?? "", label: service.nome })),
   ];
   const legendColumns = 5;
   const legendColW = (CONTENT_W - 24) / legendColumns;

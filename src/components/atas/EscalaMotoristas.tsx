@@ -489,9 +489,9 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
         : LEMBRETES_PADRAO;
       const { data, error } = await supabase.from("escala_motoristas_programacoes").insert({
         competencia,
-        dados: novoDado as unknown as Json,
+        dados: novoDado as unknown as NonNullable<Json>,
         observacoes_gerais: observacoesIniciais,
-        lembretes_operacionais: lembretesIniciais as unknown as Json,
+        lembretes_operacionais: lembretesIniciais as unknown as NonNullable<Json>,
       }).select("*").single();
       if (error) {
         if (error.code === "23505") {
@@ -529,17 +529,17 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
     setSalvando(true);
     try {
       const { error } = await supabase.from("escala_motoristas_programacoes").update({
-        dados: dados as unknown as Json,
+        dados: dados as unknown as NonNullable<Json>,
         observacoes_gerais: observacoes,
-        lembretes_operacionais: lembretes as unknown as Json,
+        lembretes_operacionais: lembretes as unknown as NonNullable<Json>,
         updated_at: new Date().toISOString(),
       }).eq("id", escalaAtiva.id);
       if (error) throw error;
       setEscalaAtiva({
         ...escalaAtiva,
-        dados: dados as unknown as Json,
+        dados: dados as unknown as NonNullable<Json>,
         observacoes_gerais: observacoes,
-        lembretes_operacionais: lembretes as unknown as Json,
+        lembretes_operacionais: lembretes as unknown as NonNullable<Json>,
         updated_at: new Date().toISOString(),
       });
       await qc.invalidateQueries({ queryKey: ["escala-motoristas-programacoes"] });
