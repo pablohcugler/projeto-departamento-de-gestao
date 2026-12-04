@@ -96,6 +96,14 @@ function daysInclusive(start: string | null, end: string | null): number {
   if (!Number.isFinite(a) || !Number.isFinite(b) || b < a) return 0;
   return Math.round((b - a) / 86_400_000) + 1;
 }
+function lastDayOfCompetence(value: string) {
+  const [year, month] = value.split("-").map(Number);
+  return year && month ? value + "-" + String(new Date(year, month, 0).getDate()).padStart(2, "0") : value + "-31";
+}
+function vacationOverlapsCompetence(start: string | null, end: string | null, competence: string) {
+  if (!start || !end || end < start) return false;
+  return end >= competence + "-01" && start <= lastDayOfCompetence(competence);
+}
 
 function wrap(text: string, font: PDFFont, size: number, width: number): string[] {
   const words = String(text || "").trim().split(/\s+/).filter(Boolean);
@@ -211,7 +219,9 @@ export async function gerarPdfEscalaMotoristas(data: DadosEscalaMotoristasPdf): 
   const title = "ESCALA DE MOTORISTAS";
   const month = competenciaLabel(data.competencia);
   const drivers = data.motoristas;
-  const vacationDrivers = drivers.filter((driver) => !!driver.ferias_inicio && !!driver.ferias_fim);
+  const vacationDrivers = drivers.filter((driver) =>
+    vacationOverlapsCompetence(driver.ferias_inicio, driver.ferias_fim, data.competencia),
+  );
   const normalRows = drivers.length * 2 - vacationDrivers.length;
   const rowH = Math.min(25, 442 / Math.max(normalRows + vacationDrivers.length * 1.5, 1));
   const vacationH = Math.max(31, rowH * 1.45);
