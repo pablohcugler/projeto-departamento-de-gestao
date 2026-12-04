@@ -975,8 +975,9 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
     baixarArquivoPdf(arquivo);
     const textoWhatsApp = mensagem + " O PDF da escala foi baixado; anexe-o nesta conversa antes de enviar.";
     const urlWhatsApp = "https://wa.me/?text=" + encodeURIComponent(textoWhatsApp);
-    const janela = window.open(urlWhatsApp, "_blank", "noopener,noreferrer");
-    if (!janela) window.location.href = urlWhatsApp;
+    const janela = window.open(urlWhatsApp, "_blank");
+    if (janela) janela.opener = null;
+    else window.location.href = urlWhatsApp;
     setDialogCompartilhar(false);
     setArquivoCompartilhar(null);
     toast.info("PDF baixado. Anexe o arquivo na conversa do WhatsApp antes de enviar.");
