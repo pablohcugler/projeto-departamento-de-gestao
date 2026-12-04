@@ -1,4 +1,4 @@
-export const VERSAO_SISTEMA = "1.0.23";
+export const VERSAO_SISTEMA = "1.0.24";
 
 export type NotaVersao = {
   versao: string;
@@ -9,6 +9,19 @@ export type NotaVersao = {
 };
 
 export const HISTORICO_ATUALIZACOES: NotaVersao[] = [
+  {
+    versao: "1.0.24",
+    data: "04/12/2026",
+    titulo: "Férias que atravessam competências",
+    descricao: "O cadastro de férias aceita períodos que começam antes ou terminam depois da competência, e novas escalas importam automaticamente intervalos anteriores que alcançam o mês selecionado.",
+    itens: [
+      "Removida a restrição que exigia início e término das férias dentro do mesmo mês da escala.",
+      "Ao abrir a criação de uma nova escala, o sistema procura férias registradas em competências anteriores para o mesmo motorista.",
+      "Quando o intervalo alcança a competência selecionada, as datas são preenchidas automaticamente e consideradas na escala.",
+      "A grade e o PDF só sinalizam o motorista em férias nas competências efetivamente alcançadas pelo intervalo cadastrado.",
+    ],
+  },
+
   {
     versao: "1.0.23",
     data: "03/12/2026",
