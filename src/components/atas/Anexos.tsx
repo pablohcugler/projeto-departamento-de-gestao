@@ -27,7 +27,7 @@ export function Anexos({ refTipo, refId }: { refTipo: "ata" | "contrato"; refId?
   const enviar = async (tipo: string, file?: File) => {
     if (!file) return;
     setEnviando(tipo);
-    const seguro = file.name.normalize("NFD").replace(/[^\\w.\\-]+/g, "_");
+    const seguro = file.name.normalize("NFD").replace(/[^\w.\-]+/g, "_");
     const caminho = `${refTipo}/${refId}/${Date.now()}_${seguro}`;
     try {
       const preparado = await otimizarPdfAnexo(file);
