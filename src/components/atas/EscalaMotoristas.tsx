@@ -1,6 +1,6 @@
 import { Fragment, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, ArrowLeft, ArrowLeftRight, CalendarDays, CalendarClock, Copy, Download, Plus, Save, ShieldCheck, Trash2 } from "lucide-react";
+import { AlertTriangle, ArrowLeft, ArrowLeftRight, CalendarDays, CalendarClock, Download, Plus, Save, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import type { Json, Tables } from "@/integrations/supabase/types";
@@ -197,7 +197,6 @@ function lembretesDaProgramacao(valor: Json): Lembrete[] {
 function textoDaCelula(celula: CelulaEscala | undefined, unidades: Unidade[], servicos: Servico[]) {
   if (!celula) return "";
   const siglas = celula.servicos.map((id) => servicos.find((item) => item.id === id)?.sigla).filter(Boolean);
-  const nomesUnidades = celula.unidades.map((id) => unidades.find((item) => item.id === id)?.nome).filter(Boolean);
   const nomesComDestaque = celula.unidades.map((id) => {
     const unidade = unidades.find((item) => item.id === id);
     if (!unidade) return "";
@@ -964,7 +963,8 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
                       <td className="border-r bg-teal-50 text-center font-bold text-teal-700">M</td>
                       {DIAS.map((dia) => {
                         const key = chaveTurno(dia.numero, "M");
-                        const texto = textoDaCelula(motorista.turnos[key], unidades, servicos);
+                        const celula = motorista.turnos[key];
+                        const texto = textoDaCelula(celula, unidades, servicos);
                         return (
                           <td key={key} className={"border-l border-t p-1 " + (celula?.unidades.some((id) => {
                             const unidade = unidades.find((item) => item.id === id);
@@ -981,7 +981,8 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
                       <td className="border-r bg-slate-100 text-center font-bold text-slate-700">T</td>
                       {DIAS.map((dia) => {
                         const key = chaveTurno(dia.numero, "T");
-                        const texto = textoDaCelula(motorista.turnos[key], unidades, servicos);
+                        const celula = motorista.turnos[key];
+                        const texto = textoDaCelula(celula, unidades, servicos);
                         return (
                           <td key={key} className={"border-l border-t p-1 " + (celula?.unidades.some((id) => {
                             const unidade = unidades.find((item) => item.id === id);
@@ -1001,6 +1002,74 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
           </table>
         </div>
       </div>
+
+      {(dados.folgas ?? []).length > 0 && (
+        <section className="space-y-3 rounded-xl border border-amber-200 bg-amber-50/40 p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="flex items-center gap-2 font-semibold text-amber-950"><CalendarClock className="h-4 w-4" /> Folgas programadas e coberturas</h3>
+              <p className="text-xs text-muted-foreground">As atividades são registradas para o substituto nas datas abrangidas, sem modificar a rotina semanal dos demais dias.</p>
+            </div>
+            <Badge variant="outline">{dados.folgas.length} registro(s)</Badge>
+          </div>
+          {dados.folgas.map((folga) => (
+            <article key={folga.id} className="rounded-lg border bg-card p-3">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <div className="font-semibold">{folga.motorista_nome} <span className="font-normal text-muted-foreground">→</span> {folga.substituto_nome}</div>
+                  <div className="mt-1 text-xs text-muted-foreground">
+                    {folga.tipo === "solicitada" ? "Folga solicitada pelo motorista" : "Folga abonada"} · {dataBR(folga.inicio)} a {dataBR(folga.fim)}
+                  </div>
+                </div>
+                <Button variant="ghost" size="sm" className="text-destructive" onClick={() => removerFolga(folga.id)}>
+                  <Trash2 className="h-4 w-4" /> Remover registro
+                </Button>
+              </div>
+              {folga.observacao && <p className="mt-2 text-sm">{folga.observacao}</p>}
+              {folga.coberturas.length > 0 ? (
+                <div className="mt-3 overflow-x-auto rounded-md border">
+                  <table className="w-full min-w-[720px] text-xs">
+                    <thead className="bg-muted text-left">
+                      <tr>
+                        <th className="p-2">Data</th><th className="p-2">Turno</th><th className="p-2">Tarefas transferidas</th><th className="p-2">Tarefas próprias do substituto</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {folga.coberturas.map((cobertura, index) => (
+                        <tr key={folga.id + "-" + index} className="border-t">
+                          <td className="whitespace-nowrap p-2">{dataBR(cobertura.data)}</td>
+                          <td className="p-2">{cobertura.turno === "M" ? "Manhã" : "Tarde"}</td>
+                          <td className="p-2">{textoDaCelula(cobertura.tarefas_transferidas, unidades, servicos) || "—"}</td>
+                          <td className="p-2">{textoDaCelula(cobertura.tarefas_do_substituto, unidades, servicos) || "—"}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <p className="mt-2 text-xs text-muted-foreground">Não havia tarefas semanais cadastradas nos dias úteis desse intervalo.</p>
+              )}
+            </article>
+          ))}
+        </section>
+      )}
+
+      {(dados.transferencias ?? []).length > 0 && (
+        <section className="rounded-xl border bg-card p-4">
+          <h3 className="font-semibold">Histórico de transferências de tarefas</h3>
+          <div className="mt-2 space-y-2">
+            {dados.transferencias.map((registro) => (
+              <div key={registro.id} className="flex flex-wrap items-center justify-between gap-2 border-t pt-2 text-sm">
+                <span>{registro.origem_nome} → {registro.destino_nome} · {registro.tarefas_transferidas} célula(s)</span>
+                <span className="text-xs text-muted-foreground">
+                  {new Date(registro.data).toLocaleDateString("pt-BR")}
+                  {registro.alerta_veiculo ? " · transferência confirmada com veículos diferentes" : ""}
+                </span>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       <div className="grid gap-4 xl:grid-cols-2">
         <div className="space-y-2 rounded-xl border bg-card p-4">
@@ -1037,6 +1106,129 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
           <Download className="h-4 w-4" /> Gerar PDF da escala
         </Button>
       </div>
+
+      <Dialog open={dialogTransferencia} onOpenChange={(open) => {
+        setDialogTransferencia(open);
+        if (!open) setConfirmarRiscoTransferencia(false);
+      }}>
+        <DialogContent className="max-h-[88vh] max-w-xl overflow-y-auto">
+          <DialogHeader><DialogTitle className="flex items-center gap-2"><ArrowLeftRight className="h-5 w-5" /> Transferir tarefas entre motoristas</DialogTitle></DialogHeader>
+          <div className="space-y-4">
+            <p className="text-sm text-muted-foreground">As tarefas da programação semanal do motorista de origem serão movidas para os mesmos dias e turnos do motorista de destino. As tarefas já existentes no destino serão preservadas e reunidas.</p>
+            <div className="space-y-1.5">
+              <Label>Motorista de origem</Label>
+              <select className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm" value={origemTransferencia} onChange={(event) => { setOrigemTransferencia(event.target.value); setConfirmarRiscoTransferencia(false); }}>
+                {dados.motoristas.map((motorista) => <option key={motorista.id} value={motorista.id}>{motorista.nome} — {motorista.veiculo || "Veículo não informado"}</option>)}
+              </select>
+            </div>
+            <div className="space-y-1.5">
+              <Label>Motorista que receberá as tarefas</Label>
+              <select className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm" value={destinoTransferencia} onChange={(event) => { setDestinoTransferencia(event.target.value); setConfirmarRiscoTransferencia(false); }}>
+                {dados.motoristas.map((motorista) => <option key={motorista.id} value={motorista.id}>{motorista.nome} — {motorista.veiculo || "Veículo não informado"}</option>)}
+              </select>
+            </div>
+            {motoristaOrigemTransferencia && motoristaDestinoTransferencia && (
+              <div className="rounded-lg border bg-muted/30 p-3 text-sm">
+                <div className="font-medium">Prévia da transferência</div>
+                <p className="mt-1 text-muted-foreground">
+                  {contarCelulasComAtividades(motoristaOrigemTransferencia)} célula(s) com atividades serão movidas. O motorista de origem ficará sem essas tarefas na grade semanal.
+                </p>
+              </div>
+            )}
+            {origemTransferencia === destinoTransferencia && (
+              <p className="rounded-md border border-destructive/30 bg-destructive/5 p-2 text-sm text-destructive">Escolha dois motoristas diferentes.</p>
+            )}
+            {analiseTransferencia.diferente && (
+              <div className="space-y-3 rounded-lg border border-amber-400 bg-amber-50 p-3 text-sm text-amber-950">
+                <div className="flex items-start gap-2"><AlertTriangle className="mt-0.5 h-5 w-5 shrink-0" /><p className="font-semibold">{analiseTransferencia.mensagem}</p></div>
+                <label className="flex cursor-pointer items-start gap-2">
+                  <Checkbox checked={confirmarRiscoTransferencia} onCheckedChange={(value) => setConfirmarRiscoTransferencia(value === true)} />
+                  <span>Estou ciente da diferença dos veículos e confirmo que desejo transferir as tarefas mesmo assim.</span>
+                </label>
+              </div>
+            )}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDialogTransferencia(false)}>Cancelar</Button>
+            <Button onClick={executarTransferencia} disabled={!motoristaOrigemTransferencia || !motoristaDestinoTransferencia || origemTransferencia === destinoTransferencia || (analiseTransferencia.diferente && !confirmarRiscoTransferencia)}>
+              Transferir tarefas
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={dialogFolga} onOpenChange={(open) => {
+        setDialogFolga(open);
+        if (!open) setConfirmarRiscoFolga(false);
+      }}>
+        <DialogContent className="max-h-[88vh] max-w-2xl overflow-y-auto">
+          <DialogHeader><DialogTitle className="flex items-center gap-2"><CalendarClock className="h-5 w-5" /> Cadastrar folga e cobertura</DialogTitle></DialogHeader>
+          <div className="space-y-4">
+            <div className="space-y-1.5">
+              <Label>Tipo de folga</Label>
+              <select className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm" value={folgaTipo} onChange={(event) => setFolgaTipo(event.target.value as "solicitada" | "abonada")}>
+                <option value="solicitada">Solicitada pelo motorista</option>
+                <option value="abonada">Abonada</option>
+              </select>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label>Motorista que terá a folga</Label>
+                <select className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm" value={folgaMotoristaId} onChange={(event) => { setFolgaMotoristaId(event.target.value); setConfirmarRiscoFolga(false); }}>
+                  {dados.motoristas.map((motorista) => <option key={motorista.id} value={motorista.id}>{motorista.nome}</option>)}
+                </select>
+              </div>
+              <div className="space-y-1.5">
+                <Label>Motorista que fará a cobertura</Label>
+                <select className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm" value={folgaSubstitutoId} onChange={(event) => { setFolgaSubstitutoId(event.target.value); setConfirmarRiscoFolga(false); }}>
+                  {dados.motoristas.map((motorista) => <option key={motorista.id} value={motorista.id}>{motorista.nome}</option>)}
+                </select>
+              </div>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label>Início</Label>
+                <Input type="date" min={escalaAtiva.competencia + "-01"} max={ultimoDiaCompetencia(escalaAtiva.competencia)} value={folgaInicio} onChange={(event) => setFolgaInicio(event.target.value)} />
+              </div>
+              <div className="space-y-1.5">
+                <Label>Término</Label>
+                <Input type="date" min={escalaAtiva.competencia + "-01"} max={ultimoDiaCompetencia(escalaAtiva.competencia)} value={folgaFim} onChange={(event) => setFolgaFim(event.target.value)} />
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              <Label>Observação (opcional)</Label>
+              <Textarea rows={2} value={folgaObservacao} onChange={(event) => setFolgaObservacao(event.target.value)} placeholder="Motivo ou informação complementar da folga..." />
+            </div>
+            <p className="rounded-md border bg-muted/30 p-3 text-xs text-muted-foreground">
+              As tarefas semanais do motorista afastado serão vinculadas ao substituto nas datas úteis abrangidas pelo intervalo. A programação-base permanece preservada para os demais dias; a cobertura será registrada em quadro próprio e no PDF.
+            </p>
+            {motoristaDaFolga && substitutoDaFolga && motoristaDaFolga.id === substitutoDaFolga.id && (
+              <p className="rounded-md border border-destructive/30 bg-destructive/5 p-2 text-sm text-destructive">O motorista de cobertura deve ser diferente do motorista afastado.</p>
+            )}
+            {analiseFolga.diferente && (
+              <div className="space-y-3 rounded-lg border border-amber-400 bg-amber-50 p-3 text-sm text-amber-950">
+                <div className="flex items-start gap-2"><AlertTriangle className="mt-0.5 h-5 w-5 shrink-0" /><p className="font-semibold">{analiseFolga.mensagem}</p></div>
+                <label className="flex cursor-pointer items-start gap-2">
+                  <Checkbox checked={confirmarRiscoFolga} onCheckedChange={(value) => setConfirmarRiscoFolga(value === true)} />
+                  <span>Estou ciente da diferença dos veículos e confirmo esta cobertura.</span>
+                </label>
+              </div>
+            )}
+            {motoristaDaFolga && substitutoDaFolga && motoristaDaFolga.id !== substitutoDaFolga.id && folgaInicio && folgaFim && folgaFim >= folgaInicio && (
+              <div className="rounded-lg border p-3 text-sm">
+                <div className="font-medium">Atividades que serão incluídas no quadro de cobertura</div>
+                <p className="mt-1 text-muted-foreground">{clonarTarefasDia(motoristaDaFolga, substitutoDaFolga, folgaInicio, folgaFim).length} turno(s) com tarefas encontrados no intervalo selecionado.</p>
+              </div>
+            )}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDialogFolga(false)}>Cancelar</Button>
+            <Button onClick={salvarFolgaProgramada} disabled={!motoristaDaFolga || !substitutoDaFolga || motoristaDaFolga.id === substitutoDaFolga.id || !folgaInicio || !folgaFim || folgaFim < folgaInicio || (analiseFolga.diferente && !confirmarRiscoFolga)}>
+              Registrar folga e cobertura
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={!!celulaEmEdicao} onOpenChange={(open) => !open && setCelulaEmEdicao(null)}>
         <DialogContent className="max-h-[88vh] max-w-2xl overflow-y-auto">
