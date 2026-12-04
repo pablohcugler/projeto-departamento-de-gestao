@@ -10,10 +10,12 @@ import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import {
   Search, ShieldCheck, UserRound, Users, KeyRound, Ban, CheckCircle2, RefreshCw,
-  Database, Download, FileArchive, Trash2, AlertTriangle, Cable, Settings2,
+  Database, Download, FileArchive, FileText, Trash2, AlertTriangle, Cable, Settings2,
 } from "lucide-react";
 import { ImportacaoLoteAtas } from "@/components/atas/ImportacaoLoteAtas";
 import { VERSAO_SISTEMA } from "@/lib/release-notes";
+import { compactarPdfsDoAcervo, resumoEconomiaAcervo, type ProgressoCompactacaoAcervo, type RelatorioCompactacaoAcervo } from "@/lib/pdf-acervo";
+import { formatarTamanhoArquivo } from "@/lib/pdf-compression";
 
 type Usuario = {
   id: string;
@@ -46,7 +48,7 @@ type AtaAdmin = {
   created_at: string;
   pedidos_vinculados: number;
 };
-type AbaAdmin = "usuarios" | "backup" | "atas" | "sistema";
+type AbaAdmin = "usuarios" | "backup" | "atas" | "sistema" | "arquivos";
 type ModuloSetor = "pca" | "atas" | "contratos" | "oficios" | "adiantamentos" | "escala_motoristas";
 type PermissaoModuloSetor = {
   id: string;
@@ -88,6 +90,9 @@ export function Administracao() {
   const [dialogExclusaoAtas, setDialogExclusaoAtas] = useState(false);
   const [senhaExclusaoAtas, setSenhaExclusaoAtas] = useState("");
   const [excluindoAtas, setExcluindoAtas] = useState(false);
+  const [compactandoPdfs, setCompactandoPdfs] = useState(false);
+  const [progressoPdfs, setProgressoPdfs] = useState<ProgressoCompactacaoAcervo | null>(null);
+  const [relatorioPdfs, setRelatorioPdfs] = useState<RelatorioCompactacaoAcervo | null>(null);
 
   const consulta = useQuery({
     queryKey: ["administracao-usuarios"],
@@ -361,18 +366,58 @@ export function Administracao() {
     }
   }
 
+  async function iniciarCompactacaoPdfs() {
+    if (compactandoPdfs) return;
+    const confirmar = window.confirm(
+      "O sistema vai verificar todos os PDFs do armazenamento de anexos. Arquivos assinados digitalmente, protegidos por senha, PDF/A ou incompatíveis serão preservados sem alterações. Deseja iniciar?"
+    );
+    if (!confirmar) return;
+
+    setCompactandoPdfs(true);
+    setRelatorioPdfs(null);
+    setProgressoPdfs({
+      fase: "listando",
+      total: 0,
+      processados: 0,
+      atual: "",
+      comprimidos: 0,
+      semReducao: 0,
+      ignorados: 0,
+      erros: 0,
+      bytesOriginais: 0,
+      bytesFinais: 0,
+      avisos: [],
+    });
+    try {
+      const relatorio = await compactarPdfsDoAcervo(setProgressoPdfs);
+      setRelatorioPdfs(relatorio);
+      const economia = Math.max(0, relatorio.bytesOriginais - relatorio.bytesFinais);
+      toast.success(
+        `Verificação concluída: ${relatorio.comprimidos} PDF(s) otimizado(s), ${formatarTamanhoArquivo(economia)} economizados.`
+      );
+    } catch (erro) {
+      toast.error(erro instanceof Error ? erro.message : "Não foi possível processar o acervo de PDFs.");
+    } finally {
+      setCompactandoPdfs(false);
+    }
+  }
+
+  const percentualCompactacao = progressoPdfs && progressoPdfs.total > 0
+    ? Math.round((progressoPdfs.processados / progressoPdfs.total) * 100)
+    : 0;
+
   return (
     <section className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <div className="app-eyebrow">ACESSO RESTRITO</div>
           <h2 className="app-page-title flex items-center gap-2"><ShieldCheck className="h-6 w-6" /> Painel do administrador</h2>
-          <p className="text-sm text-muted-foreground">Gestão de usuários, cópias de segurança, módulos e permissões por setor.</p>
+          <p className="text-sm text-muted-foreground">Gestão de usuários, cópias de segurança, documentos e permissões por setor.</p>
         </div>
         <Badge variant="outline" className="px-3 py-1.5 text-sm">Versão {VERSAO_SISTEMA}</Badge>
       </div>
 
-      <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-5">
         <Button variant={aba === "usuarios" ? "default" : "outline"} className="h-auto justify-start gap-3 p-4" onClick={() => setAba("usuarios")}>
           <Users className="h-5 w-5" /><span className="text-left"><span className="block font-semibold">Gestão de usuários</span><span className="block text-xs font-normal opacity-75">Contas, CPF, setor e permissões</span></span>
         </Button>
@@ -384,6 +429,9 @@ export function Administracao() {
         </Button>
         <Button variant={aba === "sistema" ? "default" : "outline"} className="h-auto justify-start gap-3 p-4" onClick={() => setAba("sistema")}>
           <Settings2 className="h-5 w-5" /><span className="text-left"><span className="block font-semibold">Gestão do sistema</span><span className="block text-xs font-normal opacity-75">Integrações e acesso por setor/lotação</span></span>
+        </Button>
+        <Button variant={aba === "arquivos" ? "default" : "outline"} className="h-auto justify-start gap-3 p-4" onClick={() => setAba("arquivos")}>
+          <FileText className="h-5 w-5" /><span className="text-left"><span className="block font-semibold">Otimização de PDFs</span><span className="block text-xs font-normal opacity-75">Compactar acervo e novos anexos</span></span>
         </Button>
       </div>
 
@@ -466,6 +514,86 @@ export function Administracao() {
               {exportandoBackup ? <><RefreshCw className="h-4 w-4 animate-spin" /> Preparando backup...</> : <><Download className="h-4 w-4" /> Criar backup e baixar arquivo ZIP</>}
             </Button>
           </div>
+        </div>
+      )}
+
+      {aba === "arquivos" && (
+        <div className="space-y-5">
+          <div>
+            <h3 className="text-lg font-semibold">Otimização dos PDFs anexados</h3>
+            <p className="text-sm text-muted-foreground">
+              Verifica os documentos PDF já armazenados no bucket privado de anexos e apresenta a economia obtida. Os novos PDFs também passam pela mesma otimização antes do envio.
+            </p>
+          </div>
+
+          <div className="rounded-xl border bg-muted/30 p-4 sm:p-5">
+            <div className="font-medium">Critérios de preservação</div>
+            <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-muted-foreground">
+              <li>Recompacta imagens JPEG coloridas compatíveis dentro do PDF, sem transformar páginas em imagens.</li>
+              <li>Preserva texto selecionável, vetores, dimensões das páginas e os demais elementos do documento.</li>
+              <li>Não altera PDFs com assinatura digital, senha/criptografia, identificação PDF/A ou estrutura incompatível.</li>
+              <li>Cria uma cópia temporária de segurança durante a substituição dos arquivos existentes.</li>
+              <li>Registra a nova dimensão do arquivo nos cadastros de adiantamentos quando a tabela correspondente permite a atualização.</li>
+            </ul>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3">
+            <Button type="button" onClick={() => void iniciarCompactacaoPdfs()} disabled={compactandoPdfs}>
+              {compactandoPdfs
+                ? <><RefreshCw className="h-4 w-4 animate-spin" /> Processando PDFs...</>
+                : <><FileText className="h-4 w-4" /> Otimizar PDFs já anexados</>}
+            </Button>
+            <span className="text-xs text-muted-foreground">O processamento é executado em sequência para limitar o uso de memória.</span>
+          </div>
+
+          {progressoPdfs && (
+            <div className="rounded-xl border bg-card p-4 sm:p-5">
+              {progressoPdfs.fase === "listando" ? (
+                <p className="text-sm font-medium">Localizando PDFs no armazenamento...</p>
+              ) : (
+                <>
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                    <span className="font-medium">Verificando {progressoPdfs.processados} de {progressoPdfs.total} PDF(s)</span>
+                    <span className="tabular-nums text-muted-foreground">{percentualCompactacao}%</span>
+                  </div>
+                  <div className="mt-3 h-2 overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percentualCompactacao}>
+                    <div className="h-full rounded-full bg-primary transition-all" style={{ width: percentualCompactacao + "%" }} />
+                  </div>
+                  {progressoPdfs.atual && <p className="mt-3 break-all text-xs text-muted-foreground">Arquivo atual: {progressoPdfs.atual}</p>}
+                  <div className="mt-4 grid gap-2 sm:grid-cols-3">
+                    <div className="rounded-lg bg-muted/40 p-3"><div className="text-xs text-muted-foreground">Compactados</div><div className="text-xl font-semibold tabular-nums">{progressoPdfs.comprimidos}</div></div>
+                    <div className="rounded-lg bg-muted/40 p-3"><div className="text-xs text-muted-foreground">Sem redução / preservados</div><div className="text-xl font-semibold tabular-nums">{progressoPdfs.semReducao + progressoPdfs.ignorados}</div></div>
+                    <div className="rounded-lg bg-muted/40 p-3"><div className="text-xs text-muted-foreground">Falhas</div><div className="text-xl font-semibold tabular-nums">{progressoPdfs.erros}</div></div>
+                  </div>
+                </>
+              )}
+            </div>
+          )}
+
+          {relatorioPdfs && (
+            <div className="space-y-3 rounded-xl border bg-card p-4 sm:p-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h4 className="font-semibold">Resultado da otimização</h4>
+                <Badge variant={relatorioPdfs.erros > 0 ? "destructive" : "secondary"}>{relatorioPdfs.erros > 0 ? "Concluído com avisos" : "Concluído"}</Badge>
+              </div>
+              <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+                <div className="rounded-lg bg-muted/40 p-3"><div className="text-xs text-muted-foreground">PDFs localizados</div><div className="text-xl font-semibold tabular-nums">{relatorioPdfs.total}</div></div>
+                <div className="rounded-lg bg-muted/40 p-3"><div className="text-xs text-muted-foreground">PDFs compactados</div><div className="text-xl font-semibold tabular-nums">{relatorioPdfs.comprimidos}</div></div>
+                <div className="rounded-lg bg-muted/40 p-3"><div className="text-xs text-muted-foreground">Sem redução / preservados</div><div className="text-xl font-semibold tabular-nums">{relatorioPdfs.semReducao + relatorioPdfs.ignorados}</div></div>
+                <div className="rounded-lg bg-muted/40 p-3"><div className="text-xs text-muted-foreground">Falhas</div><div className="text-xl font-semibold tabular-nums">{relatorioPdfs.erros}</div></div>
+              </div>
+              <p className="text-sm"><span className="font-medium">Economia estimada:</span> {resumoEconomiaAcervo(relatorioPdfs)}.</p>
+              {relatorioPdfs.avisos.length > 0 && (
+                <div className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-3">
+                  <div className="flex items-center gap-2 text-sm font-medium"><AlertTriangle className="h-4 w-4" /> Avisos do processamento ({relatorioPdfs.avisos.length})</div>
+                  <ul className="mt-2 list-disc space-y-1 pl-5 text-xs text-muted-foreground">
+                    {relatorioPdfs.avisos.slice(0, 8).map((aviso, index) => <li key={index} className="break-words">{aviso}</li>)}
+                  </ul>
+                  {relatorioPdfs.avisos.length > 8 && <p className="mt-2 text-xs text-muted-foreground">Mais {relatorioPdfs.avisos.length - 8} aviso(s) não exibido(s).</p>}
+                </div>
+              )}
+            </div>
+          )}
         </div>
       )}
 

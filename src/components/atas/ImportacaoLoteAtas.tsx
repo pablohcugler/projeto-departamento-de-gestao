@@ -5,6 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import type { Tables } from "@/integrations/supabase/types";
 import type { DadosAtaExtraidos, ItemImportado } from "@/lib/importacao-ata";
 import { extrairDadosAtaPdf } from "@/lib/importar.functions";
+import { otimizarPdfAnexo } from "@/lib/pdf-compression";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -277,10 +278,14 @@ export function ImportacaoLoteAtas() {
     }
 
     const caminho = "ata/" + criada.id + "/" + Date.now() + "_" + nomeSeguro(ata.arquivo.name);
-    const upload = await supabase.storage.from("anexos").upload(caminho, ata.arquivo);
+    const preparado = await otimizarPdfAnexo(ata.arquivo);
+    const upload = await supabase.storage.from("anexos").upload(caminho, preparado.arquivo, {
+      contentType: "application/pdf",
+      upsert: false,
+    });
     if (upload.error) {
       await limparAtaCriada();
-      throw new Error("Falha ao armazenar o PDF original: " + upload.error.message);
+      throw new Error("Falha ao armazenar o PDF da ata: " + upload.error.message);
     }
 
     const { error: anexoError } = await supabase.from("anexos").insert({
