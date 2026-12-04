@@ -1,6 +1,6 @@
 import { Fragment, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, CalendarDays, Download, Plus, Save, Trash2 } from "lucide-react";
+import { AlertTriangle, ArrowLeft, ArrowLeftRight, CalendarDays, CalendarClock, Download, Plus, Save, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import type { Json, Tables } from "@/integrations/supabase/types";
@@ -29,11 +29,49 @@ type MotoristaEscala = {
   ferias_fim: string | null;
   turnos: Record<string, CelulaEscala>;
 };
-type DadosEscala = { motoristas: MotoristaEscala[] };
+type TarefaCobertura = {
+  data: string;
+  dia: number;
+  turno: Turno;
+  tarefas_transferidas: CelulaEscala;
+  tarefas_do_substituto: CelulaEscala;
+};
+type FolgaProgramada = {
+  id: string;
+  motorista_id: string;
+  motorista_nome: string;
+  tipo: "solicitada" | "abonada";
+  inicio: string;
+  fim: string;
+  substituto_id: string;
+  substituto_nome: string;
+  veiculo_motorista: string;
+  veiculo_substituto: string;
+  observacao: string;
+  coberturas: TarefaCobertura[];
+};
+type TransferenciaRegistro = {
+  id: string;
+  data: string;
+  origem_id: string;
+  origem_nome: string;
+  destino_id: string;
+  destino_nome: string;
+  veiculo_origem: string;
+  veiculo_destino: string;
+  tarefas_transferidas: number;
+  alerta_veiculo: boolean;
+};
+type DadosEscala = {
+  motoristas: MotoristaEscala[];
+  folgas: FolgaProgramada[];
+  transferencias: TransferenciaRegistro[];
+};
 type Lembrete = { titulo: string; texto: string };
 type FeriasFormulario = { ativo: boolean; inicio: string; fim: string };
 type VeiculoFormulario = { veiculo: string; placa: string };
 type CelulaEmEdicao = { motoristaId: string; dia: number; turno: Turno };
+type AnaliseVeiculo = { diferente: boolean; mensagem: string };
 
 const DIAS = [
   { numero: 1, nome: "Segunda-feira" },
@@ -81,9 +119,59 @@ function chaveTurno(dia: number, turno: Turno) {
 function celulaVazia(): CelulaEscala {
   return { unidades: [], servicos: [], descricao: "" };
 }
+function normalizarTexto(valor: string) {
+  return valor.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+}
+function competenciaAnterior(valor: string) {
+  const partes = valor.split("-").map(Number);
+  if (!partes[0] || !partes[1]) return "";
+  const data = new Date(partes[0], partes[1] - 2, 1, 12);
+  return data.getFullYear() + "-" + String(data.getMonth() + 1).padStart(2, "0");
+}
+function ehColetaDomiciliar(id: string, servicos: Servico[]) {
+  return servicos.some((servico) => servico.id === id && normalizarTexto(servico.nome) === "coleta domiciliar");
+}
+function ehSecretariaSaude(unidade: Unidade) {
+  return normalizarTexto(unidade.nome) === "secretaria de saude";
+}
+function celulaTemAtividade(celula: CelulaEscala | undefined) {
+  return !!celula && (celula.unidades.length > 0 || celula.servicos.length > 0 || !!celula.descricao.trim());
+}
+function clonarCelula(celula: CelulaEscala | undefined): CelulaEscala {
+  if (!celula) return celulaVazia();
+  return {
+    unidades: [...(celula.unidades ?? [])],
+    servicos: [...(celula.servicos ?? [])],
+    descricao: String(celula.descricao ?? ""),
+  };
+}
+function capacidadeVeiculo(veiculo: string): number | null {
+  const nome = normalizarTexto(veiculo);
+  if (nome.includes("spin")) return 7;
+  if (nome.includes("toro")) return 5;
+  return null;
+}
+function analisarVeiculos(origem: MotoristaEscala, destino: MotoristaEscala): AnaliseVeiculo {
+  const veiculoOrigem = origem.veiculo.trim() || "não informado";
+  const veiculoDestino = destino.veiculo.trim() || "não informado";
+  const diferentes = normalizarTexto(veiculoOrigem) !== normalizarTexto(veiculoDestino);
+  if (!diferentes) return { diferente: false, mensagem: "" };
+  const capacidadeOrigem = capacidadeVeiculo(veiculoOrigem);
+  const capacidadeDestino = capacidadeVeiculo(veiculoDestino);
+  const origemLabel = veiculoOrigem.toLocaleUpperCase("pt-BR") + (capacidadeOrigem ? " (" + capacidadeOrigem + " lugares)" : "");
+  const destinoLabel = veiculoDestino.toLocaleUpperCase("pt-BR") + (capacidadeDestino ? " (" + capacidadeDestino + " lugares)" : "");
+  const alertaCapacidade = capacidadeOrigem && capacidadeDestino && capacidadeDestino < capacidadeOrigem
+    ? " O veículo de destino tem menor capacidade e poderá não comportar determinadas tarefas."
+    : " Confira se o veículo de destino atende às necessidades das atividades transferidas.";
+  return {
+    diferente: true,
+    mensagem: "Atenção: " + origem.nome + " utiliza " + origemLabel + " e " + destino.nome + " utiliza " + destinoLabel + "." + alertaCapacidade + " Deseja continuar?",
+  };
+}
 function dadosDaProgramacao(valor: Json): DadosEscala {
   const dado = valor as unknown as Partial<DadosEscala>;
-  if (!Array.isArray(dado.motoristas)) return { motoristas: [] };
+  if (!Array.isArray(dado.motoristas)) return { motoristas: [], folgas: [], transferencias: [] };
+  const registro = dado as Partial<DadosEscala>;
   return {
     motoristas: dado.motoristas.map((motorista) => ({
       id: String(motorista.id ?? crypto.randomUUID()),
@@ -95,6 +183,8 @@ function dadosDaProgramacao(valor: Json): DadosEscala {
       ferias_fim: motorista.ferias_fim ?? null,
       turnos: motorista.turnos && typeof motorista.turnos === "object" ? motorista.turnos : {},
     })),
+    folgas: Array.isArray(registro.folgas) ? registro.folgas : [],
+    transferencias: Array.isArray(registro.transferencias) ? registro.transferencias : [],
   };
 }
 function lembretesDaProgramacao(valor: Json): Lembrete[] {
@@ -107,14 +197,18 @@ function lembretesDaProgramacao(valor: Json): Lembrete[] {
 function textoDaCelula(celula: CelulaEscala | undefined, unidades: Unidade[], servicos: Servico[]) {
   if (!celula) return "";
   const siglas = celula.servicos.map((id) => servicos.find((item) => item.id === id)?.sigla).filter(Boolean);
-  const nomesUnidades = celula.unidades.map((id) => unidades.find((item) => item.id === id)?.nome).filter(Boolean);
-  return [...siglas, ...nomesUnidades, celula.descricao.trim()].filter(Boolean).join(" ");
+  const nomesComDestaque = celula.unidades.map((id) => {
+    const unidade = unidades.find((item) => item.id === id);
+    if (!unidade) return "";
+    return ehSecretariaSaude(unidade) ? "SECRETARIA DE SAÚDE • APOIO/CORINGA" : unidade.nome;
+  }).filter(Boolean);
+  return [...siglas, ...nomesComDestaque, celula.descricao.trim()].filter(Boolean).join(" ");
 }
 
 export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
   const qc = useQueryClient();
   const [escalaAtiva, setEscalaAtiva] = useState<Programacao | null>(null);
-  const [dados, setDados] = useState<DadosEscala>({ motoristas: [] });
+  const [dados, setDados] = useState<DadosEscala>({ motoristas: [], folgas: [], transferencias: [] });
   const [observacoes, setObservacoes] = useState(OBSERVACAO_PADRAO);
   const [lembretes, setLembretes] = useState<Lembrete[]>(LEMBRETES_PADRAO.map((item) => ({ ...item })));
   const [dialogNova, setDialogNova] = useState(false);
@@ -125,6 +219,19 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
   const [salvando, setSalvando] = useState(false);
   const [celulaEmEdicao, setCelulaEmEdicao] = useState<CelulaEmEdicao | null>(null);
   const [rascunhoCelula, setRascunhoCelula] = useState<CelulaEscala>(celulaVazia());
+  const [replicarAnterior, setReplicarAnterior] = useState(false);
+  const [dialogTransferencia, setDialogTransferencia] = useState(false);
+  const [origemTransferencia, setOrigemTransferencia] = useState("");
+  const [destinoTransferencia, setDestinoTransferencia] = useState("");
+  const [confirmarRiscoTransferencia, setConfirmarRiscoTransferencia] = useState(false);
+  const [dialogFolga, setDialogFolga] = useState(false);
+  const [folgaMotoristaId, setFolgaMotoristaId] = useState("");
+  const [folgaTipo, setFolgaTipo] = useState<"solicitada" | "abonada">("solicitada");
+  const [folgaInicio, setFolgaInicio] = useState("");
+  const [folgaFim, setFolgaFim] = useState("");
+  const [folgaSubstitutoId, setFolgaSubstitutoId] = useState("");
+  const [folgaObservacao, setFolgaObservacao] = useState("");
+  const [confirmarRiscoFolga, setConfirmarRiscoFolga] = useState(false);
 
   const programacoesQ = useQuery({
     queryKey: ["escala-motoristas-programacoes"],
@@ -166,7 +273,21 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
   const erroCatalogos = condutoresQ.error ?? unidadesQ.error ?? servicosQ.error;
   const programacoes = useMemo(() => programacoesQ.data ?? [], [programacoesQ.data]);
 
+  const competenciaAnteriorSelecionada = competenciaAnterior(competencia);
+  const escalaAnteriorDisponivel = programacoes.some((item) => item.competencia === competenciaAnteriorSelecionada);
+  const motoristaOrigemTransferencia = dados.motoristas.find((item) => item.id === origemTransferencia) ?? null;
+  const motoristaDestinoTransferencia = dados.motoristas.find((item) => item.id === destinoTransferencia) ?? null;
+  const analiseTransferencia = motoristaOrigemTransferencia && motoristaDestinoTransferencia
+    ? analisarVeiculos(motoristaOrigemTransferencia, motoristaDestinoTransferencia)
+    : { diferente: false, mensagem: "" };
+  const motoristaDaFolga = dados.motoristas.find((item) => item.id === folgaMotoristaId) ?? null;
+  const substitutoDaFolga = dados.motoristas.find((item) => item.id === folgaSubstitutoId) ?? null;
+  const analiseFolga = motoristaDaFolga && substitutoDaFolga
+    ? analisarVeiculos(motoristaDaFolga, substitutoDaFolga)
+    : { diferente: false, mensagem: "" };
+
   function abrirDialogNova() {
+    setReplicarAnterior(false);
     setCompetencia(competenciaAtual());
     setVeiculosFormulario(Object.fromEntries(condutores.map((condutor) => [
       condutor.id,
@@ -195,19 +316,26 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
 
   function atualizarVeiculo(motoristaId: string, campo: "veiculo" | "placa", valor: string) {
     setDados((atual) => ({
+      ...atual,
       motoristas: atual.motoristas.map((motorista) => motorista.id === motoristaId ? { ...motorista, [campo]: valor } : motorista),
     }));
   }
 
   function atualizarFerias(motoristaId: string, campo: "ferias_inicio" | "ferias_fim", valor: string) {
     setDados((atual) => ({
+      ...atual,
       motoristas: atual.motoristas.map((motorista) => motorista.id === motoristaId ? { ...motorista, [campo]: valor || null } : motorista),
     }));
   }
 
   function abrirCelula(motorista: MotoristaEscala, dia: number, turno: Turno) {
     setCelulaEmEdicao({ motoristaId: motorista.id, dia, turno });
-    setRascunhoCelula({ ...(motorista.turnos[chaveTurno(dia, turno)] ?? celulaVazia()) });
+    let inicial = clonarCelula(motorista.turnos[chaveTurno(dia, turno)]);
+    if (turno === "T" && inicial.servicos.some((id) => ehColetaDomiciliar(id, servicos))) {
+      inicial.servicos = inicial.servicos.filter((id) => !ehColetaDomiciliar(id, servicos));
+      toast.warning("Coleta Domiciliar só pode ser programada no período da manhã. A seleção inválida foi removida desta edição.");
+    }
+    setRascunhoCelula(inicial);
   }
 
   function alternarItem(lista: string[], item: string) {
@@ -216,8 +344,13 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
 
   function salvarCelula() {
     if (!celulaEmEdicao) return;
+    if (celulaEmEdicao.turno === "T" && rascunhoCelula.servicos.some((id) => ehColetaDomiciliar(id, servicos))) {
+      toast.error("Regra de bloqueio: Coleta Domiciliar só pode ser cadastrada no período da manhã.");
+      return;
+    }
     const key = chaveTurno(celulaEmEdicao.dia, celulaEmEdicao.turno);
     setDados((atual) => ({
+      ...atual,
       motoristas: atual.motoristas.map((motorista) => motorista.id === celulaEmEdicao.motoristaId
         ? { ...motorista, turnos: { ...motorista.turnos, [key]: rascunhoCelula } }
         : motorista),
@@ -267,6 +400,13 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
 
   async function criarEscala() {
     if (salvando || !validarFormularioNova()) return;
+    const escalaAnterior = replicarAnterior
+      ? programacoes.find((item) => item.competencia === competenciaAnteriorSelecionada) ?? null
+      : null;
+    if (replicarAnterior && !escalaAnterior) {
+      toast.error("Não existe uma escala cadastrada para a competência anterior selecionada.");
+      return;
+    }
     const existente = programacoes.find((item) => item.competencia === competencia);
     if (existente) {
       setDialogNova(false);
@@ -279,8 +419,24 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
       const motoristas: MotoristaEscala[] = condutores.map((condutor) => {
         const veiculo = veiculosFormulario[condutor.id] ?? { veiculo: condutor.veiculo_padrao ?? "", placa: condutor.placa_padrao ?? "" };
         const ferias = feriasFormulario[condutor.id];
+        const motoristaAnterior = escalaAnterior
+          ? dadosDaProgramacao(escalaAnterior.dados).motoristas.find((item) =>
+              item.condutor_id === condutor.id || normalizarTexto(item.nome) === normalizarTexto(condutor.nome))
+          : undefined;
         const turnos: Record<string, CelulaEscala> = {};
-        for (const dia of DIAS) for (const turno of TURNOS) turnos[chaveTurno(dia.numero, turno)] = celulaVazia();
+        for (const dia of DIAS) {
+          for (const turno of TURNOS) {
+            const key = chaveTurno(dia.numero, turno);
+            const anterior = motoristaAnterior?.turnos[key];
+            const servicosReplicados = anterior?.servicos?.filter((id) =>
+              !(turno === "T" && ehColetaDomiciliar(id, servicos))) ?? [];
+            turnos[key] = {
+              unidades: [...(anterior?.unidades ?? [])],
+              servicos: servicosReplicados,
+              descricao: anterior?.descricao ?? "",
+            };
+          }
+        }
         return {
           id: crypto.randomUUID(),
           condutor_id: condutor.id,
@@ -292,12 +448,16 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
           turnos,
         };
       });
-      const novoDado: DadosEscala = { motoristas };
+      const novoDado: DadosEscala = { motoristas, folgas: [], transferencias: [] };
+      const observacoesIniciais = escalaAnterior?.observacoes_gerais ?? OBSERVACAO_PADRAO;
+      const lembretesIniciais = escalaAnterior
+        ? lembretesDaProgramacao(escalaAnterior.lembretes_operacionais)
+        : LEMBRETES_PADRAO;
       const { data, error } = await supabase.from("escala_motoristas_programacoes").insert({
         competencia,
         dados: novoDado as unknown as Json,
-        observacoes_gerais: OBSERVACAO_PADRAO,
-        lembretes_operacionais: LEMBRETES_PADRAO as unknown as Json,
+        observacoes_gerais: observacoesIniciais,
+        lembretes_operacionais: lembretesIniciais as unknown as Json,
       }).select("*").single();
       if (error) {
         if (error.code === "23505") {
@@ -324,6 +484,14 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
 
   async function salvarEscala(): Promise<boolean> {
     if (!escalaAtiva || salvando) return false;
+    const possuiColetaTarde = dados.motoristas.some((motorista) =>
+      DIAS.some((dia) => motorista.turnos[chaveTurno(dia.numero, "T")]?.servicos
+        .some((id) => ehColetaDomiciliar(id, servicos))),
+    );
+    if (possuiColetaTarde) {
+      toast.error("A escala contém Coleta Domiciliar no período da tarde. Corrija os lançamentos antes de salvar.");
+      return false;
+    }
     setSalvando(true);
     try {
       const { error } = await supabase.from("escala_motoristas_programacoes").update({
@@ -351,6 +519,182 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
     }
   }
 
+
+  function abrirDialogTransferencia() {
+    setOrigemTransferencia(dados.motoristas[0]?.id ?? "");
+    setDestinoTransferencia(dados.motoristas[1]?.id ?? "");
+    setConfirmarRiscoTransferencia(false);
+    setDialogTransferencia(true);
+  }
+
+  function contarCelulasComAtividades(motorista: MotoristaEscala) {
+    return DIAS.reduce((total, dia) => total + TURNOS.filter((turno) =>
+      celulaTemAtividade(motorista.turnos[chaveTurno(dia.numero, turno)]),
+    ).length, 0);
+  }
+
+  function executarTransferencia() {
+    const origem = dados.motoristas.find((item) => item.id === origemTransferencia);
+    const destino = dados.motoristas.find((item) => item.id === destinoTransferencia);
+    if (!origem || !destino || origem.id === destino.id) {
+      toast.error("Selecione dois motoristas diferentes.");
+      return;
+    }
+    const analise = analisarVeiculos(origem, destino);
+    if (analise.diferente && !confirmarRiscoTransferencia) {
+      toast.error("Confirme que deseja prosseguir mesmo com veículos diferentes.");
+      return;
+    }
+    const quantidade = contarCelulasComAtividades(origem);
+    if (!quantidade) {
+      toast.warning("O motorista selecionado não possui tarefas cadastradas para transferir.");
+      return;
+    }
+    const turnosDestino = { ...destino.turnos };
+    const turnosOrigem = { ...origem.turnos };
+    for (const dia of DIAS) {
+      for (const turno of TURNOS) {
+        const key = chaveTurno(dia.numero, turno);
+        const tarefasOrigem = clonarCelula(turnosOrigem[key]);
+        if (!celulaTemAtividade(tarefasOrigem)) continue;
+        const tarefasDestino = clonarCelula(turnosDestino[key]);
+        turnosDestino[key] = {
+          unidades: Array.from(new Set([...tarefasDestino.unidades, ...tarefasOrigem.unidades])),
+          servicos: Array.from(new Set([...tarefasDestino.servicos, ...tarefasOrigem.servicos])),
+          descricao: [tarefasDestino.descricao.trim(), tarefasOrigem.descricao.trim()].filter(Boolean).join(" | "),
+        };
+        turnosOrigem[key] = celulaVazia();
+      }
+    }
+    const registro: TransferenciaRegistro = {
+      id: crypto.randomUUID(),
+      data: new Date().toISOString(),
+      origem_id: origem.id,
+      origem_nome: origem.nome,
+      destino_id: destino.id,
+      destino_nome: destino.nome,
+      veiculo_origem: origem.veiculo,
+      veiculo_destino: destino.veiculo,
+      tarefas_transferidas: quantidade,
+      alerta_veiculo: analise.diferente,
+    };
+    setDados((atual) => ({
+      ...atual,
+      motoristas: atual.motoristas.map((item) => {
+        if (item.id === origem.id) return { ...item, turnos: turnosOrigem };
+        if (item.id === destino.id) return { ...item, turnos: turnosDestino };
+        return item;
+      }),
+      transferencias: [...(atual.transferencias ?? []), registro],
+    }));
+    setDialogTransferencia(false);
+    setConfirmarRiscoTransferencia(false);
+    toast.success(quantidade + " célula(s) de tarefas transferida(s) de " + origem.nome + " para " + destino.nome + ". Salve a escala para confirmar.");
+  }
+
+  function abrirDialogFolga() {
+    setFolgaMotoristaId(dados.motoristas[0]?.id ?? "");
+    setFolgaSubstitutoId(dados.motoristas[1]?.id ?? "");
+    setFolgaTipo("solicitada");
+    setFolgaInicio(escalaAtiva?.competencia ? escalaAtiva.competencia + "-01" : "");
+    setFolgaFim(escalaAtiva?.competencia ? ultimoDiaCompetencia(escalaAtiva.competencia) : "");
+    setFolgaObservacao("");
+    setConfirmarRiscoFolga(false);
+    setDialogFolga(true);
+  }
+
+  function clonarTarefasDia(motorista: MotoristaEscala, substituto: MotoristaEscala, inicio: string, fim: string): TarefaCobertura[] {
+    const tarefas: TarefaCobertura[] = [];
+    const cursor = new Date(inicio + "T12:00:00");
+    const limite = new Date(fim + "T12:00:00");
+    while (cursor <= limite) {
+      const dia = cursor.getDay();
+      if (dia >= 1 && dia <= 5) {
+        const data = cursor.getFullYear() + "-" + String(cursor.getMonth() + 1).padStart(2, "0") + "-" + String(cursor.getDate()).padStart(2, "0");
+        for (const turno of TURNOS) {
+          const key = chaveTurno(dia, turno);
+          const tarefasOrigem = clonarCelula(motorista.turnos[key]);
+          if (!celulaTemAtividade(tarefasOrigem)) continue;
+          tarefas.push({
+            data,
+            dia,
+            turno,
+            tarefas_transferidas: tarefasOrigem,
+            tarefas_do_substituto: clonarCelula(substituto.turnos[key]),
+          });
+        }
+      }
+      cursor.setDate(cursor.getDate() + 1);
+    }
+    return tarefas;
+  }
+
+  function salvarFolgaProgramada() {
+    if (!motoristaDaFolga || !substitutoDaFolga) {
+      toast.error("Selecione o motorista e o profissional que fará a cobertura.");
+      return;
+    }
+    if (motoristaDaFolga.id === substitutoDaFolga.id) {
+      toast.error("O motorista de cobertura deve ser diferente do profissional afastado.");
+      return;
+    }
+    if (!folgaInicio || !folgaFim || folgaFim < folgaInicio) {
+      toast.error("Informe um intervalo válido para a folga.");
+      return;
+    }
+    if (!folgaInicio.startsWith(escalaAtiva!.competencia) || !folgaFim.startsWith(escalaAtiva!.competencia)) {
+      toast.error("O período da folga deve estar dentro da competência da escala.");
+      return;
+    }
+    if (analiseFolga.diferente && !confirmarRiscoFolga) {
+      toast.error("Confirme a cobertura mesmo com veículos diferentes.");
+      return;
+    }
+    const conflitoFerias = [motoristaDaFolga, substitutoDaFolga].some((motorista) =>
+      motorista.ferias_inicio && motorista.ferias_fim &&
+      folgaInicio <= motorista.ferias_fim && folgaFim >= motorista.ferias_inicio,
+    );
+    if (conflitoFerias) {
+      toast.error("Um dos motoristas selecionados possui férias que coincidem com o período da folga.");
+      return;
+    }
+    const conflitoFolgaExistente = (dados.folgas ?? []).some((item) => {
+      const datasSobrepostas = folgaInicio <= item.fim && folgaFim >= item.inicio;
+      const motoristaJaEnvolvido = [motoristaDaFolga.id, substitutoDaFolga.id].some((id) =>
+        item.motorista_id === id || item.substituto_id === id,
+      );
+      return datasSobrepostas && motoristaJaEnvolvido;
+    });
+    if (conflitoFolgaExistente) {
+      toast.error("Um dos motoristas já está envolvido em outra folga ou cobertura nesse intervalo. Verifique os registros existentes.");
+      return;
+    }
+    const coberturas = clonarTarefasDia(motoristaDaFolga, substitutoDaFolga, folgaInicio, folgaFim);
+    const registro: FolgaProgramada = {
+      id: crypto.randomUUID(),
+      motorista_id: motoristaDaFolga.id,
+      motorista_nome: motoristaDaFolga.nome,
+      tipo: folgaTipo,
+      inicio: folgaInicio,
+      fim: folgaFim,
+      substituto_id: substitutoDaFolga.id,
+      substituto_nome: substitutoDaFolga.nome,
+      veiculo_motorista: motoristaDaFolga.veiculo,
+      veiculo_substituto: substitutoDaFolga.veiculo,
+      observacao: folgaObservacao.trim(),
+      coberturas,
+    };
+    setDados((atual) => ({ ...atual, folgas: [...(atual.folgas ?? []), registro] }));
+    setDialogFolga(false);
+    setConfirmarRiscoFolga(false);
+    toast.success("Folga registrada e tarefas da escala vinculadas à cobertura. Salve a escala para confirmar.");
+  }
+
+  function removerFolga(id: string) {
+    setDados((atual) => ({ ...atual, folgas: (atual.folgas ?? []).filter((item) => item.id !== id) }));
+    toast.success("Registro de folga removido. Salve a escala para confirmar.");
+  }
+
   async function baixarPdf() {
     if (!escalaAtiva || salvando) return;
     if (!(await salvarEscala())) return;
@@ -362,6 +706,7 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
         servicos,
         observacoes_gerais: observacoes,
         lembretes_operacionais: lembretes,
+        folgas: dados.folgas ?? [],
       });
       const blob = new Blob([bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer], { type: "application/pdf" });
       const url = URL.createObjectURL(blob);
@@ -460,6 +805,20 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
                 </div>
               </div>
 
+              <div className="rounded-lg border border-primary/20 bg-primary/5 p-3">
+                <label className="flex cursor-pointer items-start gap-2 text-sm font-medium">
+                  <Checkbox checked={replicarAnterior} disabled={!escalaAnteriorDisponivel} onCheckedChange={(value) => setReplicarAnterior(value === true)} />
+                  <span>
+                    <span className="block">Deseja replicar a escala do mês anterior?</span>
+                    <span className="mt-1 block text-xs font-normal text-muted-foreground">
+                      {escalaAnteriorDisponivel
+                        ? "Será copiada a programação semanal de " + competenciaNome(competenciaAnteriorSelecionada) + ". Veículos e férias serão confirmados para a nova competência."
+                        : "Não há escala cadastrada para " + competenciaNome(competenciaAnteriorSelecionada) + ". A nova escala começará vazia."}
+                    </span>
+                  </span>
+                </label>
+              </div>
+
               <div className="space-y-2">
                 <div>
                   <h3 className="font-semibold">Motoristas e veículos utilizados</h3>
@@ -542,6 +901,12 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
           <p className="text-sm text-muted-foreground">A tabela representa a rotina de segunda a sexta-feira, nos turnos da manhã e da tarde.</p>
         </div>
         <div className="flex flex-wrap gap-2">
+          <Button variant="outline" onClick={abrirDialogTransferencia} disabled={salvando || dados.motoristas.length < 2}>
+            <ArrowLeftRight className="h-4 w-4" /> Transferir tarefas
+          </Button>
+          <Button variant="outline" onClick={abrirDialogFolga} disabled={salvando || dados.motoristas.length < 2}>
+            <CalendarClock className="h-4 w-4" /> Cadastrar folga
+          </Button>
           <Button variant="outline" onClick={() => void salvarEscala()} disabled={salvando}>
             <Save className="h-4 w-4" /> {salvando ? "Salvando..." : "Salvar alterações"}
           </Button>
@@ -609,9 +974,13 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
                       <td className="border-r bg-teal-50 text-center font-bold text-teal-700">M</td>
                       {DIAS.map((dia) => {
                         const key = chaveTurno(dia.numero, "M");
-                        const texto = textoDaCelula(motorista.turnos[key], unidades, servicos);
+                        const celula = motorista.turnos[key];
+                        const texto = textoDaCelula(celula, unidades, servicos);
                         return (
-                          <td key={key} className="border-l border-t p-1">
+                          <td key={key} className={"border-l border-t p-1 " + (celula?.unidades.some((id) => {
+                            const unidade = unidades.find((item) => item.id === id);
+                            return !!unidade && ehSecretariaSaude(unidade);
+                          }) ? "bg-amber-50" : "")}>
                             <button type="button" onClick={() => abrirCelula(motorista, dia.numero, "M")} className="min-h-[65px] w-full whitespace-pre-wrap rounded-md px-2 py-2 text-left text-[11px] leading-relaxed transition-colors hover:bg-teal-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
                               {texto || <span className="text-muted-foreground/50">+ Adicionar atividade</span>}
                             </button>
@@ -623,9 +992,13 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
                       <td className="border-r bg-slate-100 text-center font-bold text-slate-700">T</td>
                       {DIAS.map((dia) => {
                         const key = chaveTurno(dia.numero, "T");
-                        const texto = textoDaCelula(motorista.turnos[key], unidades, servicos);
+                        const celula = motorista.turnos[key];
+                        const texto = textoDaCelula(celula, unidades, servicos);
                         return (
-                          <td key={key} className="border-l border-t p-1">
+                          <td key={key} className={"border-l border-t p-1 " + (celula?.unidades.some((id) => {
+                            const unidade = unidades.find((item) => item.id === id);
+                            return !!unidade && ehSecretariaSaude(unidade);
+                          }) ? "bg-amber-50" : "")}>
                             <button type="button" onClick={() => abrirCelula(motorista, dia.numero, "T")} className="min-h-[65px] w-full whitespace-pre-wrap rounded-md px-2 py-2 text-left text-[11px] leading-relaxed transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
                               {texto || <span className="text-muted-foreground/50">+ Adicionar atividade</span>}
                             </button>
@@ -640,6 +1013,74 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
           </table>
         </div>
       </div>
+
+      {(dados.folgas ?? []).length > 0 && (
+        <section className="space-y-3 rounded-xl border border-amber-200 bg-amber-50/40 p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="flex items-center gap-2 font-semibold text-amber-950"><CalendarClock className="h-4 w-4" /> Folgas programadas e coberturas</h3>
+              <p className="text-xs text-muted-foreground">As atividades são registradas para o substituto nas datas abrangidas, sem modificar a rotina semanal dos demais dias.</p>
+            </div>
+            <Badge variant="outline">{dados.folgas.length} registro(s)</Badge>
+          </div>
+          {dados.folgas.map((folga) => (
+            <article key={folga.id} className="rounded-lg border bg-card p-3">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <div className="font-semibold">{folga.motorista_nome} <span className="font-normal text-muted-foreground">→</span> {folga.substituto_nome}</div>
+                  <div className="mt-1 text-xs text-muted-foreground">
+                    {folga.tipo === "solicitada" ? "Folga solicitada pelo motorista" : "Folga abonada"} · {dataBR(folga.inicio)} a {dataBR(folga.fim)}
+                  </div>
+                </div>
+                <Button variant="ghost" size="sm" className="text-destructive" onClick={() => removerFolga(folga.id)}>
+                  <Trash2 className="h-4 w-4" /> Remover registro
+                </Button>
+              </div>
+              {folga.observacao && <p className="mt-2 text-sm">{folga.observacao}</p>}
+              {folga.coberturas.length > 0 ? (
+                <div className="mt-3 overflow-x-auto rounded-md border">
+                  <table className="w-full min-w-[720px] text-xs">
+                    <thead className="bg-muted text-left">
+                      <tr>
+                        <th className="p-2">Data</th><th className="p-2">Turno</th><th className="p-2">Tarefas transferidas</th><th className="p-2">Tarefas próprias do substituto</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {folga.coberturas.map((cobertura, index) => (
+                        <tr key={folga.id + "-" + index} className="border-t">
+                          <td className="whitespace-nowrap p-2">{dataBR(cobertura.data)}</td>
+                          <td className="p-2">{cobertura.turno === "M" ? "Manhã" : "Tarde"}</td>
+                          <td className="p-2">{textoDaCelula(cobertura.tarefas_transferidas, unidades, servicos) || "—"}</td>
+                          <td className="p-2">{textoDaCelula(cobertura.tarefas_do_substituto, unidades, servicos) || "—"}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <p className="mt-2 text-xs text-muted-foreground">Não havia tarefas semanais cadastradas nos dias úteis desse intervalo.</p>
+              )}
+            </article>
+          ))}
+        </section>
+      )}
+
+      {(dados.transferencias ?? []).length > 0 && (
+        <section className="rounded-xl border bg-card p-4">
+          <h3 className="font-semibold">Histórico de transferências de tarefas</h3>
+          <div className="mt-2 space-y-2">
+            {dados.transferencias.map((registro) => (
+              <div key={registro.id} className="flex flex-wrap items-center justify-between gap-2 border-t pt-2 text-sm">
+                <span>{registro.origem_nome} → {registro.destino_nome} · {registro.tarefas_transferidas} célula(s)</span>
+                <span className="text-xs text-muted-foreground">
+                  {new Date(registro.data).toLocaleDateString("pt-BR")}
+                  {registro.alerta_veiculo ? " · transferência confirmada com veículos diferentes" : ""}
+                </span>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       <div className="grid gap-4 xl:grid-cols-2">
         <div className="space-y-2 rounded-xl border bg-card p-4">
@@ -677,6 +1118,129 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
         </Button>
       </div>
 
+      <Dialog open={dialogTransferencia} onOpenChange={(open) => {
+        setDialogTransferencia(open);
+        if (!open) setConfirmarRiscoTransferencia(false);
+      }}>
+        <DialogContent className="max-h-[88vh] max-w-xl overflow-y-auto">
+          <DialogHeader><DialogTitle className="flex items-center gap-2"><ArrowLeftRight className="h-5 w-5" /> Transferir tarefas entre motoristas</DialogTitle></DialogHeader>
+          <div className="space-y-4">
+            <p className="text-sm text-muted-foreground">As tarefas da programação semanal do motorista de origem serão movidas para os mesmos dias e turnos do motorista de destino. As tarefas já existentes no destino serão preservadas e reunidas.</p>
+            <div className="space-y-1.5">
+              <Label>Motorista de origem</Label>
+              <select className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm" value={origemTransferencia} onChange={(event) => { setOrigemTransferencia(event.target.value); setConfirmarRiscoTransferencia(false); }}>
+                {dados.motoristas.map((motorista) => <option key={motorista.id} value={motorista.id}>{motorista.nome} — {motorista.veiculo || "Veículo não informado"}</option>)}
+              </select>
+            </div>
+            <div className="space-y-1.5">
+              <Label>Motorista que receberá as tarefas</Label>
+              <select className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm" value={destinoTransferencia} onChange={(event) => { setDestinoTransferencia(event.target.value); setConfirmarRiscoTransferencia(false); }}>
+                {dados.motoristas.map((motorista) => <option key={motorista.id} value={motorista.id}>{motorista.nome} — {motorista.veiculo || "Veículo não informado"}</option>)}
+              </select>
+            </div>
+            {motoristaOrigemTransferencia && motoristaDestinoTransferencia && (
+              <div className="rounded-lg border bg-muted/30 p-3 text-sm">
+                <div className="font-medium">Prévia da transferência</div>
+                <p className="mt-1 text-muted-foreground">
+                  {contarCelulasComAtividades(motoristaOrigemTransferencia)} célula(s) com atividades serão movidas. O motorista de origem ficará sem essas tarefas na grade semanal.
+                </p>
+              </div>
+            )}
+            {origemTransferencia === destinoTransferencia && (
+              <p className="rounded-md border border-destructive/30 bg-destructive/5 p-2 text-sm text-destructive">Escolha dois motoristas diferentes.</p>
+            )}
+            {analiseTransferencia.diferente && (
+              <div className="space-y-3 rounded-lg border border-amber-400 bg-amber-50 p-3 text-sm text-amber-950">
+                <div className="flex items-start gap-2"><AlertTriangle className="mt-0.5 h-5 w-5 shrink-0" /><p className="font-semibold">{analiseTransferencia.mensagem}</p></div>
+                <label className="flex cursor-pointer items-start gap-2">
+                  <Checkbox checked={confirmarRiscoTransferencia} onCheckedChange={(value) => setConfirmarRiscoTransferencia(value === true)} />
+                  <span>Estou ciente da diferença dos veículos e confirmo que desejo transferir as tarefas mesmo assim.</span>
+                </label>
+              </div>
+            )}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDialogTransferencia(false)}>Cancelar</Button>
+            <Button onClick={executarTransferencia} disabled={!motoristaOrigemTransferencia || !motoristaDestinoTransferencia || origemTransferencia === destinoTransferencia || (analiseTransferencia.diferente && !confirmarRiscoTransferencia)}>
+              Transferir tarefas
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={dialogFolga} onOpenChange={(open) => {
+        setDialogFolga(open);
+        if (!open) setConfirmarRiscoFolga(false);
+      }}>
+        <DialogContent className="max-h-[88vh] max-w-2xl overflow-y-auto">
+          <DialogHeader><DialogTitle className="flex items-center gap-2"><CalendarClock className="h-5 w-5" /> Cadastrar folga e cobertura</DialogTitle></DialogHeader>
+          <div className="space-y-4">
+            <div className="space-y-1.5">
+              <Label>Tipo de folga</Label>
+              <select className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm" value={folgaTipo} onChange={(event) => setFolgaTipo(event.target.value as "solicitada" | "abonada")}>
+                <option value="solicitada">Solicitada pelo motorista</option>
+                <option value="abonada">Abonada</option>
+              </select>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label>Motorista que terá a folga</Label>
+                <select className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm" value={folgaMotoristaId} onChange={(event) => { setFolgaMotoristaId(event.target.value); setConfirmarRiscoFolga(false); }}>
+                  {dados.motoristas.map((motorista) => <option key={motorista.id} value={motorista.id}>{motorista.nome}</option>)}
+                </select>
+              </div>
+              <div className="space-y-1.5">
+                <Label>Motorista que fará a cobertura</Label>
+                <select className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm" value={folgaSubstitutoId} onChange={(event) => { setFolgaSubstitutoId(event.target.value); setConfirmarRiscoFolga(false); }}>
+                  {dados.motoristas.map((motorista) => <option key={motorista.id} value={motorista.id}>{motorista.nome}</option>)}
+                </select>
+              </div>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label>Início</Label>
+                <Input type="date" min={escalaAtiva.competencia + "-01"} max={ultimoDiaCompetencia(escalaAtiva.competencia)} value={folgaInicio} onChange={(event) => setFolgaInicio(event.target.value)} />
+              </div>
+              <div className="space-y-1.5">
+                <Label>Término</Label>
+                <Input type="date" min={escalaAtiva.competencia + "-01"} max={ultimoDiaCompetencia(escalaAtiva.competencia)} value={folgaFim} onChange={(event) => setFolgaFim(event.target.value)} />
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              <Label>Observação (opcional)</Label>
+              <Textarea rows={2} value={folgaObservacao} onChange={(event) => setFolgaObservacao(event.target.value)} placeholder="Motivo ou informação complementar da folga..." />
+            </div>
+            <p className="rounded-md border bg-muted/30 p-3 text-xs text-muted-foreground">
+              As tarefas semanais do motorista afastado serão vinculadas ao substituto nas datas úteis abrangidas pelo intervalo. A programação-base permanece preservada para os demais dias; a cobertura será registrada em quadro próprio e no PDF.
+            </p>
+            {motoristaDaFolga && substitutoDaFolga && motoristaDaFolga.id === substitutoDaFolga.id && (
+              <p className="rounded-md border border-destructive/30 bg-destructive/5 p-2 text-sm text-destructive">O motorista de cobertura deve ser diferente do motorista afastado.</p>
+            )}
+            {analiseFolga.diferente && (
+              <div className="space-y-3 rounded-lg border border-amber-400 bg-amber-50 p-3 text-sm text-amber-950">
+                <div className="flex items-start gap-2"><AlertTriangle className="mt-0.5 h-5 w-5 shrink-0" /><p className="font-semibold">{analiseFolga.mensagem}</p></div>
+                <label className="flex cursor-pointer items-start gap-2">
+                  <Checkbox checked={confirmarRiscoFolga} onCheckedChange={(value) => setConfirmarRiscoFolga(value === true)} />
+                  <span>Estou ciente da diferença dos veículos e confirmo esta cobertura.</span>
+                </label>
+              </div>
+            )}
+            {motoristaDaFolga && substitutoDaFolga && motoristaDaFolga.id !== substitutoDaFolga.id && folgaInicio && folgaFim && folgaFim >= folgaInicio && (
+              <div className="rounded-lg border p-3 text-sm">
+                <div className="font-medium">Atividades que serão incluídas no quadro de cobertura</div>
+                <p className="mt-1 text-muted-foreground">{clonarTarefasDia(motoristaDaFolga, substitutoDaFolga, folgaInicio, folgaFim).length} turno(s) com tarefas encontrados no intervalo selecionado.</p>
+              </div>
+            )}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDialogFolga(false)}>Cancelar</Button>
+            <Button onClick={salvarFolgaProgramada} disabled={!motoristaDaFolga || !substitutoDaFolga || motoristaDaFolga.id === substitutoDaFolga.id || !folgaInicio || !folgaFim || folgaFim < folgaInicio || (analiseFolga.diferente && !confirmarRiscoFolga)}>
+              Registrar folga e cobertura
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       <Dialog open={!!celulaEmEdicao} onOpenChange={(open) => !open && setCelulaEmEdicao(null)}>
         <DialogContent className="max-h-[88vh] max-w-2xl overflow-y-auto">
           <DialogHeader><DialogTitle>{tituloCelula}</DialogTitle></DialogHeader>
@@ -685,24 +1249,36 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
               <Label>Unidade(s) atendida(s)</Label>
               <div className="grid max-h-48 gap-2 overflow-y-auto rounded-lg border p-3 sm:grid-cols-2">
                 {unidades.map((unidade) => (
-                  <label key={unidade.id} className="flex cursor-pointer items-center gap-2 text-sm">
+                  <label key={unidade.id} className={"flex cursor-pointer items-center gap-2 rounded-md p-2 text-sm " + (ehSecretariaSaude(unidade) ? "border border-amber-300 bg-amber-50 font-semibold text-amber-950" : "")}>
                     <Checkbox checked={rascunhoCelula.unidades.includes(unidade.id)} onCheckedChange={() => setRascunhoCelula((atual) => ({
                       ...atual, unidades: alternarItem(atual.unidades, unidade.id),
                     }))} />
-                    {unidade.nome}
+                    <span className="flex-1">{unidade.nome}</span>
+                    {ehSecretariaSaude(unidade) && <Badge className="bg-amber-600 text-[9px] text-white hover:bg-amber-600">APOIO/CORINGA</Badge>}
                   </label>
                 ))}
               </div>
             </div>
             <div className="space-y-2">
               <Label>Serviço(s) a realizar</Label>
+              {celulaEmEdicao?.turno === "T" && (
+                <p className="rounded-md border border-amber-300 bg-amber-50 p-2 text-xs text-amber-900">
+                  <AlertTriangle className="mr-1 inline h-3.5 w-3.5" /> Coleta Domiciliar é bloqueada no período da tarde. Selecione esse serviço somente no turno da manhã.
+                </p>
+              )}
               <div className="grid gap-2 rounded-lg border p-3 sm:grid-cols-2">
                 {servicos.map((servico) => (
-                  <label key={servico.id} className="flex cursor-pointer items-center gap-2 text-sm">
-                    <Checkbox checked={rascunhoCelula.servicos.includes(servico.id)} onCheckedChange={() => setRascunhoCelula((atual) => ({
-                      ...atual, servicos: alternarItem(atual.servicos, servico.id),
-                    }))} />
-                    <span>{servico.nome} <span className="text-xs text-muted-foreground">({servico.sigla})</span></span>
+                  <label key={servico.id} className={"flex items-center gap-2 text-sm " + (celulaEmEdicao?.turno === "T" && ehColetaDomiciliar(servico.id, servicos) ? "cursor-not-allowed opacity-50" : "cursor-pointer")}>
+                    <Checkbox
+                      checked={rascunhoCelula.servicos.includes(servico.id)}
+                      disabled={celulaEmEdicao?.turno === "T" && ehColetaDomiciliar(servico.id, servicos)}
+                      onCheckedChange={() => setRascunhoCelula((atual) => ({
+                        ...atual, servicos: alternarItem(atual.servicos, servico.id),
+                      }))}
+                    />
+                    <span>{servico.nome} <span className="text-xs text-muted-foreground">({servico.sigla})</span>
+                      {celulaEmEdicao?.turno === "T" && ehColetaDomiciliar(servico.id, servicos) && <span className="ml-1 text-xs font-semibold text-destructive">Somente manhã</span>}
+                    </span>
                   </label>
                 ))}
               </div>

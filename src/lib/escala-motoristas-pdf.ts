@@ -20,6 +20,28 @@ export type EscalaCatalogoPdf = {
   sigla?: string;
 };
 
+export type CelulaCoberturaPdf = {
+  unidades: string[];
+  servicos: string[];
+  descricao: string;
+};
+export type FolgaEscalaPdf = {
+  id: string;
+  motorista_nome: string;
+  tipo: "solicitada" | "abonada";
+  inicio: string;
+  fim: string;
+  substituto_nome: string;
+  veiculo_motorista: string;
+  veiculo_substituto: string;
+  observacao: string;
+  coberturas: Array<{
+    data: string;
+    turno: "M" | "T";
+    tarefas_transferidas: CelulaCoberturaPdf;
+    tarefas_do_substituto: CelulaCoberturaPdf;
+  }>;
+};
 export type DadosEscalaMotoristasPdf = {
   competencia: string;
   motoristas: EscalaMotoristaPdf[];
@@ -27,6 +49,7 @@ export type DadosEscalaMotoristasPdf = {
   servicos: EscalaCatalogoPdf[];
   observacoes_gerais: string;
   lembretes_operacionais: Array<{ titulo: string; texto: string }>;
+  folgas?: FolgaEscalaPdf[];
 };
 
 const PAGE_W = 1191;
@@ -167,7 +190,12 @@ function slotText(
   const parts: string[] = [];
   const codes = slot.servicos.map((id) => services.get(id)).filter(Boolean);
   if (codes.length) parts.push(codes.join(" / "));
-  const unitNames = slot.unidades.map((id) => units.get(id)).filter(Boolean);
+  const unitNames = slot.unidades.map((id) => {
+    const name = units.get(id);
+    if (!name) return "";
+    const normalized = name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+    return normalized === "secretaria de saude" ? "SECRETARIA DE SAÚDE • APOIO/CORINGA" : name;
+  }).filter(Boolean);
   if (unitNames.length) parts.push(unitNames.join(" / "));
   if (slot.descricao.trim()) parts.push(slot.descricao.trim());
   return parts.join(" - ").toLocaleUpperCase("pt-BR");
@@ -256,8 +284,12 @@ export async function gerarPdfEscalaMotoristas(data: DadosEscalaMotoristasPdf): 
       DIAS.forEach((day, dayIndex) => {
         const cellX = xDays + dayIndex * dayW;
         const slot = driver.turnos[day.numero + "-" + turno];
-        const fill = shiftIndex % 2 === 0 ? WHITE : rgb(0.985, 0.99, 0.995);
-        drawCell(page, cellX, topY, dayW, rowH, fill);
+        const isSupportUnit = !!slot?.unidades.some((id) => {
+          const name = units.get(id) ?? "";
+          return name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim() === "secretaria de saude";
+        });
+        const fill = isSupportUnit ? rgb(1, 0.97, 0.86) : shiftIndex % 2 === 0 ? WHITE : rgb(0.985, 0.99, 0.995);
+        drawCell(page, cellX, topY, dayW, rowH, fill, isSupportUnit ? rgb(0.86, 0.68, 0.30) : GRID);
         const text = slotText(slot, units, services);
         drawParagraph(page, text, cellX + 5, topY - 9, dayW - 10, regular, 6.4, TEXT, 7.4, 3);
       });
@@ -322,6 +354,125 @@ export async function gerarPdfEscalaMotoristas(data: DadosEscalaMotoristasPdf): 
   });
 
   drawText(page, "ESCALA SEMANAL  -  " + month, PAGE_W - MARGIN - 170, 21, regular, 6.5, MUTED);
+
+  // As folgas são exceções por data. São apresentadas em páginas complementares
+  // para não alterar a matriz de rotina semanal nem comprimir a primeira página.
+  const folgas = data.folgas ?? [];
+  const textoCobertura = (celula: CelulaCoberturaPdf) => {
+    const codigos = celula.servicos.map((id) => services.get(id)).filter(Boolean);
+    const nomes = celula.unidades.map((id) => {
+      const nome = units.get(id) ?? "";
+      const normalizado = nome.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+      return normalizado === "secretaria de saude" ? "SECRETARIA DE SAÚDE • APOIO/CORINGA" : nome;
+    }).filter(Boolean);
+    return [...codigos, ...nomes, celula.descricao].filter(Boolean).join(" - ").toLocaleUpperCase("pt-BR");
+  };
+  const linhasCobertura = folgas.flatMap((folga) => {
+    if (!folga.coberturas.length) {
+      return [{
+        data: dataBR(folga.inicio) + " a " + dataBR(folga.fim),
+        turno: "—",
+        tipo: folga.tipo === "solicitada" ? "SOLICITADA" : "ABONADA",
+        motorista: folga.motorista_nome,
+        substituto: folga.substituto_nome,
+        veiculos: [folga.veiculo_motorista, folga.veiculo_substituto].filter(Boolean).join(" → "),
+        atividades: folga.observacao || "Não havia tarefas semanais cadastradas no intervalo.",
+      }];
+    }
+    return folga.coberturas.map((cobertura) => {
+      const transferidas = textoCobertura(cobertura.tarefas_transferidas);
+      const existentes = textoCobertura(cobertura.tarefas_do_substituto);
+      const atividades = [
+        transferidas ? "TRANSFERIDAS: " + transferidas : "",
+        existentes ? "JÁ PROGRAMADAS PARA O SUBSTITUTO: " + existentes : "",
+        folga.observacao,
+      ].filter(Boolean).join(" | ");
+      return {
+        data: dataBR(cobertura.data),
+        turno: cobertura.turno === "M" ? "MANHÃ" : "TARDE",
+        tipo: folga.tipo === "solicitada" ? "SOLICITADA" : "ABONADA",
+        motorista: folga.motorista_nome,
+        substituto: folga.substituto_nome,
+        veiculos: [folga.veiculo_motorista, folga.veiculo_substituto].filter(Boolean).join(" → "),
+        atividades: atividades || "Sem detalhamento de tarefa.",
+      };
+    });
+  });
+
+  const rowsPerCoveragePage = 17;
+  for (let start = 0; start < linhasCobertura.length; start += rowsPerCoveragePage) {
+    const rows = linhasCobertura.slice(start, start + rowsPerCoveragePage);
+    const coveragePage = pdf.addPage([PAGE_W, PAGE_H]);
+    coveragePage.drawRectangle({ x: MARGIN, y: 780, width: CONTENT_W, height: 45, color: NAVY });
+    coveragePage.drawRectangle({ x: MARGIN, y: 780, width: 7, height: 45, color: TEAL });
+    drawText(coveragePage, "FOLGAS PROGRAMADAS E COBERTURAS", MARGIN + 22, 805, bold, 17, WHITE);
+    drawText(coveragePage, "ATENÇÃO BÁSICA  |  " + month, MARGIN + 22, 789, regular, 8.5, rgb(0.83, 0.90, 0.94));
+    drawText(coveragePage, "CONTINUAÇÃO DA ESCALA", PAGE_W - MARGIN - 190, 805, bold, 8, rgb(0.85, 0.92, 0.95));
+    drawText(coveragePage, "REGISTRO DE SUBSTITUIÇÕES", PAGE_W - MARGIN - 190, 789, regular, 7.4, rgb(0.85, 0.92, 0.95));
+
+    const columns = [
+      { label: "DATA / PERÍODO", width: 90 },
+      { label: "TURNO", width: 58 },
+      { label: "TIPO", width: 82 },
+      { label: "MOTORISTA", width: 145 },
+      { label: "COBERTURA", width: 145 },
+      { label: "ATIVIDADES / VEÍCULOS", width: CONTENT_W - 520 },
+    ];
+    const tableX = MARGIN;
+    const tableTop = 750;
+    const headerHeight = 29;
+    let x = tableX;
+    for (const column of columns) {
+      coveragePage.drawRectangle({
+        x,
+        y: tableTop - headerHeight,
+        width: column.width,
+        height: headerHeight,
+        color: NAVY_2,
+        borderColor: WHITE,
+        borderWidth: 0.55,
+      });
+      drawCentered(coveragePage, column.label, x + 2, tableTop - 18, column.width - 4, bold, 6.8, WHITE);
+      x += column.width;
+    }
+
+    let rowTop = tableTop - headerHeight;
+    rows.forEach((row, index) => {
+      const rowHeight = 35;
+      const values = [
+        row.data,
+        row.turno,
+        row.tipo,
+        row.motorista,
+        row.substituto,
+        [row.atividades, row.veiculos ? "VEÍCULOS: " + row.veiculos : ""].filter(Boolean).join(" | "),
+      ];
+      let cellX = tableX;
+      values.forEach((value, columnIndex) => {
+        const column = columns[columnIndex]!;
+        drawCell(coveragePage, cellX, rowTop, column.width, rowHeight, index % 2 === 0 ? WHITE : BLUE_LIGHT);
+        drawParagraph(
+          coveragePage,
+          value,
+          cellX + 5,
+          rowTop - 9,
+          column.width - 10,
+          columnIndex === 0 || columnIndex === 2 ? bold : regular,
+          6.5,
+          columnIndex === 5 ? TEXT : NAVY,
+          7.6,
+          3,
+        );
+        cellX += column.width;
+      });
+      rowTop -= rowHeight;
+    });
+
+    drawText(coveragePage, "Folgas e coberturas registradas: " + folgas.length, MARGIN, 24, regular, 7, MUTED);
+    const pageLabel = "Página complementar " + (Math.floor(start / rowsPerCoveragePage) + 1);
+    drawText(coveragePage, pageLabel, PAGE_W - MARGIN - regular.widthOfTextAtSize(pageLabel, 7), 24, regular, 7, MUTED);
+  }
+
   pdf.setTitle("Escala de Motoristas - Atenção Básica - " + month);
   pdf.setAuthor("Secretaria Municipal de Saúde");
   pdf.setSubject("Programação semanal de motoristas");
