@@ -1,4 +1,4 @@
-export const VERSAO_SISTEMA = "1.0.27";
+export const VERSAO_SISTEMA = "1.0.28";
 
 export type NotaVersao = {
   versao: string;
@@ -9,6 +9,18 @@ export type NotaVersao = {
 };
 
 export const HISTORICO_ATUALIZACOES: NotaVersao[] = [
+  {
+    versao: "1.0.28",
+    data: "03/12/2026",
+    titulo: "Painel administrativo mais compacto",
+    descricao: "A matriz de permissões de módulos por setor/lotação fica recolhida por padrão e pode ser aberta somente quando necessário.",
+    itens: [
+      "A seção de permissões passa a ocupar apenas uma linha compacta no painel administrativo.",
+      "O administrador pode expandir ou recolher a matriz sem perder as configurações existentes.",
+      "A consulta das permissões só é carregada quando a seção é aberta, reduzindo requisições desnecessárias."
+    ]
+  },
+
   {
     versao: "1.0.27",
     data: "03/12/2026",
