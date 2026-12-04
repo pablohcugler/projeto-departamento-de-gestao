@@ -47,7 +47,7 @@ type AtaAdmin = {
   pedidos_vinculados: number;
 };
 type AbaAdmin = "usuarios" | "backup" | "atas" | "sistema";
-type ModuloSetor = "pca" | "atas" | "contratos" | "oficios" | "adiantamentos";
+type ModuloSetor = "pca" | "atas" | "contratos" | "oficios" | "adiantamentos" | "escala_motoristas";
 type PermissaoModuloSetor = {
   id: string;
   setor_id: string;
@@ -62,6 +62,7 @@ const MODULOS_SETOR: Array<{ id: ModuloSetor; nome: string; descricao: string }>
   { id: "contratos", nome: "Contratos", descricao: "Gestão e acompanhamento contratual" },
   { id: "oficios", nome: "Ofícios", descricao: "Gestão de documentos e ofícios" },
   { id: "adiantamentos", nome: "Adiantamentos", descricao: "Cadastro e prestação de contas por setor" },
+  { id: "escala_motoristas", nome: "Escala dos Motoristas", descricao: "Programação semanal e mensal de transporte da Atenção Básica" },
 ];
 
 

@@ -1,4 +1,4 @@
-export const VERSAO_SISTEMA = "1.0.21";
+export const VERSAO_SISTEMA = "1.0.22";
 
 export type NotaVersao = {
   versao: string;
@@ -9,6 +9,21 @@ export type NotaVersao = {
 };
 
 export const HISTORICO_ATUALIZACOES: NotaVersao[] = [
+  {
+    versao: "1.0.22",
+    data: "03/12/2026",
+    titulo: "Novo módulo Escala dos Motoristas",
+    descricao: "Cria o módulo de programação semanal dos motoristas da Atenção Básica, organizado por competência mensal e com geração de PDF.",
+    itens: [
+      "Cadastro inicial de unidades, serviços e motoristas conforme o modelo de escala de dezembro/2026.",
+      "Criação de escala por competência, registro de férias e veículo utilizado por cada motorista.",
+      "Grade editável de segunda a sexta-feira, nos turnos da manhã e da tarde, com seleção de unidades e serviços.",
+      "Campos para observações gerais, horários especiais e lembretes operacionais mensais.",
+      "Geração de PDF em formato paisagem seguindo a organização do documento de referência.",
+      "Permissão de acesso configurável por setor no painel do administrador.",
+    ],
+  },
+
   {
     versao: "1.0.21",
     data: "02/12/2026",
