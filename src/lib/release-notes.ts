@@ -1,4 +1,4 @@
-export const VERSAO_SISTEMA = "1.0.22";
+export const VERSAO_SISTEMA = "1.0.23";
 
 export type NotaVersao = {
   versao: string;
@@ -9,6 +9,21 @@ export type NotaVersao = {
 };
 
 export const HISTORICO_ATUALIZACOES: NotaVersao[] = [
+  {
+    versao: "1.0.23",
+    data: "03/12/2026",
+    titulo: "Regras e coberturas na Escala dos Motoristas",
+    descricao: "A escala passa a validar o período da Coleta Domiciliar, permitir replicação da competência anterior e administrar transferências e folgas com cobertura por datas.",
+    itens: [
+      "Coleta Domiciliar bloqueada no período da tarde; o serviço fica disponível somente no turno da manhã.",
+      "Secretaria de Saúde destacada como unidade de apoio/coringa na seleção, grade e PDF.",
+      "Opção de replicar a programação semanal da competência anterior ao criar uma nova escala, sem copiar férias ou coberturas do mês anterior.",
+      "Ferramenta para mover as tarefas de um motorista para outro, com confirmação obrigatória quando os veículos forem diferentes e alerta de capacidade conhecida para SPIN (7 lugares) e TORO (5 lugares).",
+      "Cadastro de folga solicitada ou abonada, com intervalo, motorista substituto, validação de conflitos e registro das tarefas cobertas por data.",
+      "Quadro de folgas/coberturas na tela e páginas complementares no PDF, mantendo intacta a rotina semanal-base fora do período.",
+    ],
+  },
+
   {
     versao: "1.0.22",
     data: "03/12/2026",
