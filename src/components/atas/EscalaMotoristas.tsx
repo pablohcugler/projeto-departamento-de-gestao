@@ -1,6 +1,6 @@
 import { Fragment, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, ArrowLeft, ArrowLeftRight, CalendarDays, CalendarClock, Download, Plus, Save, Trash2 } from "lucide-react";
+import { AlertTriangle, ArrowLeft, ArrowLeftRight, CalendarDays, CalendarClock, Download, Plus, Save, Share2, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import type { Json, Tables } from "@/integrations/supabase/types";
@@ -833,32 +833,78 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
     toast.success("Registro de folga removido. Salve a escala para confirmar.");
   }
 
+  async function criarArquivoPdfEscala(): Promise<File | null> {
+    if (!escalaAtiva || salvando) return null;
+    if (!(await salvarEscala())) return null;
+
+    const bytes = await gerarPdfEscalaMotoristas({
+      competencia: escalaAtiva.competencia,
+      motoristas: dados.motoristas,
+      unidades,
+      servicos,
+      observacoes_gerais: observacoes,
+      lembretes_operacionais: lembretes,
+      folgas: dados.folgas ?? [],
+      transferencias: dados.transferencias ?? [],
+    });
+    const blob = new Blob([bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer], { type: "application/pdf" });
+    return new File([blob], "Escala_Motoristas_" + escalaAtiva.competencia + ".pdf", { type: "application/pdf" });
+  }
+
+  function baixarArquivoPdf(arquivo: File) {
+    const url = URL.createObjectURL(arquivo);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = arquivo.name;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  }
+
   async function baixarPdf() {
-    if (!escalaAtiva || salvando) return;
-    if (!(await salvarEscala())) return;
     try {
-      const bytes = await gerarPdfEscalaMotoristas({
-        competencia: escalaAtiva.competencia,
-        motoristas: dados.motoristas,
-        unidades,
-        servicos,
-        observacoes_gerais: observacoes,
-        lembretes_operacionais: lembretes,
-        folgas: dados.folgas ?? [],
-        transferencias: dados.transferencias ?? [],
-      });
-      const blob = new Blob([bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer], { type: "application/pdf" });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = "Escala_Motoristas_" + escalaAtiva.competencia + ".pdf";
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      URL.revokeObjectURL(url);
+      const arquivo = await criarArquivoPdfEscala();
+      if (!arquivo) return;
+      baixarArquivoPdf(arquivo);
       toast.success("PDF da escala gerado.");
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Não foi possível gerar o PDF.");
+    }
+  }
+
+  async function compartilharEscala() {
+    if (!escalaAtiva || salvando) return;
+    const janelaWhatsApp = window.open("about:blank", "_blank");
+    try {
+      const arquivo = await criarArquivoPdfEscala();
+      if (!arquivo) {
+        janelaWhatsApp?.close();
+        return;
+      }
+
+      const titulo = "Escala dos Motoristas - " + competenciaNome(escalaAtiva.competencia);
+      const mensagem = "Segue a escala dos motoristas referente a " + competenciaNome(escalaAtiva.competencia) + ".";
+      const podeCompartilharArquivo = typeof navigator.share === "function"
+        && (typeof navigator.canShare !== "function" || navigator.canShare({ files: [arquivo] }));
+
+      if (podeCompartilharArquivo) {
+        janelaWhatsApp?.close();
+        await navigator.share({ files: [arquivo], title: titulo, text: mensagem });
+        toast.success("Selecione o WhatsApp na lista de aplicativos para enviar o PDF.");
+        return;
+      }
+
+      baixarArquivoPdf(arquivo);
+      const textoWhatsApp = mensagem + " O PDF da escala foi baixado; anexe-o nesta conversa antes de enviar.";
+      const urlWhatsApp = "https://wa.me/?text=" + encodeURIComponent(textoWhatsApp);
+      if (janelaWhatsApp) janelaWhatsApp.location.href = urlWhatsApp;
+      else window.location.href = urlWhatsApp;
+      toast.info("PDF baixado. Anexe o arquivo na conversa do WhatsApp.");
+    } catch (error) {
+      janelaWhatsApp?.close();
+      if (error instanceof DOMException && error.name === "AbortError") return;
+      toast.error(error instanceof Error ? error.message : "Não foi possível compartilhar a escala.");
     }
   }
 
@@ -1066,6 +1112,9 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
           </Button>
           <Button onClick={() => void baixarPdf()} disabled={salvando}>
             <Download className="h-4 w-4" /> Gerar PDF
+          </Button>
+          <Button variant="outline" onClick={() => void compartilharEscala()} disabled={salvando}>
+            <Share2 className="h-4 w-4" /> Compartilhar escala
           </Button>
         </div>
       </div>
@@ -1289,6 +1338,9 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
         </Button>
         <Button onClick={() => void baixarPdf()} disabled={salvando}>
           <Download className="h-4 w-4" /> Gerar PDF da escala
+        </Button>
+        <Button variant="outline" onClick={() => void compartilharEscala()} disabled={salvando}>
+          <Share2 className="h-4 w-4" /> Compartilhar escala
         </Button>
       </div>
 
