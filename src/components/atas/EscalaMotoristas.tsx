@@ -1,6 +1,6 @@
 import { Fragment, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, CalendarDays, Download, Plus, Save, Trash2 } from "lucide-react";
+import { AlertTriangle, ArrowLeft, ArrowLeftRight, CalendarDays, CalendarClock, Copy, Download, Plus, Save, ShieldCheck, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import type { Json, Tables } from "@/integrations/supabase/types";
@@ -29,11 +29,49 @@ type MotoristaEscala = {
   ferias_fim: string | null;
   turnos: Record<string, CelulaEscala>;
 };
-type DadosEscala = { motoristas: MotoristaEscala[] };
+type TarefaCobertura = {
+  data: string;
+  dia: number;
+  turno: Turno;
+  tarefas_transferidas: CelulaEscala;
+  tarefas_do_substituto: CelulaEscala;
+};
+type FolgaProgramada = {
+  id: string;
+  motorista_id: string;
+  motorista_nome: string;
+  tipo: "solicitada" | "abonada";
+  inicio: string;
+  fim: string;
+  substituto_id: string;
+  substituto_nome: string;
+  veiculo_motorista: string;
+  veiculo_substituto: string;
+  observacao: string;
+  coberturas: TarefaCobertura[];
+};
+type TransferenciaRegistro = {
+  id: string;
+  data: string;
+  origem_id: string;
+  origem_nome: string;
+  destino_id: string;
+  destino_nome: string;
+  veiculo_origem: string;
+  veiculo_destino: string;
+  tarefas_transferidas: number;
+  alerta_veiculo: boolean;
+};
+type DadosEscala = {
+  motoristas: MotoristaEscala[];
+  folgas: FolgaProgramada[];
+  transferencias: TransferenciaRegistro[];
+};
 type Lembrete = { titulo: string; texto: string };
 type FeriasFormulario = { ativo: boolean; inicio: string; fim: string };
 type VeiculoFormulario = { veiculo: string; placa: string };
 type CelulaEmEdicao = { motoristaId: string; dia: number; turno: Turno };
+type AnaliseVeiculo = { diferente: boolean; mensagem: string };
 
 const DIAS = [
   { numero: 1, nome: "Segunda-feira" },
@@ -81,9 +119,59 @@ function chaveTurno(dia: number, turno: Turno) {
 function celulaVazia(): CelulaEscala {
   return { unidades: [], servicos: [], descricao: "" };
 }
+function normalizarTexto(valor: string) {
+  return valor.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+}
+function competenciaAnterior(valor: string) {
+  const partes = valor.split("-").map(Number);
+  if (!partes[0] || !partes[1]) return "";
+  const data = new Date(partes[0], partes[1] - 2, 1, 12);
+  return data.getFullYear() + "-" + String(data.getMonth() + 1).padStart(2, "0");
+}
+function ehColetaDomiciliar(id: string, servicos: Servico[]) {
+  return servicos.some((servico) => servico.id === id && normalizarTexto(servico.nome) === "coleta domiciliar");
+}
+function ehSecretariaSaude(unidade: Unidade) {
+  return normalizarTexto(unidade.nome) === "secretaria de saude";
+}
+function celulaTemAtividade(celula: CelulaEscala | undefined) {
+  return !!celula && (celula.unidades.length > 0 || celula.servicos.length > 0 || !!celula.descricao.trim());
+}
+function clonarCelula(celula: CelulaEscala | undefined): CelulaEscala {
+  if (!celula) return celulaVazia();
+  return {
+    unidades: [...(celula.unidades ?? [])],
+    servicos: [...(celula.servicos ?? [])],
+    descricao: String(celula.descricao ?? ""),
+  };
+}
+function capacidadeVeiculo(veiculo: string): number | null {
+  const nome = normalizarTexto(veiculo);
+  if (nome.includes("spin")) return 7;
+  if (nome.includes("toro")) return 5;
+  return null;
+}
+function analisarVeiculos(origem: MotoristaEscala, destino: MotoristaEscala): AnaliseVeiculo {
+  const veiculoOrigem = origem.veiculo.trim() || "não informado";
+  const veiculoDestino = destino.veiculo.trim() || "não informado";
+  const diferentes = normalizarTexto(veiculoOrigem) !== normalizarTexto(veiculoDestino);
+  if (!diferentes) return { diferente: false, mensagem: "" };
+  const capacidadeOrigem = capacidadeVeiculo(veiculoOrigem);
+  const capacidadeDestino = capacidadeVeiculo(veiculoDestino);
+  const origemLabel = veiculoOrigem.toLocaleUpperCase("pt-BR") + (capacidadeOrigem ? " (" + capacidadeOrigem + " lugares)" : "");
+  const destinoLabel = veiculoDestino.toLocaleUpperCase("pt-BR") + (capacidadeDestino ? " (" + capacidadeDestino + " lugares)" : "");
+  const alertaCapacidade = capacidadeOrigem && capacidadeDestino && capacidadeDestino < capacidadeOrigem
+    ? " O veículo de destino tem menor capacidade e poderá não comportar determinadas tarefas."
+    : " Confira se o veículo de destino atende às necessidades das atividades transferidas.";
+  return {
+    diferente: true,
+    mensagem: "Atenção: " + origem.nome + " utiliza " + origemLabel + " e " + destino.nome + " utiliza " + destinoLabel + "." + alertaCapacidade + " Deseja continuar?",
+  };
+}
 function dadosDaProgramacao(valor: Json): DadosEscala {
   const dado = valor as unknown as Partial<DadosEscala>;
   if (!Array.isArray(dado.motoristas)) return { motoristas: [] };
+  const registro = dado as Partial<DadosEscala>;
   return {
     motoristas: dado.motoristas.map((motorista) => ({
       id: String(motorista.id ?? crypto.randomUUID()),
@@ -95,6 +183,8 @@ function dadosDaProgramacao(valor: Json): DadosEscala {
       ferias_fim: motorista.ferias_fim ?? null,
       turnos: motorista.turnos && typeof motorista.turnos === "object" ? motorista.turnos : {},
     })),
+    folgas: Array.isArray(registro.folgas) ? registro.folgas : [],
+    transferencias: Array.isArray(registro.transferencias) ? registro.transferencias : [],
   };
 }
 function lembretesDaProgramacao(valor: Json): Lembrete[] {
@@ -108,7 +198,12 @@ function textoDaCelula(celula: CelulaEscala | undefined, unidades: Unidade[], se
   if (!celula) return "";
   const siglas = celula.servicos.map((id) => servicos.find((item) => item.id === id)?.sigla).filter(Boolean);
   const nomesUnidades = celula.unidades.map((id) => unidades.find((item) => item.id === id)?.nome).filter(Boolean);
-  return [...siglas, ...nomesUnidades, celula.descricao.trim()].filter(Boolean).join(" ");
+  const nomesComDestaque = celula.unidades.map((id) => {
+    const unidade = unidades.find((item) => item.id === id);
+    if (!unidade) return "";
+    return ehSecretariaSaude(unidade) ? "SECRETARIA DE SAÚDE • APOIO/CORINGA" : unidade.nome;
+  }).filter(Boolean);
+  return [...siglas, ...nomesComDestaque, celula.descricao.trim()].filter(Boolean).join(" ");
 }
 
 export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
@@ -125,6 +220,19 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
   const [salvando, setSalvando] = useState(false);
   const [celulaEmEdicao, setCelulaEmEdicao] = useState<CelulaEmEdicao | null>(null);
   const [rascunhoCelula, setRascunhoCelula] = useState<CelulaEscala>(celulaVazia());
+  const [replicarAnterior, setReplicarAnterior] = useState(false);
+  const [dialogTransferencia, setDialogTransferencia] = useState(false);
+  const [origemTransferencia, setOrigemTransferencia] = useState("");
+  const [destinoTransferencia, setDestinoTransferencia] = useState("");
+  const [confirmarRiscoTransferencia, setConfirmarRiscoTransferencia] = useState(false);
+  const [dialogFolga, setDialogFolga] = useState(false);
+  const [folgaMotoristaId, setFolgaMotoristaId] = useState("");
+  const [folgaTipo, setFolgaTipo] = useState<"solicitada" | "abonada">("solicitada");
+  const [folgaInicio, setFolgaInicio] = useState("");
+  const [folgaFim, setFolgaFim] = useState("");
+  const [folgaSubstitutoId, setFolgaSubstitutoId] = useState("");
+  const [folgaObservacao, setFolgaObservacao] = useState("");
+  const [confirmarRiscoFolga, setConfirmarRiscoFolga] = useState(false);
 
   const programacoesQ = useQuery({
     queryKey: ["escala-motoristas-programacoes"],
@@ -166,7 +274,21 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
   const erroCatalogos = condutoresQ.error ?? unidadesQ.error ?? servicosQ.error;
   const programacoes = useMemo(() => programacoesQ.data ?? [], [programacoesQ.data]);
 
+  const competenciaAnteriorSelecionada = competenciaAnterior(competencia);
+  const escalaAnteriorDisponivel = programacoes.some((item) => item.competencia === competenciaAnteriorSelecionada);
+  const motoristaOrigemTransferencia = dados.motoristas.find((item) => item.id === origemTransferencia) ?? null;
+  const motoristaDestinoTransferencia = dados.motoristas.find((item) => item.id === destinoTransferencia) ?? null;
+  const analiseTransferencia = motoristaOrigemTransferencia && motoristaDestinoTransferencia
+    ? analisarVeiculos(motoristaOrigemTransferencia, motoristaDestinoTransferencia)
+    : { diferente: false, mensagem: "" };
+  const motoristaDaFolga = dados.motoristas.find((item) => item.id === folgaMotoristaId) ?? null;
+  const substitutoDaFolga = dados.motoristas.find((item) => item.id === folgaSubstitutoId) ?? null;
+  const analiseFolga = motoristaDaFolga && substitutoDaFolga
+    ? analisarVeiculos(motoristaDaFolga, substitutoDaFolga)
+    : { diferente: false, mensagem: "" };
+
   function abrirDialogNova() {
+    setReplicarAnterior(false);
     setCompetencia(competenciaAtual());
     setVeiculosFormulario(Object.fromEntries(condutores.map((condutor) => [
       condutor.id,
@@ -207,7 +329,12 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
 
   function abrirCelula(motorista: MotoristaEscala, dia: number, turno: Turno) {
     setCelulaEmEdicao({ motoristaId: motorista.id, dia, turno });
-    setRascunhoCelula({ ...(motorista.turnos[chaveTurno(dia, turno)] ?? celulaVazia()) });
+    let inicial = clonarCelula(motorista.turnos[chaveTurno(dia, turno)]);
+    if (turno === "T" && inicial.servicos.some((id) => ehColetaDomiciliar(id, servicos))) {
+      inicial.servicos = inicial.servicos.filter((id) => !ehColetaDomiciliar(id, servicos));
+      toast.warning("Coleta Domiciliar só pode ser programada no período da manhã. A seleção inválida foi removida desta edição.");
+    }
+    setRascunhoCelula(inicial);
   }
 
   function alternarItem(lista: string[], item: string) {
@@ -216,6 +343,10 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
 
   function salvarCelula() {
     if (!celulaEmEdicao) return;
+    if (celulaEmEdicao.turno === "T" && rascunhoCelula.servicos.some((id) => ehColetaDomiciliar(id, servicos))) {
+      toast.error("Regra de bloqueio: Coleta Domiciliar só pode ser cadastrada no período da manhã.");
+      return;
+    }
     const key = chaveTurno(celulaEmEdicao.dia, celulaEmEdicao.turno);
     setDados((atual) => ({
       motoristas: atual.motoristas.map((motorista) => motorista.id === celulaEmEdicao.motoristaId
@@ -267,6 +398,13 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
 
   async function criarEscala() {
     if (salvando || !validarFormularioNova()) return;
+    const escalaAnterior = replicarAnterior
+      ? programacoes.find((item) => item.competencia === competenciaAnteriorSelecionada) ?? null
+      : null;
+    if (replicarAnterior && !escalaAnterior) {
+      toast.error("Não existe uma escala cadastrada para a competência anterior selecionada.");
+      return;
+    }
     const existente = programacoes.find((item) => item.competencia === competencia);
     if (existente) {
       setDialogNova(false);
@@ -279,8 +417,24 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
       const motoristas: MotoristaEscala[] = condutores.map((condutor) => {
         const veiculo = veiculosFormulario[condutor.id] ?? { veiculo: condutor.veiculo_padrao ?? "", placa: condutor.placa_padrao ?? "" };
         const ferias = feriasFormulario[condutor.id];
+        const motoristaAnterior = escalaAnterior
+          ? dadosDaProgramacao(escalaAnterior.dados).motoristas.find((item) =>
+              item.condutor_id === condutor.id || normalizarTexto(item.nome) === normalizarTexto(condutor.nome))
+          : undefined;
         const turnos: Record<string, CelulaEscala> = {};
-        for (const dia of DIAS) for (const turno of TURNOS) turnos[chaveTurno(dia.numero, turno)] = celulaVazia();
+        for (const dia of DIAS) {
+          for (const turno of TURNOS) {
+            const key = chaveTurno(dia.numero, turno);
+            const anterior = motoristaAnterior?.turnos[key];
+            const servicosReplicados = anterior?.servicos?.filter((id) =>
+              !(turno === "T" && ehColetaDomiciliar(id, servicos))) ?? [];
+            turnos[key] = {
+              unidades: [...(anterior?.unidades ?? [])],
+              servicos: servicosReplicados,
+              descricao: anterior?.descricao ?? "",
+            };
+          }
+        }
         return {
           id: crypto.randomUUID(),
           condutor_id: condutor.id,
@@ -292,12 +446,16 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
           turnos,
         };
       });
-      const novoDado: DadosEscala = { motoristas };
+      const novoDado: DadosEscala = { motoristas, folgas: [], transferencias: [] };
+      const observacoesIniciais = escalaAnterior?.observacoes_gerais ?? OBSERVACAO_PADRAO;
+      const lembretesIniciais = escalaAnterior
+        ? lembretesDaProgramacao(escalaAnterior.lembretes_operacionais)
+        : LEMBRETES_PADRAO;
       const { data, error } = await supabase.from("escala_motoristas_programacoes").insert({
         competencia,
         dados: novoDado as unknown as Json,
-        observacoes_gerais: OBSERVACAO_PADRAO,
-        lembretes_operacionais: LEMBRETES_PADRAO as unknown as Json,
+        observacoes_gerais: observacoesIniciais,
+        lembretes_operacionais: lembretesIniciais as unknown as Json,
       }).select("*").single();
       if (error) {
         if (error.code === "23505") {
@@ -324,6 +482,14 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
 
   async function salvarEscala(): Promise<boolean> {
     if (!escalaAtiva || salvando) return false;
+    const possuiColetaTarde = dados.motoristas.some((motorista) =>
+      DIAS.some((dia) => motorista.turnos[chaveTurno(dia.numero, "T")]?.servicos
+        .some((id) => ehColetaDomiciliar(id, servicos))),
+    );
+    if (possuiColetaTarde) {
+      toast.error("A escala contém Coleta Domiciliar no período da tarde. Corrija os lançamentos antes de salvar.");
+      return false;
+    }
     setSalvando(true);
     try {
       const { error } = await supabase.from("escala_motoristas_programacoes").update({
@@ -351,6 +517,171 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
     }
   }
 
+
+  function abrirDialogTransferencia() {
+    setOrigemTransferencia(dados.motoristas[0]?.id ?? "");
+    setDestinoTransferencia(dados.motoristas[1]?.id ?? "");
+    setConfirmarRiscoTransferencia(false);
+    setDialogTransferencia(true);
+  }
+
+  function contarCelulasComAtividades(motorista: MotoristaEscala) {
+    return DIAS.reduce((total, dia) => total + TURNOS.filter((turno) =>
+      celulaTemAtividade(motorista.turnos[chaveTurno(dia.numero, turno)]),
+    ).length, 0);
+  }
+
+  function executarTransferencia() {
+    const origem = dados.motoristas.find((item) => item.id === origemTransferencia);
+    const destino = dados.motoristas.find((item) => item.id === destinoTransferencia);
+    if (!origem || !destino || origem.id === destino.id) {
+      toast.error("Selecione dois motoristas diferentes.");
+      return;
+    }
+    const analise = analisarVeiculos(origem, destino);
+    if (analise.diferente && !confirmarRiscoTransferencia) {
+      toast.error("Confirme que deseja prosseguir mesmo com veículos diferentes.");
+      return;
+    }
+    const quantidade = contarCelulasComAtividades(origem);
+    if (!quantidade) {
+      toast.warning("O motorista selecionado não possui tarefas cadastradas para transferir.");
+      return;
+    }
+    const turnosDestino = { ...destino.turnos };
+    const turnosOrigem = { ...origem.turnos };
+    for (const dia of DIAS) {
+      for (const turno of TURNOS) {
+        const key = chaveTurno(dia.numero, turno);
+        const tarefasOrigem = clonarCelula(turnosOrigem[key]);
+        if (!celulaTemAtividade(tarefasOrigem)) continue;
+        const tarefasDestino = clonarCelula(turnosDestino[key]);
+        turnosDestino[key] = {
+          unidades: Array.from(new Set([...tarefasDestino.unidades, ...tarefasOrigem.unidades])),
+          servicos: Array.from(new Set([...tarefasDestino.servicos, ...tarefasOrigem.servicos])),
+          descricao: [tarefasDestino.descricao.trim(), tarefasOrigem.descricao.trim()].filter(Boolean).join(" | "),
+        };
+        turnosOrigem[key] = celulaVazia();
+      }
+    }
+    const registro: TransferenciaRegistro = {
+      id: crypto.randomUUID(),
+      data: new Date().toISOString(),
+      origem_id: origem.id,
+      origem_nome: origem.nome,
+      destino_id: destino.id,
+      destino_nome: destino.nome,
+      veiculo_origem: origem.veiculo,
+      veiculo_destino: destino.veiculo,
+      tarefas_transferidas: quantidade,
+      alerta_veiculo: analise.diferente,
+    };
+    setDados((atual) => ({
+      ...atual,
+      motoristas: atual.motoristas.map((item) => {
+        if (item.id === origem.id) return { ...item, turnos: turnosOrigem };
+        if (item.id === destino.id) return { ...item, turnos: turnosDestino };
+        return item;
+      }),
+      transferencias: [...(atual.transferencias ?? []), registro],
+    }));
+    setDialogTransferencia(false);
+    setConfirmarRiscoTransferencia(false);
+    toast.success(quantidade + " célula(s) de tarefas transferida(s) de " + origem.nome + " para " + destino.nome + ". Salve a escala para confirmar.");
+  }
+
+  function abrirDialogFolga() {
+    setFolgaMotoristaId(dados.motoristas[0]?.id ?? "");
+    setFolgaSubstitutoId(dados.motoristas[1]?.id ?? "");
+    setFolgaTipo("solicitada");
+    setFolgaInicio(escalaAtiva?.competencia ? escalaAtiva.competencia + "-01" : "");
+    setFolgaFim(escalaAtiva?.competencia ? ultimoDiaCompetencia(escalaAtiva.competencia) : "");
+    setFolgaObservacao("");
+    setConfirmarRiscoFolga(false);
+    setDialogFolga(true);
+  }
+
+  function clonarTarefasDia(motorista: MotoristaEscala, substituto: MotoristaEscala, inicio: string, fim: string): TarefaCobertura[] {
+    const tarefas: TarefaCobertura[] = [];
+    const cursor = new Date(inicio + "T12:00:00");
+    const limite = new Date(fim + "T12:00:00");
+    while (cursor <= limite) {
+      const dia = cursor.getDay();
+      if (dia >= 1 && dia <= 5) {
+        const data = cursor.getFullYear() + "-" + String(cursor.getMonth() + 1).padStart(2, "0") + "-" + String(cursor.getDate()).padStart(2, "0");
+        for (const turno of TURNOS) {
+          const key = chaveTurno(dia, turno);
+          const tarefasOrigem = clonarCelula(motorista.turnos[key]);
+          if (!celulaTemAtividade(tarefasOrigem)) continue;
+          tarefas.push({
+            data,
+            dia,
+            turno,
+            tarefas_transferidas: tarefasOrigem,
+            tarefas_do_substituto: clonarCelula(substituto.turnos[key]),
+          });
+        }
+      }
+      cursor.setDate(cursor.getDate() + 1);
+    }
+    return tarefas;
+  }
+
+  function salvarFolgaProgramada() {
+    if (!motoristaDaFolga || !substitutoDaFolga) {
+      toast.error("Selecione o motorista e o profissional que fará a cobertura.");
+      return;
+    }
+    if (motoristaDaFolga.id === substitutoDaFolga.id) {
+      toast.error("O motorista de cobertura deve ser diferente do profissional afastado.");
+      return;
+    }
+    if (!folgaInicio || !folgaFim || folgaFim < folgaInicio) {
+      toast.error("Informe um intervalo válido para a folga.");
+      return;
+    }
+    if (!folgaInicio.startsWith(escalaAtiva!.competencia) || !folgaFim.startsWith(escalaAtiva!.competencia)) {
+      toast.error("O período da folga deve estar dentro da competência da escala.");
+      return;
+    }
+    if (analiseFolga.diferente && !confirmarRiscoFolga) {
+      toast.error("Confirme a cobertura mesmo com veículos diferentes.");
+      return;
+    }
+    const conflitoFerias = [motoristaDaFolga, substitutoDaFolga].some((motorista) =>
+      motorista.ferias_inicio && motorista.ferias_fim &&
+      folgaInicio <= motorista.ferias_fim && folgaFim >= motorista.ferias_inicio,
+    );
+    if (conflitoFerias) {
+      toast.error("Um dos motoristas selecionados possui férias que coincidem com o período da folga.");
+      return;
+    }
+    const coberturas = clonarTarefasDia(motoristaDaFolga, substitutoDaFolga, folgaInicio, folgaFim);
+    const registro: FolgaProgramada = {
+      id: crypto.randomUUID(),
+      motorista_id: motoristaDaFolga.id,
+      motorista_nome: motoristaDaFolga.nome,
+      tipo: folgaTipo,
+      inicio: folgaInicio,
+      fim: folgaFim,
+      substituto_id: substitutoDaFolga.id,
+      substituto_nome: substitutoDaFolga.nome,
+      veiculo_motorista: motoristaDaFolga.veiculo,
+      veiculo_substituto: substitutoDaFolga.veiculo,
+      observacao: folgaObservacao.trim(),
+      coberturas,
+    };
+    setDados((atual) => ({ ...atual, folgas: [...(atual.folgas ?? []), registro] }));
+    setDialogFolga(false);
+    setConfirmarRiscoFolga(false);
+    toast.success("Folga registrada e tarefas da escala vinculadas à cobertura. Salve a escala para confirmar.");
+  }
+
+  function removerFolga(id: string) {
+    setDados((atual) => ({ ...atual, folgas: (atual.folgas ?? []).filter((item) => item.id !== id) }));
+    toast.success("Registro de folga removido. Salve a escala para confirmar.");
+  }
+
   async function baixarPdf() {
     if (!escalaAtiva || salvando) return;
     if (!(await salvarEscala())) return;
@@ -362,6 +693,7 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
         servicos,
         observacoes_gerais: observacoes,
         lembretes_operacionais: lembretes,
+        folgas: dados.folgas ?? [],
       });
       const blob = new Blob([bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer], { type: "application/pdf" });
       const url = URL.createObjectURL(blob);
