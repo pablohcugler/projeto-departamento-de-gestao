@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { adminApi } from "@/lib/admin-api";
 import { supabase } from "@/integrations/supabase/client";
@@ -16,6 +16,7 @@ import { ImportacaoLoteAtas } from "@/components/atas/ImportacaoLoteAtas";
 import { VERSAO_SISTEMA } from "@/lib/release-notes";
 import { compactarPdfsDoAcervo, resumoEconomiaAcervo, type ProgressoCompactacaoAcervo, type RelatorioCompactacaoAcervo } from "@/lib/pdf-acervo";
 import { formatarTamanhoArquivo } from "@/lib/pdf-compression";
+import { CHAVE_LIMITE_ANEXOS, QUERY_KEY_LIMITE_ANEXOS, LIMITE_ANEXOS_PADRAO_MB, LIMITE_ANEXOS_MIN_MB, LIMITE_ANEXOS_MAX_MB, obterLimiteAnexosMB } from "@/lib/limite-anexos";
 
 type Usuario = {
   id: string;
@@ -94,6 +95,8 @@ export function Administracao() {
   const [compactandoPdfs, setCompactandoPdfs] = useState(false);
   const [progressoPdfs, setProgressoPdfs] = useState<ProgressoCompactacaoAcervo | null>(null);
   const [relatorioPdfs, setRelatorioPdfs] = useState<RelatorioCompactacaoAcervo | null>(null);
+  const [limiteAnexosMbForm, setLimiteAnexosMbForm] = useState(String(LIMITE_ANEXOS_PADRAO_MB));
+  const [salvandoLimiteAnexos, setSalvandoLimiteAnexos] = useState(false);
 
   const consulta = useQuery({
     queryKey: ["administracao-usuarios"],
@@ -167,6 +170,17 @@ export function Administracao() {
   });
   const [atualizandoIntegracaoBll, setAtualizandoIntegracaoBll] = useState(false);
   const integracaoBllAtiva = integracaoBllQ.data ?? true;
+
+  const limiteAnexosQ = useQuery({
+    queryKey: QUERY_KEY_LIMITE_ANEXOS,
+    queryFn: obterLimiteAnexosMB,
+    enabled: aba === "arquivos",
+    staleTime: 30_000,
+    refetchOnWindowFocus: true,
+  });
+  useEffect(() => {
+    if (limiteAnexosQ.data !== undefined) setLimiteAnexosMbForm(String(limiteAnexosQ.data));
+  }, [limiteAnexosQ.data]);
 
   const atasQ = useQuery({
     queryKey: ["administracao-atas"],
@@ -300,6 +314,32 @@ export function Administracao() {
       toast.error(erro instanceof Error ? erro.message : "Não foi possível alterar a integração BLL.");
     } finally {
       setAtualizandoIntegracaoBll(false);
+    }
+  }
+
+
+  async function salvarLimiteAnexos() {
+    const limite = Number(limiteAnexosMbForm);
+    if (!Number.isInteger(limite) || limite < LIMITE_ANEXOS_MIN_MB || limite > LIMITE_ANEXOS_MAX_MB) {
+      toast.error(`Informe um limite inteiro entre ${LIMITE_ANEXOS_MIN_MB} e ${LIMITE_ANEXOS_MAX_MB} MB.`);
+      return;
+    }
+    if (salvandoLimiteAnexos) return;
+
+    setSalvandoLimiteAnexos(true);
+    try {
+      await adminApi({
+        action: "update-system-setting",
+        key: CHAVE_LIMITE_ANEXOS,
+        limite_mb: limite,
+      });
+      qc.setQueryData(QUERY_KEY_LIMITE_ANEXOS, limite);
+      await qc.invalidateQueries({ queryKey: QUERY_KEY_LIMITE_ANEXOS });
+      toast.success(`Limite máximo por anexo atualizado para ${limite} MB.`);
+    } catch (erro) {
+      toast.error(erro instanceof Error ? erro.message : "Não foi possível salvar o limite de anexos.");
+    } finally {
+      setSalvandoLimiteAnexos(false);
     }
   }
 
@@ -526,6 +566,39 @@ export function Administracao() {
               Verifica os documentos PDF já armazenados no bucket privado de anexos e apresenta a economia obtida. Os novos PDFs também passam pela mesma otimização antes do envio.
             </p>
           </div>
+
+          <section className="grid gap-4 rounded-xl border bg-card p-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end sm:p-5">
+            <div className="space-y-2">
+              <div>
+                <h4 className="font-semibold">Tamanho máximo de cada anexo</h4>
+                <p className="text-sm text-muted-foreground">
+                  Define o tamanho permitido por arquivo enviado nos módulos do sistema. A regra vale para novos anexos e não altera documentos já armazenados.
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <Label htmlFor="limite-anexos-mb" className="shrink-0">Limite por arquivo</Label>
+                <Input
+                  id="limite-anexos-mb"
+                  type="number"
+                  min={LIMITE_ANEXOS_MIN_MB}
+                  max={LIMITE_ANEXOS_MAX_MB}
+                  step={1}
+                  className="w-28"
+                  value={limiteAnexosMbForm}
+                  onChange={(event) => setLimiteAnexosMbForm(event.target.value)}
+                  disabled={salvandoLimiteAnexos}
+                />
+                <span className="text-sm text-muted-foreground">MB</span>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Informe um número inteiro entre {LIMITE_ANEXOS_MIN_MB} e {LIMITE_ANEXOS_MAX_MB} MB. Padrão inicial: {LIMITE_ANEXOS_PADRAO_MB} MB.
+                {limiteAnexosQ.isError ? " Não foi possível carregar a configuração salva; o padrão está sendo exibido." : ""}
+              </p>
+            </div>
+            <Button type="button" onClick={() => void salvarLimiteAnexos()} disabled={salvandoLimiteAnexos || limiteAnexosQ.isLoading}>
+              {salvandoLimiteAnexos ? <><RefreshCw className="h-4 w-4 animate-spin" /> Salvando...</> : "Salvar limite"}
+            </Button>
+          </section>
 
           <div className="rounded-xl border bg-muted/30 p-4 sm:p-5">
             <div className="font-medium">Critérios de preservação</div>
