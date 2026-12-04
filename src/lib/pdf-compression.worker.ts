@@ -16,7 +16,7 @@ const MIN_IMAGE_BYTES = 180_000;
 const MIN_PIXELS = 1_000_000;
 const MAX_PIXELS = 28_000_000;
 
-function getNumber(dict: InstanceType<typeof PDFDict>, key: string): number | null {
+function getNumber(dict: PDFDict, key: string): number | null {
   const value = dict.get(PDFName.of(key));
   return value instanceof PDFNumber ? value.asNumber() : null;
 }
