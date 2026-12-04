@@ -658,6 +658,17 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
       toast.error("Um dos motoristas selecionados possui férias que coincidem com o período da folga.");
       return;
     }
+    const conflitoFolgaExistente = (dados.folgas ?? []).some((item) => {
+      const datasSobrepostas = folgaInicio <= item.fim && folgaFim >= item.inicio;
+      const motoristaJaEnvolvido = [motoristaDaFolga.id, substitutoDaFolga.id].some((id) =>
+        item.motorista_id === id || item.substituto_id === id,
+      );
+      return datasSobrepostas && motoristaJaEnvolvido;
+    });
+    if (conflitoFolgaExistente) {
+      toast.error("Um dos motoristas já está envolvido em outra folga ou cobertura nesse intervalo. Verifique os registros existentes.");
+      return;
+    }
     const coberturas = clonarTarefasDia(motoristaDaFolga, substitutoDaFolga, folgaInicio, folgaFim);
     const registro: FolgaProgramada = {
       id: crypto.randomUUID(),
