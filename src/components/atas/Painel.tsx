@@ -3,6 +3,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { otimizarPdfAnexo } from "@/lib/pdf-compression";
+import { QUERY_KEY_LIMITE_ANEXOS, LIMITE_ANEXOS_PADRAO_MB, obterLimiteAnexosMB, validarTamanhoAnexo } from "@/lib/limite-anexos";
 import type { Tables } from "@/integrations/supabase/types";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -294,6 +295,15 @@ export function Painel({ nome, userId }: { nome?: string | null; userId: string 
     },
     staleTime: 30_000,
   });
+  const limiteAnexosQ = useQuery({
+    queryKey: QUERY_KEY_LIMITE_ANEXOS,
+    queryFn: obterLimiteAnexosMB,
+    enabled: aba === "atas",
+    staleTime: 30_000,
+    refetchOnWindowFocus: true,
+  });
+  const limiteAnexosMB = limiteAnexosQ.data ?? LIMITE_ANEXOS_PADRAO_MB;
+
   // Mantém a interface atual caso a migração ainda não tenha sido aplicada.
   const integracaoBllAtiva = integracaoBllQ.data ?? true;
 
@@ -377,8 +387,13 @@ export function Painel({ nome, userId }: { nome?: string | null; userId: string 
       toast.error("Selecione um arquivo PDF da Ata de Registro de Preços.");
       return;
     }
-    if (arquivo.size === 0 || arquivo.size > 10 * 1024 * 1024) {
-      toast.error(arquivo.size === 0 ? "O arquivo selecionado está vazio." : "O PDF ultrapassa o limite de 10 MB.");
+    if (limiteAnexosQ.isLoading) {
+      toast.info("Aguarde o carregamento do limite de anexos configurado.");
+      return;
+    }
+    const erroTamanho = validarTamanhoAnexo(arquivo, limiteAnexosMB);
+    if (erroTamanho) {
+      toast.error(erroTamanho);
       return;
     }
 
@@ -547,6 +562,8 @@ export function Painel({ nome, userId }: { nome?: string | null; userId: string 
       const seguro = arquivoPdfAta.name.normalize("NFD").replace(/[^\w.\-]+/g, "_");
       const caminho = "ata/" + ataIdSalva + "/" + Date.now() + "_" + seguro;
       const preparado = await otimizarPdfAnexo(arquivoPdfAta);
+      const erroTamanhoFinal = validarTamanhoAnexo({ name: arquivoPdfAta.name, size: preparado.arquivo.size }, limiteAnexosMB);
+      if (erroTamanhoFinal) throw new Error(erroTamanhoFinal);
       const upload = await supabase.storage.from("anexos").upload(caminho, preparado.arquivo, {
         contentType: "application/pdf",
         upsert: false,
