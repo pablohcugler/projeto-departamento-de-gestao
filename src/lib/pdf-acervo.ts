@@ -102,13 +102,13 @@ export async function compactarPdfsDoAcervo(
 
       const original = new Blob([await originalBaixado.arrayBuffer()], { type: "application/pdf" });
       estado.bytesOriginais += original.size;
+      estado.bytesFinais += original.size;
       const preparado = await otimizarPdfAnexo(original);
 
       if (preparado.resultado?.status === "skipped") {
         estado.ignorados++;
       } else if (preparado.resultado?.status !== "optimized" || preparado.arquivo.size >= original.size) {
         estado.semReducao++;
-        estado.bytesFinais += original.size;
       } else {
         const backup = PASTA_BACKUP + "/" + crypto.randomUUID() + ".pdf";
         const { error: erroBackup } = await bucket.upload(backup, original, {
@@ -152,7 +152,7 @@ export async function compactarPdfsDoAcervo(
         }
 
         estado.comprimidos++;
-        estado.bytesFinais += preparado.arquivo.size;
+        estado.bytesFinais += preparado.arquivo.size - original.size;
       }
     } catch (erro) {
       estado.erros++;
