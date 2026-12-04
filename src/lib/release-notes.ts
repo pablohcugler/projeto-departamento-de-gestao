@@ -1,4 +1,4 @@
-export const VERSAO_SISTEMA = "1.0.30";
+export const VERSAO_SISTEMA = "1.0.31";
 
 export type NotaVersao = {
   versao: string;
@@ -9,6 +9,17 @@ export type NotaVersao = {
 };
 
 export const HISTORICO_ATUALIZACOES: NotaVersao[] = [
+  {
+    versao: "1.0.31",
+    data: "03/12/2026",
+    titulo: "Correção do compartilhamento da escala",
+    descricao: "A geração do PDF e a abertura do compartilhamento passam a ocorrer em etapas separadas, respeitando a exigência de gesto direto do usuário dos navegadores.",
+    itens: [
+      "Primeiro o sistema prepara e salva o PDF da escala.",
+      "Um segundo clique abre o compartilhamento nativo do aparelho, sem perder a autorização do navegador.",
+      "Nos navegadores sem compartilhamento de arquivos, é possível baixar o PDF e abrir o WhatsApp para anexá-lo manualmente."
+    ]
+  },
   {
     versao: "1.0.30",
     data: "03/12/2026",
