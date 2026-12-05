@@ -1,0 +1,18 @@
+name: Deploy automático no servidor
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-srv-gestor
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: [self-hosted, srv-gestor]
+    steps:
+      - name: Atualizar aplicação e reiniciar serviço
+        run: /opt/gestao-app/atualizar.sh
