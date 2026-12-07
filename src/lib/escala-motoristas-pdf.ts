@@ -233,15 +233,11 @@ function slotText(
     const normalized = rawUnit.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
     const unitName = normalized === "secretaria de saude" ? "SECRETARIA DE SAÚDE • APOIO/CORINGA" : rawUnit;
     const serviceName = services.get(item.servico_id) ?? "";
-    return [unitName, serviceName].filter(Boolean).join("
-");
+    return [unitName, serviceName].filter(Boolean).join("\n");
   }).filter(Boolean);
   if (slot.descricao.trim()) lines.push(slot.descricao.trim());
-  return lines.join("
-
-").toLocaleUpperCase("pt-BR");
+  return lines.join("\n\n").toLocaleUpperCase("pt-BR");
 }
-
 export async function gerarPdfEscalaMotoristas(data: DadosEscalaMotoristasPdf): Promise<Uint8Array> {
   const pdf = await PDFDocument.create();
   const regular = await pdf.embedFont(StandardFonts.Helvetica);
@@ -334,7 +330,7 @@ export async function gerarPdfEscalaMotoristas(data: DadosEscalaMotoristasPdf): 
         const fill = isSupportUnit ? rgb(1, 0.97, 0.86) : shiftIndex % 2 === 0 ? WHITE : rgb(0.985, 0.99, 0.995);
         drawCell(page, cellX, topY, dayW, rowH, fill, isSupportUnit ? rgb(0.86, 0.68, 0.30) : GRID);
         const text = slotText(slot, units, services);
-        drawParagraph(page, text, cellX + 5, topY - 9, dayW - 10, regular, 6.4, TEXT, 7.4, 3);
+        drawParagraph(page, text, cellX + 5, topY - 5.5, dayW - 10, regular, 5.1, TEXT, 5.4, 6);
       });
     }
     y -= rowH * 2;
