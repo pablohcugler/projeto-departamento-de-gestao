@@ -221,13 +221,13 @@ function lembretesDaProgramacao(valor: Json): Lembrete[] {
 }
 function textoDaCelula(celula: CelulaEscala | undefined, unidades: Unidade[], servicos: Servico[]) {
   if (!celula) return "";
-  const siglas = celula.servicos.map((id) => servicos.find((item) => item.id === id)?.sigla).filter(Boolean);
   const nomesComDestaque = celula.unidades.map((id) => {
     const unidade = unidades.find((item) => item.id === id);
     if (!unidade) return "";
     return ehSecretariaSaude(unidade) ? "SECRETARIA DE SAÚDE • APOIO/CORINGA" : unidade.nome;
   }).filter(Boolean);
-  return [...siglas, ...nomesComDestaque, celula.descricao.trim()].filter(Boolean).join(" ");
+  const nomesServicos = celula.servicos.map((id) => servicos.find((item) => item.id === id)?.nome).filter(Boolean);
+  return [nomesComDestaque.join(" / "), nomesServicos.join(" / "), celula.descricao.trim()].filter(Boolean).join("\n");
 }
 
 export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {

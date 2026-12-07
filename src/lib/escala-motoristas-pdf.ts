@@ -216,15 +216,15 @@ function slotText(
 ) {
   if (!slot) return "";
   const parts: string[] = [];
-  const codes = slot.servicos.map((id) => services.get(id)).filter(Boolean);
-  if (codes.length) parts.push(codes.join(" / "));
   const unitNames = slot.unidades.map((id) => {
     const name = units.get(id);
     if (!name) return "";
-    const normalized = name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+    const normalized = name.normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase().trim();
     return normalized === "secretaria de saude" ? "SECRETARIA DE SAÚDE • APOIO/CORINGA" : name;
   }).filter(Boolean);
   if (unitNames.length) parts.push(unitNames.join(" / "));
+  const serviceNames = slot.servicos.map((id) => services.get(id)).filter(Boolean);
+  if (serviceNames.length) parts.push(serviceNames.join(" / "));
   if (slot.descricao.trim()) parts.push(slot.descricao.trim());
   return parts.join(" - ").toLocaleUpperCase("pt-BR");
 }
@@ -235,7 +235,7 @@ export async function gerarPdfEscalaMotoristas(data: DadosEscalaMotoristasPdf): 
   const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
   const page = pdf.addPage([PAGE_W, PAGE_H]);
   const units = new Map(data.unidades.map((unit) => [unit.id, unit.nome]));
-  const services = new Map(data.servicos.map((service) => [service.id, service.sigla ?? service.nome]));
+  const services = new Map(data.servicos.map((service) => [service.id, service.nome]));
   const title = "ESCALA DE MOTORISTAS";
   const month = competenciaLabel(data.competencia);
   const drivers = data.motoristas;

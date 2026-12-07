@@ -1,4 +1,4 @@
-export const VERSAO_SISTEMA = "1.0.33";
+export const VERSAO_SISTEMA = "1.0.36";
 
 export type NotaVersao = {
   versao: string;
@@ -9,6 +9,37 @@ export type NotaVersao = {
 };
 
 export const HISTORICO_ATUALIZACOES: NotaVersao[] = [
+  {
+    versao: "1.0.36",
+    data: "07/12/2026",
+    titulo: "Novo serviço na escala dos motoristas",
+    descricao: "Inclui Visita Nutricionista no catálogo de serviços disponíveis para programação.",
+    itens: [
+      "Adiciona Visita Nutricionista com a sigla VN.",
+      "Mantém a exibição do nome completo do serviço na escala e no PDF."
+    ]
+  },
+  {
+    versao: "1.0.35",
+    data: "07/12/2026",
+    titulo: "Serviços por extenso na escala de motoristas",
+    descricao: "A escala semanal e o PDF passam a exibir o nome completo dos serviços abaixo da unidade atendida.",
+    itens: [
+      "Substitui as siglas pelos nomes completos dos serviços nas células da escala.",
+      "Exibe primeiro a unidade atendida e, logo abaixo, o serviço correspondente.",
+      "Aplica o mesmo padrão no PDF e nos registros de cobertura."
+    ]
+  },
+  {
+    versao: "1.0.34",
+    data: "07/12/2026",
+    titulo: "Atualização do serviço de transporte de equipe",
+    descricao: "Altera a descrição do serviço para Levar/Trazer Equipe na escala dos motoristas.",
+    itens: [
+      "Atualiza o nome exibido para Levar/Trazer Equipe.",
+      "Mantém a sigla LE e preserva os demais serviços."
+    ]
+  },
   {
     versao: "1.0.33",
     data: "07/12/2026",
