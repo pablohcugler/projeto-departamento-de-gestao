@@ -330,10 +330,15 @@ export async function gerarPdfEscalaMotoristas(data: DadosEscalaMotoristasPdf): 
     if (!temaExecutivo) {
       page.drawRectangle({ x: xDriver, y: topY - height, width: cellWidth, height, color: NAVY_2, borderColor: WHITE, borderWidth: 0.5 });
       page.drawRectangle({ x: xDriver + driverW - 7, y: topY - height, width: 7, height, color: TEAL });
+      const iconX = xDriver + 22;
+      const iconY = topY - height / 2;
+      page.drawCircle({ x: iconX, y: iconY, size: 12, borderColor: TEAL, borderWidth: 1.5, color: NAVY_2 });
+      page.drawCircle({ x: iconX, y: iconY + 3.5, size: 3.1, borderColor: TEAL, borderWidth: 1.2 });
+      page.drawEllipse({ x: iconX, y: iconY - 4.5, xScale: 6.2, yScale: 3.8, borderColor: TEAL, borderWidth: 1.2 });
       const name = driver.nome.toLocaleUpperCase("pt-BR");
-      drawText(page, name, xDriver + 12, topY - height / 2 + 5, bold, 10, WHITE);
+      drawText(page, name, xDriver + 42, topY - height / 2 + 5, bold, 10, WHITE);
       const vehicle = [driver.veiculo, driver.placa].filter(Boolean).join("  |  ") || "VEÍCULO NÃO INFORMADO";
-      drawText(page, vehicle.toLocaleUpperCase("pt-BR"), xDriver + 12, topY - height / 2 - 9, regular, 6.5, rgb(0.88, 0.94, 0.97));
+      drawText(page, vehicle.toLocaleUpperCase("pt-BR"), xDriver + 42, topY - height / 2 - 9, regular, 6.2, rgb(0.88, 0.94, 0.97));
       return;
     }
     drawCell(page, xDriver, topY, driverW, height, NAVY_2);
