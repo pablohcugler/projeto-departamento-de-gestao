@@ -1333,7 +1333,7 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
                         const texto = textoDaCelula(celula, unidades, servicos);
                         return (
                           <td key={key} className={"border-l border-t p-1 " + (normalizarAtendimentos(celula).some((atendimento) => {
-                            const unidade = unidades.find((item) => item.id === id);
+                            const unidade = unidades.find((item) => item.id === atendimento.unidade_id);
                             return !!unidade && ehSecretariaSaude(unidade);
                           }) ? "bg-amber-50" : "")}>
                             <button type="button" onClick={() => abrirCelula(motorista, dia.numero, "T")} className="min-h-[65px] w-full whitespace-pre-wrap rounded-md px-2 py-2 text-left text-[11px] leading-relaxed transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
