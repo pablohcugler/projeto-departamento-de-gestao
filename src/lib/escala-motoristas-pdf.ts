@@ -275,7 +275,7 @@ export async function gerarPdfEscalaMotoristas(data: DadosEscalaMotoristasPdf): 
     ? 18
     : new Date(Date.UTC(Number(yearPart), Number(monthPart), 0)).getUTCDate();
   const dateRange = "01 a 05 de " + monthTitle;
-  const monthlyDateRange = "01 a " + String(lastScheduledDay).padStart(2, "0") + " de " + monthTitle + " de " + yearPart;
+  const monthlyDateRange = "01 a " + String(lastScheduledDay).padStart(2, "0") + " de " + monthTitle;
 
   const drawCalendarIcon = (page: PDFPage, x: number, y: number, color: ReturnType<typeof rgb>, scale = 1) => {
     page.drawRectangle({ x, y, width: 17 * scale, height: 15 * scale, borderColor: color, borderWidth: 1.35 * scale, color: temaExecutivo ? NAVY : WHITE });
