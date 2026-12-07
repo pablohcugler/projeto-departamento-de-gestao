@@ -1,4 +1,4 @@
-export const VERSAO_SISTEMA = "1.0.39";
+export const VERSAO_SISTEMA = "1.0.40";
 
 export type NotaVersao = {
   versao: string;
@@ -9,6 +9,17 @@ export type NotaVersao = {
 };
 
 export const HISTORICO_ATUALIZACOES: NotaVersao[] = [
+  {
+    versao: "1.0.40",
+    data: "07/12/2026",
+    titulo: "Novo serviço Buscar equipe",
+    descricao: "Inclui Buscar equipe como opção independente no catálogo de serviços da escala de motoristas.",
+    itens: [
+      "Adiciona Buscar equipe com a sigla BE.",
+      "Mantém Levar equipe como opção separada.",
+      "O serviço continua opcional no preenchimento de cada equipe."
+    ]
+  },
   {
     versao: "1.0.39",
     data: "07/12/2026",
