@@ -1,4 +1,4 @@
-export const VERSAO_SISTEMA = "1.0.41";
+export const VERSAO_SISTEMA = "1.0.43";
 
 export type NotaVersao = {
   versao: string;
@@ -9,6 +9,31 @@ export type NotaVersao = {
 };
 
 export const HISTORICO_ATUALIZACOES: NotaVersao[] = [
+  {
+    versao: "1.0.43",
+    data: "07/12/2026",
+    titulo: "Escala compacta sem legenda de siglas",
+    descricao: "Aproveita melhor a página do PDF, retirando a legenda redundante e acomodando até cinco motoristas por página.",
+    itens: [
+      "Remove a página exclusiva de legenda e orientações.",
+      "Exibe os serviços por extenso diretamente em cada atividade.",
+      "Organiza até cinco motoristas por página, com linhas mais amplas para manhã e tarde.",
+      "Mantém observações e lembretes em uma faixa compacta ao final da última página."
+    ]
+  },
+  {
+    versao: "1.0.42",
+    data: "07/12/2026",
+    titulo: "Redesign da escala de motoristas em PDF",
+    descricao: "Reorganiza a escala semanal para destacar motoristas, turnos, unidades e atividades, com leitura ampliada.",
+    itens: [
+      "Distribui até três motoristas por página para aumentar o espaço e a legibilidade.",
+      "Destaca nome e veículo do motorista, com manhã e tarde identificadas por faixas próprias.",
+      "Exibe unidade e serviço em cartões individuais dentro de cada dia e turno.",
+      "Transfere observações, legenda e lembretes operacionais para página complementar.",
+      "Mantém páginas específicas para férias, folgas, coberturas e transferências."
+    ]
+  },
   {
     versao: "1.0.41",
     data: "07/12/2026",
