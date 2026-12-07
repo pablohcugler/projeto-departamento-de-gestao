@@ -1,4 +1,4 @@
-export const VERSAO_SISTEMA = "1.0.48";
+export const VERSAO_SISTEMA = "1.0.49";
 
 export type NotaVersao = {
   versao: string;
@@ -8,7 +8,18 @@ export type NotaVersao = {
   itens: string[];
 };
 
-export const HISTORICO_ATUALIZACOES: NotaVersao[] = [\n  {\n    versao: "1.0.48",\n    data: "07/12/2026",\n    titulo: "Exportação e importação portátil de escalas",\n    descricao: "Permite transferir escalas completas entre instalações com bancos de dados independentes por meio de arquivo JSON, recriando e vinculando cadastros pelo nome.",\n    itens: [\n      "Exporta motoristas, veículos, placas, programação, férias, folgas, coberturas, transferências, observações e lembretes em arquivo JSON independente dos IDs do banco de origem.",\n      "Importa a escala em outro banco, cria automaticamente motoristas, unidades e serviços ausentes e reconstrói os vínculos com os novos IDs locais.",\n      "Valida o arquivo e solicita confirmação antes de substituir uma competência existente.",\n      "Atualiza a escala importada e a lista de competências após a conclusão."\n    ]\n  },
+export const HISTORICO_ATUALIZACOES: NotaVersao[] = [
+  {
+    versao: "1.0.49",
+    data: "07/12/2026",
+    titulo: "Ajuste dos controles de portabilidade da escala",
+    descricao: "Posiciona a importação na lista de competências e mantém a exportação disponível dentro da escala aberta.",
+    itens: [
+      "Exibe Importar escala ao lado de Gerar escala na tela inicial do módulo.",
+      "Mantém Exportar escala no cabeçalho da competência aberta.",
+      "Corrige quebras de linha inseridas incorretamente no componente."
+    ]
+  },\n  {\n    versao: "1.0.48",\n    data: "07/12/2026",\n    titulo: "Exportação e importação portátil de escalas",\n    descricao: "Permite transferir escalas completas entre instalações com bancos de dados independentes por meio de arquivo JSON, recriando e vinculando cadastros pelo nome.",\n    itens: [\n      "Exporta motoristas, veículos, placas, programação, férias, folgas, coberturas, transferências, observações e lembretes em arquivo JSON independente dos IDs do banco de origem.",\n      "Importa a escala em outro banco, cria automaticamente motoristas, unidades e serviços ausentes e reconstrói os vínculos com os novos IDs locais.",\n      "Valida o arquivo e solicita confirmação antes de substituir uma competência existente.",\n      "Atualiza a escala importada e a lista de competências após a conclusão."\n    ]\n  },
   {
     versao: "1.0.47",
     data: "07/12/2026",
