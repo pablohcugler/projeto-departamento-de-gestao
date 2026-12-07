@@ -264,9 +264,7 @@ export async function gerarPdfEscalaMotoristas(data: DadosEscalaMotoristasPdf): 
   const xShift = xDriver + driverW;
   const xDays = xShift + shiftW;
   const headerH = 31;
-  const rowH = 70;
-  const driverH = rowH * 2;
-  const driversPerPage = 3;
+  const driversPerPage = 5;
   const totalSchedulePages = Math.max(1, Math.ceil(drivers.length / driversPerPage));
 
   const normalizeSlotEntries = (slot: EscalaMotoristaPdf["turnos"][string] | undefined) => {
@@ -360,6 +358,9 @@ export async function gerarPdfEscalaMotoristas(data: DadosEscalaMotoristasPdf): 
     const pageDrivers = drivers.slice(pageIndex * driversPerPage, (pageIndex + 1) * driversPerPage);
     drawPageHeader(page, "ESCALA SEMANAL  |  " + (pageIndex + 1) + "/" + totalSchedulePages);
 
+    const isLastPage = pageIndex === totalSchedulePages - 1;
+    const rowH = Math.min(72, (739 - (isLastPage ? 112 : 42)) / Math.max(pageDrivers.length * 2, 1));
+    const driverH = rowH * 2;
     let y = 770;
     const headerLabels = [
       { x: xDriver, w: driverW, label: "MOTORISTA / VEÍCULO" },
@@ -411,61 +412,40 @@ export async function gerarPdfEscalaMotoristas(data: DadosEscalaMotoristasPdf): 
       y -= driverH;
     }
 
-    drawText(page, "Cada bloco identifica a unidade atendida e, quando informado, o serviço correspondente.", MARGIN, 28, regular, 7.2, MUTED);
+    if (isLastPage) {
+      const footerTop = y - 7;
+      const obsH = 25;
+      if ((data.observacoes_gerais ?? "").trim()) {
+        page.drawRectangle({ x: MARGIN, y: footerTop - obsH, width: CONTENT_W, height: obsH, color: BLUE_LIGHT, borderColor: GRID, borderWidth: 0.55 });
+        page.drawRectangle({ x: MARGIN, y: footerTop - obsH, width: 92, height: obsH, color: TEAL });
+        drawCentered(page, "OBSERVAÇÕES", MARGIN + 2, footerTop - 15, 88, bold, 7, WHITE);
+        drawParagraph(page, data.observacoes_gerais, MARGIN + 104, footerTop - 9, CONTENT_W - 116, bold, 7.1, NAVY, 8.2, 2);
+      }
+
+      const visibleReminders = reminders.slice(0, 8);
+      if (visibleReminders.length) {
+        const reminderTop = footerTop - (data.observacoes_gerais?.trim() ? obsH + 5 : 0);
+        const columns = Math.min(4, visibleReminders.length);
+        const rows = Math.ceil(visibleReminders.length / columns);
+        const gap = 6;
+        const cardW = (CONTENT_W - gap * (columns - 1)) / columns;
+        const cardH = rows > 1 ? 22 : 27;
+        visibleReminders.forEach((reminder, index) => {
+          const col = index % columns;
+          const row = Math.floor(index / columns);
+          const x = MARGIN + col * (cardW + gap);
+          const top = reminderTop - row * (cardH + 3);
+          page.drawRectangle({ x, y: top - cardH, width: cardW, height: cardH, color: BLUE_LIGHT, borderColor: GRID, borderWidth: 0.45 });
+          drawText(page, reminder.titulo.toLocaleUpperCase("pt-BR"), x + 5, top - 8, bold, 5.7, TEAL);
+          drawParagraph(page, reminder.texto, x + 5, top - 15, cardW - 10, regular, 5.2, TEXT, 5.8, 2);
+        });
+        if (reminders.length > visibleReminders.length) {
+          drawText(page, "Há outros lembretes cadastrados no sistema.", MARGIN, reminderTop - rows * (cardH + 3) - 4, regular, 5.5, MUTED);
+        }
+      }
+    }
+
     const pageLabel = "PÁGINA " + (pageIndex + 1) + " DE " + totalSchedulePages;
-    drawText(page, pageLabel, PAGE_W - MARGIN - regular.widthOfTextAtSize(pageLabel, 7), 28, regular, 7, MUTED);
-  }
-
-  // Informações gerais, legenda e lembretes ficam em página própria para não comprimir a escala.
-  const reminderPages = Math.max(1, Math.ceil(reminders.length / 6));
-  for (let infoIndex = 0; infoIndex < reminderPages; infoIndex++) {
-    const page = pdf.addPage([PAGE_W, PAGE_H]);
-    drawPageHeader(page, "ORIENTAÇÕES OPERACIONAIS");
-
-    page.drawRectangle({ x: MARGIN, y: 755 - 78, width: CONTENT_W, height: 78, color: BLUE_LIGHT, borderColor: GRID, borderWidth: 0.7 });
-    page.drawRectangle({ x: MARGIN, y: 755 - 78, width: 112, height: 78, color: TEAL });
-    drawCentered(page, "OBSERVAÇÕES", MARGIN + 3, 714, 106, bold, 8.2, WHITE);
-    drawCentered(page, "ROTINA / HORÁRIOS", MARGIN + 3, 699, 106, regular, 5.8, rgb(0.91, 0.97, 0.97));
-    drawParagraph(page, data.observacoes_gerais ?? "", MARGIN + 128, 735, CONTENT_W - 145, bold, 9.2, NAVY, 12, 4);
-
-    const legendTop = 655;
-    page.drawRectangle({ x: MARGIN, y: legendTop - 91, width: CONTENT_W, height: 91, color: WHITE, borderColor: GRID, borderWidth: 0.7 });
-    drawText(page, "LEGENDA DE TURNOS E SERVIÇOS", MARGIN + 12, legendTop - 16, bold, 8.2, NAVY);
-    const legendItems = [
-      { sigla: "M", label: "Manhã" },
-      { sigla: "T", label: "Tarde" },
-      ...(data.servicos ?? []).filter((service) => !!service.sigla).map((service) => ({ sigla: service.sigla ?? "", label: service.nome })),
-    ];
-    const legendColumns = 4;
-    const legendColW = (CONTENT_W - 30) / legendColumns;
-    legendItems.forEach((item, index) => {
-      const row = Math.floor(index / legendColumns);
-      const col = index % legendColumns;
-      const itemX = MARGIN + 14 + col * legendColW;
-      const itemY = legendTop - 36 - row * 19;
-      const badgeW = Math.max(30, bold.widthOfTextAtSize(item.sigla, 6.8) + 13);
-      page.drawRectangle({ x: itemX, y: itemY - 8, width: badgeW, height: 14, color: TEAL_LIGHT });
-      drawCentered(page, item.sigla, itemX, itemY - 5.2, badgeW, bold, 6.8, TEAL);
-      drawText(page, item.label, itemX + badgeW + 6, itemY - 5, regular, 7.1, MUTED);
-    });
-
-    drawText(page, "LEMBRETES OPERACIONAIS", MARGIN + 2, 536, bold, 8.2, NAVY);
-    const pageReminders = reminders.slice(infoIndex * 6, (infoIndex + 1) * 6);
-    const reminderGap = 12;
-    const cardW = (CONTENT_W - reminderGap) / 2;
-    const cardH = 78;
-    pageReminders.forEach((reminder, index) => {
-      const col = index % 2;
-      const row = Math.floor(index / 2);
-      const x = MARGIN + col * (cardW + reminderGap);
-      const top = 520 - row * (cardH + 10);
-      page.drawRectangle({ x, y: top - cardH, width: cardW, height: cardH, color: BLUE_LIGHT, borderColor: GRID, borderWidth: 0.55 });
-      page.drawRectangle({ x, y: top - 4, width: cardW, height: 4, color: TEAL });
-      drawText(page, reminder.titulo.toLocaleUpperCase("pt-BR"), x + 10, top - 19, bold, 8, TEAL);
-      drawParagraph(page, reminder.texto, x + 10, top - 34, cardW - 20, regular, 8, TEXT, 10, 4);
-    });
-
-    const pageLabel = reminderPages > 1 ? "ORIENTAÇÕES " + (infoIndex + 1) + "/" + reminderPages : "SECRETARIA MUNICIPAL DE SAÚDE";
     drawText(page, pageLabel, PAGE_W - MARGIN - regular.widthOfTextAtSize(pageLabel, 7), 28, regular, 7, MUTED);
   }
 
