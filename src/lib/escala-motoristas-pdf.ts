@@ -315,7 +315,7 @@ export async function gerarPdfEscalaMotoristas(data: DadosEscalaMotoristasPdf): 
       page.drawImage(brasao, { x: MARGIN + 10, y: 771, width: 57, height: 53 });
       drawText(page, "PREFEITURA DE", MARGIN + 76, 813, bold, 8.5, rgb(0.78, 0.90, 0.94));
       drawText(page, "CAJATI", MARGIN + 76, 794, bold, 21, WHITE);
-      drawText(page, "Secretaria Municipal de Saúde", MARGIN + 76, 782, bold, 7.2, WHITE);
+      drawText(page, "Secretaria Municipal de Saúde", MARGIN + 76, 782, bold, 7.8, WHITE);
       drawText(page, "Departamento de Gestão em Saúde", MARGIN + 76, 772, regular, 6.2, rgb(0.82, 0.90, 0.94));
       page.drawLine({ start: { x: MARGIN + 270, y: 766 }, end: { x: MARGIN + 270, y: 825 }, color: WHITE, thickness: 1.1 });
       drawCentered(page, title, MARGIN + 282, 800, 490, bold, 25, WHITE);
@@ -410,12 +410,12 @@ export async function gerarPdfEscalaMotoristas(data: DadosEscalaMotoristasPdf): 
       const initials = driver.nome.trim().split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0] ?? "").join("").toLocaleUpperCase("pt-BR");
       const cy = topY - height / 2;
       page.drawCircle({ x: xDriver + 19, y: cy, size: 11.5, color: NAVY_2 });
-      drawCentered(page, initials, xDriver + 8, cy - 3, 22, bold, 7.4, WHITE);
-      drawText(page, name, xDriver + 35, cy + 4, bold, 8.3, NAVY_2);
+      drawCentered(page, initials, xDriver + 8, cy - 3.5, 22, bold, 8.1, WHITE);
+      drawText(page, name, xDriver + 35, cy + 4, bold, 9.2, NAVY_2);
       const vehicleText = [driver.veiculo, driver.placa].filter(Boolean).join("  ·  ") || "VEÍCULO NÃO INFORMADO";
-      const vehicleWidth = Math.min(cellWidth - 43, Math.max(52, bold.widthOfTextAtSize(vehicleText, 5.6) + 10));
-      page.drawRectangle({ x: xDriver + 35, y: cy - 11, width: vehicleWidth, height: 10, color: rgb(0.87, 0.92, 0.98) });
-      drawText(page, vehicleText, xDriver + 39, cy - 8.5, bold, 5.6, rgb(0.12, 0.27, 0.57));
+      const vehicleWidth = Math.min(cellWidth - 43, Math.max(52, bold.widthOfTextAtSize(vehicleText, 6.2) + 10));
+      page.drawRectangle({ x: xDriver + 35, y: cy - 11, width: vehicleWidth, height: 11, color: rgb(0.87, 0.92, 0.98) });
+      drawText(page, vehicleText, xDriver + 39, cy - 8.5, bold, 6.2, rgb(0.12, 0.27, 0.57));
       return;
     }
     if (temaExecutivo) {
@@ -453,24 +453,24 @@ export async function gerarPdfEscalaMotoristas(data: DadosEscalaMotoristasPdf): 
       const color = support ? rgb(0.55, 0.27, 0.06) : TEXT;
       const visibleEntries = entries.slice(0, 3);
       const compact = visibleEntries.length > 2;
-      const lineStep = compact ? 7.2 : 9;
+      const lineStep = compact ? 5.4 : (visibleEntries.length > 1 ? 8.1 : 9.2);
       const lineCount = visibleEntries.reduce((total, entry) => total + 1 + (services.get(entry.servico_id) ? 1 : 0), 0);
       let cursor = topY - Math.max(7, (height - lineCount * lineStep) / 2 + 4);
       visibleEntries.forEach((entry) => {
         const unitName = units.get(entry.unidade_id) ?? "UNIDADE NÃO CADASTRADA";
         const serviceName = services.get(entry.servico_id) ?? "";
-        const unitSize = compact ? 4.8 : (unitName.length > 24 ? 5.5 : 6.2);
+        const unitSize = compact ? 4.9 : (unitName.length > 24 ? 6.0 : 7.0);
         drawCentered(page, unitName.toLocaleUpperCase("pt-BR"), x + 3, cursor, width - 6, bold, unitSize, color);
         cursor -= lineStep;
         if (serviceName) {
-          drawCentered(page, serviceName.toLocaleUpperCase("pt-BR"), x + 3, cursor, width - 6, regular, compact ? 4.5 : 5.4, color);
+          drawCentered(page, serviceName.toLocaleUpperCase("pt-BR"), x + 3, cursor, width - 6, regular, compact ? 4.6 : 6.0, color);
           cursor -= lineStep;
         }
       });
       if (entries.length > visibleEntries.length) {
-        drawCentered(page, "+ " + (entries.length - visibleEntries.length) + " OUTRA(S)", x + 3, topY - height + 2, width - 6, bold, 4.4, MUTED);
+        drawCentered(page, "+ " + (entries.length - visibleEntries.length) + " OUTRA(S)", x + 3, topY - height + 2, width - 6, bold, 5.0, MUTED);
       } else if (!entries.length && description) {
-        drawCentered(page, description.toLocaleUpperCase("pt-BR"), x + 3, topY - height / 2 - 2, width - 6, regular, 5.4, TEXT);
+        drawCentered(page, description.toLocaleUpperCase("pt-BR"), x + 3, topY - height / 2 - 2, width - 6, regular, 6.0, TEXT);
       }
       return;
     }
@@ -555,7 +555,7 @@ export async function gerarPdfEscalaMotoristas(data: DadosEscalaMotoristasPdf): 
       DIAS.forEach((day, dayIndex) => {
         const x = xDaysExp + dayIndex * dayWExp;
         page.drawRectangle({ x, y: y - headerH, width: dayWExp, height: headerH, color: NAVY_2, borderColor: rgb(0.38, 0.47, 0.60), borderWidth: 0.65 });
-        drawCentered(page, day.nome.toLocaleUpperCase("pt-BR"), x + 3, y - 20, dayWExp - 6, bold, 8.3, WHITE);
+        drawCentered(page, day.nome.toLocaleUpperCase("pt-BR"), x + 3, y - 20, dayWExp - 6, bold, 9.0, WHITE);
       });
       y -= headerH;
 
@@ -569,7 +569,7 @@ export async function gerarPdfEscalaMotoristas(data: DadosEscalaMotoristasPdf): 
           const days = daysInclusive(driver.ferias_inicio, driver.ferias_fim);
           page.drawRectangle({ x: xShiftExp + 215, y: y - vacationH / 2 - 8, width: 310, height: 16, color: rgb(0.99, 0.86, 0.89), borderColor: rgb(0.96, 0.76, 0.81), borderWidth: 0.4 });
           const ferieText = "FÉRIAS  |  PERÍODO: " + dateBR(driver.ferias_inicio) + " A " + dateBR(driver.ferias_fim) + "  -  " + days + " DIAS";
-          drawCentered(page, ferieText, xShiftExp + 219, y - vacationH / 2 - 2.5, 302, bold, 8.3, rgb(0.58, 0.08, 0.22));
+          drawCentered(page, ferieText, xShiftExp + 219, y - vacationH / 2 - 2.5, 302, bold, 9.0, rgb(0.58, 0.08, 0.22));
           y -= vacationH;
         } else {
           drawDriverCell(page, driver, y, rowH * 2, driverWExp);
@@ -579,7 +579,7 @@ export async function gerarPdfEscalaMotoristas(data: DadosEscalaMotoristasPdf): 
             const shiftFill = isMorning ? rgb(0.90, 0.98, 0.96) : rgb(1, 0.97, 0.88);
             const shiftText = isMorning ? rgb(0.02, 0.43, 0.37) : rgb(0.66, 0.31, 0.03);
             page.drawRectangle({ x: xShiftExp, y: topY - rowH, width: shiftWExp, height: rowH, color: shiftFill, borderColor: GRID, borderWidth: 0.6 });
-            drawCentered(page, isMorning ? "MANHÃ" : "TARDE", xShiftExp + 2, topY - rowH / 2 - 2.5, shiftWExp - 4, bold, 7.3, shiftText);
+            drawCentered(page, isMorning ? "MANHÃ" : "TARDE", xShiftExp + 2, topY - rowH / 2 - 2.5, shiftWExp - 4, bold, 8.0, shiftText);
             DIAS.forEach((day, dayIndex) => {
               const x = xDaysExp + dayIndex * dayWExp;
               const slot = driver.turnos?.[day.numero + "-" + turno];
@@ -602,7 +602,7 @@ export async function gerarPdfEscalaMotoristas(data: DadosEscalaMotoristasPdf): 
         page.drawRectangle({ x: MARGIN, y: footerTop - footerH, width: 150, height: footerH, color: NAVY_2 });
         drawClipboardIcon(page, MARGIN + 13, footerTop - 24, WHITE, NAVY_2);
         drawText(page, "OBSERVAÇÕES", MARGIN + 39, footerTop - 17, bold, 8, WHITE);
-        drawParagraph(page, data.observacoes_gerais, MARGIN + 163, footerTop - 11, CONTENT_W - 174, regular, 6.8, TEXT, 7.5, 2);
+        drawParagraph(page, data.observacoes_gerais, MARGIN + 163, footerTop - 11, CONTENT_W - 174, regular, 7.4, TEXT, 8.2, 2);
       }
     } else if (temaExecutivo) {
       const tableTop = 744;
