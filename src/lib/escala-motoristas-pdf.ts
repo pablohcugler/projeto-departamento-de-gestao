@@ -413,13 +413,13 @@ export async function gerarPdfEscalaMotoristas(data: DadosEscalaMotoristasPdf): 
       drawDriverCell(page, driver, y, driverH);
       for (const [shiftIndex, turno] of (["M", "T"] as const).entries()) {
         const topY = y - shiftIndex * rowH;
-        drawCell(page, xShift, topY, shiftW, rowH, turno === "M" ? TEAL_LIGHT : rgb(0.91, 0.94, 0.97));
+        drawCell(page, xShift, topY, shiftW, rowH, turno === "M" ? TEAL_LIGHT : temaEscuro ? rgb(0.10, 0.16, 0.22) : rgb(0.91, 0.94, 0.97), GRID);
         drawCentered(page, turno === "M" ? "MANHÃ" : "TARDE", xShift, topY - rowH / 2 - 2.5, shiftW, bold, 7, TEAL);
         DIAS.forEach((day, dayIndex) => {
           const cellX = xDays + dayIndex * dayW;
           const slot = driver.turnos?.[day.numero + "-" + turno];
           const support = isSupportUnit(slot);
-          const fill = support ? rgb(1, 0.97, 0.86) : turno === "M" ? WHITE : rgb(0.97, 0.985, 0.995);
+          const fill = support ? (temaEscuro ? rgb(0.30, 0.22, 0.10) : rgb(1, 0.97, 0.86)) : turno === "M" ? CARD : temaEscuro ? rgb(0.10, 0.16, 0.22) : rgb(0.97, 0.985, 0.995);
           drawCell(page, cellX, topY, dayW, rowH, fill, support ? rgb(0.86, 0.68, 0.30) : GRID);
           drawSlotActivities(page, slot, cellX, topY, dayW, rowH);
         });
