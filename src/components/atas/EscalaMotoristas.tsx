@@ -264,7 +264,7 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
   const [preparandoCompartilhamento, setPreparandoCompartilhamento] = useState(false);
   const [importandoEscala, setImportandoEscala] = useState(false);
   const inputImportacaoRef = useRef<HTMLInputElement>(null);
-  const [temaPdf, setTemaPdf] = useState<"institucional" | "executivo">("institucional");
+  const [temaPdf, setTemaPdf] = useState<"institucional" | "executivo" | "experimental">("institucional");
   const [celulaEmEdicao, setCelulaEmEdicao] = useState<CelulaEmEdicao | null>(null);
   const [rascunhoCelula, setRascunhoCelula] = useState<CelulaEscala>(celulaVazia());
   const [replicarAnterior, setReplicarAnterior] = useState(false);
@@ -1397,11 +1397,12 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
             <select
               id="tema-pdf-escala"
               value={temaPdf}
-              onChange={(event) => setTemaPdf(event.target.value as "institucional" | "executivo")}
+              onChange={(event) => setTemaPdf(event.target.value as "institucional" | "executivo" | "experimental")}
               className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <option value="executivo">Modelo 1 · Executivo escuro</option>
               <option value="institucional">Modelo 2 · Institucional claro</option>
+              <option value="experimental">Modelo 3 · Institucional moderno (experimental)</option>
             </select>
           </div>
           <Button variant="outline" onClick={abrirDialogTransferencia} disabled={salvando || dados.motoristas.length < 2}>
@@ -1436,17 +1437,17 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
               <tr>
                 <th
                   className="w-[200px] px-3 py-3 text-left font-extrabold"
-                  style={{ backgroundColor: temaPdf === "executivo" ? "#1e293b" : "#f1f5f9", color: temaPdf === "executivo" ? "#ffffff" : "#000000", fontWeight: 800 }}
+                  style={{ backgroundColor: temaPdf === "executivo" || temaPdf === "experimental" ? "#1e293b" : "#f1f5f9", color: temaPdf === "executivo" || temaPdf === "experimental" ? "#ffffff" : "#000000", fontWeight: 800 }}
                 >MOTORISTA / VEÍCULO</th>
                 <th
                   className="w-[88px] border-x px-2 py-3 text-center font-extrabold"
-                  style={{ backgroundColor: temaPdf === "executivo" ? "#1e293b" : "#f1f5f9", color: temaPdf === "executivo" ? "#ffffff" : "#000000", borderColor: temaPdf === "executivo" ? "#64748b" : "#cbd5e1", fontWeight: 800 }}
+                  style={{ backgroundColor: temaPdf === "executivo" || temaPdf === "experimental" ? "#1e293b" : "#f1f5f9", color: temaPdf === "executivo" || temaPdf === "experimental" ? "#ffffff" : "#000000", borderColor: temaPdf === "executivo" || temaPdf === "experimental" ? "#64748b" : "#cbd5e1", fontWeight: 800 }}
                 >PERÍODO</th>
                 {DIAS.map((dia) => (
                   <th
                     key={dia.numero}
                     className="min-w-[165px] px-2 py-3 text-center font-extrabold"
-                    style={{ backgroundColor: temaPdf === "executivo" ? "#1e293b" : "#f1f5f9", color: temaPdf === "executivo" ? "#ffffff" : "#000000", fontWeight: 800 }}
+                    style={{ backgroundColor: temaPdf === "executivo" || temaPdf === "experimental" ? "#1e293b" : "#f1f5f9", color: temaPdf === "executivo" || temaPdf === "experimental" ? "#ffffff" : "#000000", fontWeight: 800 }}
                   >{dia.nome.toUpperCase()}</th>
                 ))}
               </tr>
