@@ -1,4 +1,4 @@
-export const VERSAO_SISTEMA = "1.0.33";
+export const VERSAO_SISTEMA = "1.0.34";
 
 export type NotaVersao = {
   versao: string;
@@ -9,6 +9,16 @@ export type NotaVersao = {
 };
 
 export const HISTORICO_ATUALIZACOES: NotaVersao[] = [
+  {
+    versao: "1.0.34",
+    data: "07/12/2026",
+    titulo: "Atualização do serviço de transporte de equipe",
+    descricao: "Altera a descrição do serviço para Levar/Trazer Equipe na escala dos motoristas.",
+    itens: [
+      "Atualiza o nome exibido para Levar/Trazer Equipe.",
+      "Mantém a sigla LE e preserva os demais serviços."
+    ]
+  },
   {
     versao: "1.0.33",
     data: "07/12/2026",
