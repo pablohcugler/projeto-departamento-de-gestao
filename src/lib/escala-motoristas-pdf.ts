@@ -282,7 +282,7 @@ export async function gerarPdfEscalaMotoristas(data: DadosEscalaMotoristasPdf): 
     } else {
       page.drawRectangle({ x: 0, y: 0, width: PAGE_W, height: PAGE_H, color: WHITE });
       page.drawRectangle({ x: MARGIN, y: 778, width: 8, height: 48, color: TEAL });
-      page.drawImage(logoInstitucional, { x: MARGIN + 18, y: 781, width: 205, height: 43 });
+      page.drawImage(logoInstitucional, { x: MARGIN + 14, y: 779, width: 132, height: 48 });
       page.drawRectangle({ x: MARGIN + 240, y: 778, width: CONTENT_W - 240, height: 48, color: NAVY });
       drawText(page, title, MARGIN + 258, 804, bold, 18, WHITE);
       drawText(page, "ATENÇÃO BÁSICA", MARGIN + 260, 787, regular, 9, rgb(0.85, 0.93, 0.96));
@@ -322,9 +322,9 @@ export async function gerarPdfEscalaMotoristas(data: DadosEscalaMotoristasPdf): 
       return name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim() === "secretaria de saude";
     });
 
-  const drawDriverCell = (page: PDFPage, driver: EscalaMotoristaPdf, topY: number, height: number) => {
+  const drawDriverCell = (page: PDFPage, driver: EscalaMotoristaPdf, topY: number, height: number, cellWidth = driverW) => {
     if (!temaExecutivo) {
-      page.drawRectangle({ x: xDriver, y: topY - height, width: driverW, height, color: NAVY_2, borderColor: WHITE, borderWidth: 0.5 });
+      page.drawRectangle({ x: xDriver, y: topY - height, width: cellWidth, height, color: NAVY_2, borderColor: WHITE, borderWidth: 0.5 });
       page.drawRectangle({ x: xDriver + driverW - 7, y: topY - height, width: 7, height, color: TEAL });
       const name = driver.nome.toLocaleUpperCase("pt-BR");
       drawText(page, name, xDriver + 12, topY - height / 2 + 5, bold, 10, WHITE);
@@ -335,9 +335,9 @@ export async function gerarPdfEscalaMotoristas(data: DadosEscalaMotoristasPdf): 
     drawCell(page, xDriver, topY, driverW, height, NAVY_2);
     page.drawRectangle({ x: xDriver, y: topY - height, width: 5, height, color: TEAL });
     const name = driver.nome.toLocaleUpperCase("pt-BR");
-    drawCentered(page, name, xDriver + 9, topY - height / 2 + 9, driverW - 18, bold, 11, WHITE);
+    drawCentered(page, name, xDriver + 9, topY - height / 2 + 9, cellWidth - 18, bold, 11, WHITE);
     const vehicle = [driver.veiculo, driver.placa].filter(Boolean).join("  |  ") || "VEÍCULO NÃO INFORMADO";
-    drawCentered(page, vehicle.toLocaleUpperCase("pt-BR"), xDriver + 9, topY - height / 2 - 7, driverW - 18, regular, 7.2, rgb(0.78, 0.86, 0.91));
+    drawCentered(page, vehicle.toLocaleUpperCase("pt-BR"), xDriver + 9, topY - height / 2 - 7, cellWidth - 18, regular, 7.2, rgb(0.78, 0.86, 0.91));
   };
 
   const drawSlotActivities = (
@@ -497,7 +497,7 @@ export async function gerarPdfEscalaMotoristas(data: DadosEscalaMotoristasPdf): 
       y -= dayHeaderH + shiftHeaderH;
       for (const driver of pageDrivers) {
         const onVacation = vacationOverlapsCompetence(driver.ferias_inicio, driver.ferias_fim, data.competencia);
-        drawDriverCell(page, driver, y, onVacation ? Math.max(38, rowH) : rowH);
+        drawDriverCell(page, driver, y, onVacation ? Math.max(38, rowH) : rowH, driverWLight);
         if (onVacation && driver.ferias_inicio && driver.ferias_fim) {
           const spanW = slotW * 10;
           page.drawRectangle({ x: xSlots, y: y - rowH, width: spanW, height: rowH, color: RED_LIGHT, borderColor: rgb(0.83, 0.48, 0.48), borderWidth: 0.65 });
@@ -630,13 +630,8 @@ export async function gerarPdfEscalaMotoristas(data: DadosEscalaMotoristasPdf): 
   for (let start = 0; start < linhasComplementares.length; start += rowsPerCoveragePage) {
     const rows = linhasComplementares.slice(start, start + rowsPerCoveragePage);
     const coveragePage = pdf.addPage([PAGE_W, PAGE_H]);
-    if (temaExecutivo) coveragePage.drawRectangle({ x: 0, y: 0, width: PAGE_W, height: PAGE_H, color: rgb(0.035, 0.065, 0.10) });
-    coveragePage.drawRectangle({ x: MARGIN, y: 780, width: CONTENT_W, height: 45, color: NAVY });
-    coveragePage.drawRectangle({ x: MARGIN, y: 780, width: 7, height: 45, color: TEAL });
-    drawText(coveragePage, "FOLGAS, COBERTURAS E TRANSFERÊNCIAS", MARGIN + 22, 805, bold, 15, WHITE);
-    drawText(coveragePage, "ATENÇÃO BÁSICA  |  " + month, MARGIN + 22, 789, regular, 8.5, rgb(0.83, 0.90, 0.94));
-    drawText(coveragePage, "CONTINUAÇÃO DA ESCALA", PAGE_W - MARGIN - 190, 805, bold, 8, rgb(0.85, 0.92, 0.95));
-    drawText(coveragePage, "REGISTRO DE SUBSTITUIÇÕES", PAGE_W - MARGIN - 190, 789, regular, 7.4, rgb(0.85, 0.92, 0.95));
+    drawPageHeader(coveragePage, "CONTINUAÇÃO");
+    drawText(coveragePage, "FOLGAS, COBERTURAS E TRANSFERÊNCIAS", MARGIN + 2, 757, bold, 9, temaExecutivo ? TEAL : NAVY);
 
     const columns = [
       { label: "DATA / PERÍODO", width: 90 },
@@ -647,7 +642,7 @@ export async function gerarPdfEscalaMotoristas(data: DadosEscalaMotoristasPdf): 
       { label: "ATIVIDADES / VEÍCULOS", width: CONTENT_W - 520 },
     ];
     const tableX = MARGIN;
-    const tableTop = 750;
+    const tableTop = 735;
     const headerHeight = 29;
     let x = tableX;
     for (const column of columns) {
