@@ -1462,9 +1462,9 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
                 return emFerias ? (
                   <tr key={motorista.id} className="border-t border-rose-200 bg-rose-50">
                     <td className="min-w-[200px] px-3 py-2 align-middle">
-                      <div className="font-bold uppercase text-slate-800">{motorista.nome}</div>
-                      <Input className="mt-1 h-7 text-[11px]" value={motorista.veiculo} placeholder="Veículo" aria-label={"Veículo utilizado por " + motorista.nome} onChange={(event) => atualizarVeiculo(motorista.id, "veiculo", event.target.value)} />
-                      <Input className="mt-1 h-7 text-[11px]" value={motorista.placa} placeholder="Placa" aria-label={"Placa utilizada por " + motorista.nome} onChange={(event) => atualizarVeiculo(motorista.id, "placa", event.target.value)} />
+                      <div className={"font-bold uppercase " + (temaPdf === "executivo" ? "text-white" : "text-slate-800")}>{motorista.nome}</div>
+                      <Input className={"mt-1 h-7 text-[11px] " + (temaPdf === "executivo" ? "border-slate-600 bg-slate-900 text-white placeholder:text-slate-400" : "")} value={motorista.veiculo} placeholder="Veículo" aria-label={"Veículo utilizado por " + motorista.nome} onChange={(event) => atualizarVeiculo(motorista.id, "veiculo", event.target.value)} />
+                      <Input className={"mt-1 h-7 text-[11px] " + (temaPdf === "executivo" ? "border-slate-600 bg-slate-900 text-white placeholder:text-slate-400" : "")} value={motorista.placa} placeholder="Placa" aria-label={"Placa utilizada por " + motorista.nome} onChange={(event) => atualizarVeiculo(motorista.id, "placa", event.target.value)} />
                       <div className="mt-2 grid grid-cols-2 gap-1">
                         <Input aria-label="Início das férias" type="date" className="h-7 px-1 text-[10px]" value={motorista.ferias_inicio ?? ""} onChange={(event) => atualizarFerias(motorista.id, "ferias_inicio", event.target.value)} />
                         <Input aria-label="Fim das férias" type="date" className="h-7 px-1 text-[10px]" value={motorista.ferias_fim ?? ""} onChange={(event) => atualizarFerias(motorista.id, "ferias_fim", event.target.value)} />
@@ -1477,52 +1477,58 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
                   </tr>
                 ) : (
                   <Fragment key={motorista.id}>
-                    <tr key={motorista.id + "-M"} className="border-t-2 border-teal-300 bg-teal-50/40">
-                      <td rowSpan={2} className="min-w-[200px] border-r bg-slate-50 px-3 py-2 align-middle">
+                    <tr key={motorista.id + "-M"} className={temaPdf === "executivo" ? "border-t-2 border-teal-500 bg-slate-800" : "border-t-2 border-teal-300 bg-teal-50/40"}>
+                      <td rowSpan={2} className={"min-w-[200px] border-r px-3 py-2 align-middle " + (temaPdf === "executivo" ? "border-slate-600 bg-slate-800" : "bg-slate-50")}>
                         <div className="font-bold uppercase text-slate-800">{motorista.nome}</div>
                         <Input className="mt-1 h-7 text-[11px]" value={motorista.veiculo} placeholder="Veículo" aria-label={"Veículo utilizado por " + motorista.nome} onChange={(event) => atualizarVeiculo(motorista.id, "veiculo", event.target.value)} />
                         <Input className="mt-1 h-7 text-[11px]" value={motorista.placa} placeholder="Placa" aria-label={"Placa utilizada por " + motorista.nome} onChange={(event) => atualizarVeiculo(motorista.id, "placa", event.target.value)} />
                         <div className="mt-2 grid grid-cols-2 gap-1">
                           <div className="space-y-0.5">
-                            <Label className="text-[9px]">Início férias</Label>
+                            <Label className={"text-[9px] " + (temaPdf === "executivo" ? "text-slate-300" : "")}>Início férias</Label>
                             <Input aria-label="Início das férias" type="date" className="h-7 px-1 text-[10px]" value={motorista.ferias_inicio ?? ""} onChange={(event) => atualizarFerias(motorista.id, "ferias_inicio", event.target.value)} />
                           </div>
                           <div className="space-y-0.5">
-                            <Label className="text-[9px]">Fim férias</Label>
+                            <Label className={"text-[9px] " + (temaPdf === "executivo" ? "text-slate-300" : "")}>Fim férias</Label>
                             <Input aria-label="Fim das férias" type="date" className="h-7 px-1 text-[10px]" value={motorista.ferias_fim ?? ""} onChange={(event) => atualizarFerias(motorista.id, "ferias_fim", event.target.value)} />
                           </div>
                         </div>
                       </td>
-                      <td className="border-x-2 border-y-2 border-teal-300 bg-teal-100 px-2 text-center align-middle"><span className="inline-flex min-w-[66px] items-center justify-center rounded-md border border-teal-400 bg-teal-200 px-2 py-2 text-[10px] font-extrabold tracking-wide text-teal-950 shadow-sm">MANHÃ</span></td>
+                      <td className={"border-x-2 border-y-2 px-2 text-center align-middle " + (temaPdf === "executivo" ? "border-teal-500 bg-teal-950" : "border-teal-300 bg-teal-100")}><span className={"inline-flex min-w-[66px] items-center justify-center rounded-md border px-2 py-2 text-[10px] font-extrabold tracking-wide shadow-sm " + (temaPdf === "executivo" ? "border-teal-400 bg-teal-800 text-teal-50" : "border-teal-400 bg-teal-200 text-teal-950")}>MANHÃ</span></td>
                       {DIAS.map((dia) => {
                         const key = chaveTurno(dia.numero, "M");
                         const celula = motorista.turnos[key];
                         const texto = textoDaCelula(celula, unidades, servicos);
+                        const apoio = normalizarAtendimentos(celula).some((atendimento) => {
+                          const unidade = unidades.find((item) => item.id === atendimento.unidade_id);
+                          return !!unidade && ehSecretariaSaude(unidade);
+                        });
                         return (
-                          <td key={key} className={"border-x border-y-2 border-slate-300 bg-slate-50/50 p-1 " + (normalizarAtendimentos(celula).some((atendimento) => {
-                            const unidade = unidades.find((item) => item.id === atendimento.unidade_id);
-                            return !!unidade && ehSecretariaSaude(unidade);
-                          }) ? "bg-amber-50" : "")}>
-                            <button type="button" onClick={() => abrirCelula(motorista, dia.numero, "M")} className="min-h-[65px] w-full whitespace-pre-wrap rounded-md px-2 py-2 text-left text-[11px] leading-relaxed transition-colors hover:bg-teal-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
-                              {texto || <span className="text-muted-foreground/50">+ Adicionar atividade</span>}
+                          <td key={key} className={"border-x border-y-2 p-1 " + (temaPdf === "executivo"
+                            ? apoio ? "border-amber-600 bg-amber-950/70" : "border-slate-600 bg-slate-800"
+                            : apoio ? "border-amber-200 bg-amber-50" : "border-slate-300 bg-slate-50/50")}>
+                            <button type="button" onClick={() => abrirCelula(motorista, dia.numero, "M")} className={"min-h-[65px] w-full whitespace-pre-wrap rounded-md px-2 py-2 text-left text-[11px] leading-relaxed transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary " + (temaPdf === "executivo" ? "text-slate-100 hover:bg-slate-700" : "text-slate-900 hover:bg-teal-50")}>
+                              {texto || <span className={temaPdf === "executivo" ? "text-slate-400" : "text-muted-foreground/50"}>+ Adicionar atividade</span>}
                             </button>
                           </td>
                         );
                       })}
                     </tr>
-                    <tr key={motorista.id + "-T"} className="border-t-2 border-b-2 border-slate-300 bg-slate-50/70">
-                      <td className="border-x-2 border-y-2 border-slate-300 bg-slate-200 px-2 text-center align-middle"><span className="inline-flex min-w-[66px] items-center justify-center rounded-md border border-slate-400 bg-slate-300 px-2 py-2 text-[10px] font-extrabold tracking-wide text-slate-900 shadow-sm">TARDE</span></td>
+                    <tr key={motorista.id + "-T"} className={temaPdf === "executivo" ? "border-t-2 border-b-2 border-slate-600 bg-slate-900" : "border-t-2 border-b-2 border-slate-300 bg-slate-50/70"}>
+                      <td className={"border-x-2 border-y-2 px-2 text-center align-middle " + (temaPdf === "executivo" ? "border-slate-600 bg-slate-900" : "border-slate-300 bg-slate-200")}><span className={"inline-flex min-w-[66px] items-center justify-center rounded-md border px-2 py-2 text-[10px] font-extrabold tracking-wide shadow-sm " + (temaPdf === "executivo" ? "border-slate-500 bg-slate-700 text-slate-50" : "border-slate-400 bg-slate-300 text-slate-900")}>TARDE</span></td>
                       {DIAS.map((dia) => {
                         const key = chaveTurno(dia.numero, "T");
                         const celula = motorista.turnos[key];
                         const texto = textoDaCelula(celula, unidades, servicos);
+                        const apoio = normalizarAtendimentos(celula).some((atendimento) => {
+                          const unidade = unidades.find((item) => item.id === atendimento.unidade_id);
+                          return !!unidade && ehSecretariaSaude(unidade);
+                        });
                         return (
-                          <td key={key} className={"border-x border-y-2 border-teal-200 bg-teal-50/30 p-1 " + (normalizarAtendimentos(celula).some((atendimento) => {
-                            const unidade = unidades.find((item) => item.id === atendimento.unidade_id);
-                            return !!unidade && ehSecretariaSaude(unidade);
-                          }) ? "bg-amber-50" : "")}>
-                            <button type="button" onClick={() => abrirCelula(motorista, dia.numero, "T")} className="min-h-[65px] w-full whitespace-pre-wrap rounded-md px-2 py-2 text-left text-[11px] leading-relaxed transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
-                              {texto || <span className="text-muted-foreground/50">+ Adicionar atividade</span>}
+                          <td key={key} className={"border-x border-y-2 p-1 " + (temaPdf === "executivo"
+                            ? apoio ? "border-amber-600 bg-amber-950/70" : "border-slate-600 bg-slate-900"
+                            : apoio ? "border-amber-200 bg-amber-50" : "border-slate-300 bg-slate-50/50")}>
+                            <button type="button" onClick={() => abrirCelula(motorista, dia.numero, "T")} className={"min-h-[65px] w-full whitespace-pre-wrap rounded-md px-2 py-2 text-left text-[11px] leading-relaxed transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary " + (temaPdf === "executivo" ? "text-slate-100 hover:bg-slate-700" : "text-slate-900 hover:bg-slate-50")}>
+                              {texto || <span className={temaPdf === "executivo" ? "text-slate-400" : "text-muted-foreground/50"}>+ Adicionar atividade</span>}
                             </button>
                           </td>
                         );
