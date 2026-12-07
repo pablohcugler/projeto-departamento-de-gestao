@@ -339,7 +339,7 @@ export async function gerarPdfEscalaMotoristas(data: DadosEscalaMotoristasPdf): 
       drawCentered(page, "ATENÇÃO BÁSICA", MARGIN + 494, 785, 176, bold, 8.5, WHITE);
       page.drawRectangle({ x: PAGE_W - MARGIN - 218, y: 786, width: 204, height: 34, color: rgb(0.16, 0.30, 0.49), borderColor: rgb(0.45, 0.61, 0.79), borderWidth: 0.7 });
       drawText(page, rightLabel, PAGE_W - MARGIN - 207, 807, bold, 7.1, rgb(0.62, 0.91, 0.86));
-      drawText(page, "01 a 05 de " + monthTitle + " de " + yearPart, PAGE_W - MARGIN - 207, 793, bold, 8.6, WHITE);
+      drawText(page, "01 a 05 de " + monthTitle, PAGE_W - MARGIN - 207, 793, bold, 8.6, WHITE);
     } else {
       page.drawRectangle({ x: 0, y: 0, width: PAGE_W, height: PAGE_H, color: WHITE });
       // Recorte curvo turquesa à esquerda, como no modelo institucional claro.
