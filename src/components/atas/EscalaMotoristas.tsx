@@ -1431,11 +1431,11 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
           <Badge variant="outline">{dados.motoristas.length} motoristas</Badge>
         </div>
         <div className="overflow-x-auto rounded-lg border">
-          <table className="w-full min-w-[1120px] border-collapse text-xs">
+          <table className="w-full min-w-[1160px] border-separate border-spacing-0 text-xs">
             <thead className="bg-slate-800 text-white">
               <tr>
                 <th className="w-[200px] px-3 py-3 text-left">MOTORISTA / VEÍCULO</th>
-                <th className="w-[60px] px-2 py-3 text-center">TURNO</th>
+                <th className="w-[88px] border-x border-slate-500 px-2 py-3 text-center">PERÍODO</th>
                 {DIAS.map((dia) => <th key={dia.numero} className="min-w-[165px] px-2 py-3 text-center">{dia.nome.toUpperCase()}</th>)}
               </tr>
             </thead>
@@ -1465,7 +1465,7 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
                   </tr>
                 ) : (
                   <Fragment key={motorista.id}>
-                    <tr key={motorista.id + "-M"} className="border-t">
+                    <tr key={motorista.id + "-M"} className="border-t-2 border-teal-300 bg-teal-50/40">
                       <td rowSpan={2} className="min-w-[200px] border-r bg-slate-50 px-3 py-2 align-middle">
                         <div className="font-bold uppercase text-slate-800">{motorista.nome}</div>
                         <Input className="mt-1 h-7 text-[11px]" value={motorista.veiculo} placeholder="Veículo" aria-label={"Veículo utilizado por " + motorista.nome} onChange={(event) => atualizarVeiculo(motorista.id, "veiculo", event.target.value)} />
@@ -1481,13 +1481,13 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
                           </div>
                         </div>
                       </td>
-                      <td className="border-r bg-teal-50 text-center font-bold text-teal-700">M</td>
+                      <td className="border-x-2 border-y-2 border-teal-300 bg-teal-100 px-2 text-center align-middle"><span className="inline-flex min-w-[66px] items-center justify-center rounded-md border border-teal-400 bg-teal-200 px-2 py-2 text-[10px] font-extrabold tracking-wide text-teal-950 shadow-sm">MANHÃ</span></td>
                       {DIAS.map((dia) => {
                         const key = chaveTurno(dia.numero, "M");
                         const celula = motorista.turnos[key];
                         const texto = textoDaCelula(celula, unidades, servicos);
                         return (
-                          <td key={key} className={"border-l border-t p-1 " + (normalizarAtendimentos(celula).some((atendimento) => {
+                          <td key={key} className={"border-x border-y-2 border-slate-300 bg-slate-50/50 p-1 " + (normalizarAtendimentos(celula).some((atendimento) => {
                             const unidade = unidades.find((item) => item.id === atendimento.unidade_id);
                             return !!unidade && ehSecretariaSaude(unidade);
                           }) ? "bg-amber-50" : "")}>
@@ -1498,14 +1498,14 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
                         );
                       })}
                     </tr>
-                    <tr key={motorista.id + "-T"} className="border-t">
-                      <td className="border-r bg-slate-100 text-center font-bold text-slate-700">T</td>
+                    <tr key={motorista.id + "-T"} className="border-t-2 border-b-2 border-slate-300 bg-slate-50/70">
+                      <td className="border-x-2 border-y-2 border-slate-300 bg-slate-200 px-2 text-center align-middle"><span className="inline-flex min-w-[66px] items-center justify-center rounded-md border border-slate-400 bg-slate-300 px-2 py-2 text-[10px] font-extrabold tracking-wide text-slate-900 shadow-sm">TARDE</span></td>
                       {DIAS.map((dia) => {
                         const key = chaveTurno(dia.numero, "T");
                         const celula = motorista.turnos[key];
                         const texto = textoDaCelula(celula, unidades, servicos);
                         return (
-                          <td key={key} className={"border-l border-t p-1 " + (normalizarAtendimentos(celula).some((atendimento) => {
+                          <td key={key} className={"border-x border-y-2 border-teal-200 bg-teal-50/30 p-1 " + (normalizarAtendimentos(celula).some((atendimento) => {
                             const unidade = unidades.find((item) => item.id === atendimento.unidade_id);
                             return !!unidade && ehSecretariaSaude(unidade);
                           }) ? "bg-amber-50" : "")}>
