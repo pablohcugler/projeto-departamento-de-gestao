@@ -9,8 +9,9 @@ export type EscalaMotoristaPdf = {
   ferias_inicio: string | null;
   ferias_fim: string | null;
   turnos: Record<string, {
-    unidades: string[];
-    servicos: string[];
+    atendimentos?: Array<{ unidade_id: string; servico_id: string }>;
+    unidades?: string[];
+    servicos?: string[];
     descricao: string;
   }>;
 };
@@ -22,8 +23,9 @@ export type EscalaCatalogoPdf = {
 };
 
 export type CelulaCoberturaPdf = {
-  unidades: string[];
-  servicos: string[];
+  atendimentos?: Array<{ unidade_id: string; servico_id: string }>;
+  unidades?: string[];
+  servicos?: string[];
   descricao: string;
 };
 export type FolgaEscalaPdf = {
@@ -126,20 +128,20 @@ function vacationOverlapsCompetence(start: string | null, end: string | null, co
 }
 
 function wrap(text: string, font: PDFFont, size: number, width: number): string[] {
-  const words = String(text || "").trim().split(/\s+/).filter(Boolean);
-  if (!words.length) return [];
-  const lines: string[] = [];
-  let line = "";
-  for (const word of words) {
-    const next = line ? line + " " + word : word;
-    if (!line || font.widthOfTextAtSize(next, size) <= width) line = next;
-    else {
-      lines.push(line);
-      line = word;
+  const paragraphs = String(text || "").split(/\r?\n/);
+  const result: string[] = [];
+  for (const paragraph of paragraphs) {
+    const words = paragraph.trim().split(/\s+/).filter(Boolean);
+    if (!words.length) { result.push(""); continue; }
+    let line = "";
+    for (const word of words) {
+      const next = line ? line + " " + word : word;
+      if (!line || font.widthOfTextAtSize(next, size) <= width) line = next;
+      else { result.push(line); line = word; }
     }
+    if (line) result.push(line);
   }
-  if (line) lines.push(line);
-  return lines;
+  return result;
 }
 
 function drawText(
@@ -215,18 +217,29 @@ function slotText(
   services: Map<string, string>,
 ) {
   if (!slot) return "";
-  const parts: string[] = [];
-  const unitNames = slot.unidades.map((id) => {
-    const name = units.get(id);
-    if (!name) return "";
-    const normalized = name.normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase().trim();
-    return normalized === "secretaria de saude" ? "SECRETARIA DE SAÚDE • APOIO/CORINGA" : name;
+  let atendimentos = slot.atendimentos;
+  if (!Array.isArray(atendimentos)) {
+    const unidades = slot.unidades ?? [];
+    const servicos = slot.servicos ?? [];
+    if (unidades.length === 1) atendimentos = servicos.map((servico_id) => ({ unidade_id: unidades[0], servico_id }));
+    else if (servicos.length === 1) atendimentos = unidades.map((unidade_id) => ({ unidade_id, servico_id: servicos[0] }));
+    else atendimentos = Array.from({ length: Math.max(unidades.length, servicos.length) }, (_, index) => ({
+      unidade_id: unidades[index] ?? "",
+      servico_id: servicos[index] ?? "",
+    }));
+  }
+  const lines = atendimentos.map((item) => {
+    const rawUnit = units.get(item.unidade_id) ?? "";
+    const normalized = rawUnit.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+    const unitName = normalized === "secretaria de saude" ? "SECRETARIA DE SAÚDE • APOIO/CORINGA" : rawUnit;
+    const serviceName = services.get(item.servico_id) ?? "";
+    return [unitName, serviceName].filter(Boolean).join("
+");
   }).filter(Boolean);
-  if (unitNames.length) parts.push(unitNames.join(" / "));
-  const serviceNames = slot.servicos.map((id) => services.get(id)).filter(Boolean);
-  if (serviceNames.length) parts.push(serviceNames.join(" / "));
-  if (slot.descricao.trim()) parts.push(slot.descricao.trim());
-  return parts.join(" - ").toLocaleUpperCase("pt-BR");
+  if (slot.descricao.trim()) lines.push(slot.descricao.trim());
+  return lines.join("
+
+").toLocaleUpperCase("pt-BR");
 }
 
 export async function gerarPdfEscalaMotoristas(data: DadosEscalaMotoristasPdf): Promise<Uint8Array> {
