@@ -241,10 +241,13 @@ function textoDaCelula(celula: CelulaEscala | undefined, unidades: Unidade[], se
     const servico = servicos.find((item) => item.id === atendimento.servico_id);
     if (!unidade && !servico) return "";
     const nomeUnidade = unidade ? (ehSecretariaSaude(unidade) ? "SECRETARIA DE SAÚDE • APOIO/CORINGA" : unidade.nome) : "UNIDADE NÃO INFORMADA";
-    return servico ? nomeUnidade + "\n" + servico.nome : nomeUnidade;
+    return servico ? nomeUnidade + "
+" + servico.nome : nomeUnidade;
   }).filter(Boolean);
   if (celula.descricao.trim()) linhas.push(celula.descricao.trim());
-  return linhas.join("\n\n");
+  return linhas.join("
+
+");
 }
 
 export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
@@ -262,7 +265,9 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
   const [excluindoEscalaId, setExcluindoEscalaId] = useState<string | null>(null);
   const [dialogCompartilhar, setDialogCompartilhar] = useState(false);
   const [arquivoCompartilhar, setArquivoCompartilhar] = useState<File | null>(null);
-  const [preparandoCompartilhamento, setPreparandoCompartilhamento] = useState(false);\n  const [importandoEscala, setImportandoEscala] = useState(false);\n  const inputImportacaoRef = useRef<HTMLInputElement>(null);
+  const [preparandoCompartilhamento, setPreparandoCompartilhamento] = useState(false);
+  const [importandoEscala, setImportandoEscala] = useState(false);
+  const inputImportacaoRef = useRef<HTMLInputElement>(null);
   const [temaPdf, setTemaPdf] = useState<"institucional" | "executivo">("institucional");
   const [celulaEmEdicao, setCelulaEmEdicao] = useState<CelulaEmEdicao | null>(null);
   const [rascunhoCelula, setRascunhoCelula] = useState<CelulaEscala>(celulaVazia());
@@ -1178,6 +1183,10 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
             <h2 className="app-page-title flex items-center gap-2"><CalendarDays className="h-6 w-6" /> Escala dos Motoristas</h2>
             <p className="text-sm text-muted-foreground">Crie, edite e gere o PDF da programação semanal por competência.</p>
           </div>
+          <input ref={inputImportacaoRef} type="file" accept=".json,application/json" className="hidden" onChange={(event) => void importarEscalaArquivo(event.target.files?.[0] ?? null)} />
+          <Button type="button" variant="outline" onClick={() => inputImportacaoRef.current?.click()} disabled={carregandoCatalogos || importandoEscala}>
+            <Upload className="h-4 w-4" /> {importandoEscala ? "Importando..." : "Importar escala"}
+          </Button>
           <Button onClick={abrirDialogNova} disabled={carregandoCatalogos || programacoesQ.isLoading}>
             <Plus className="h-4 w-4" /> Gerar escala
           </Button>
@@ -1384,7 +1393,9 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
           <h2 className="app-page-title capitalize">Escala dos Motoristas - {competenciaNome(escalaAtiva.competencia)}</h2>
           <p className="text-sm text-muted-foreground">A tabela representa a rotina de segunda a sexta-feira, nos turnos da manhã e da tarde.</p>
         </div>
-        <div className="flex flex-wrap items-end gap-2">\n          <input ref={inputImportacaoRef} type="file" accept=".json,application/json" className="hidden" onChange={(event) => void importarEscalaArquivo(event.target.files?.[0] ?? null)} />\n          <Button type="button" variant="outline" onClick={exportarEscala} disabled={salvando || importandoEscala}><FileJson className="h-4 w-4" /> Exportar escala</Button>\n          <Button type="button" variant="outline" onClick={() => inputImportacaoRef.current?.click()} disabled={salvando || importandoEscala}><Upload className="h-4 w-4" /> {importandoEscala ? "Importando..." : "Importar escala"}</Button>\n          
+        <div className="flex flex-wrap items-end gap-2">
+          <Button type="button" variant="outline" onClick={exportarEscala} disabled={salvando || importandoEscala}><FileJson className="h-4 w-4" /> Exportar escala</Button>
+          
           <div className="min-w-[190px]">
             <Label htmlFor="tema-pdf-escala" className="mb-1 block text-xs">Tema do PDF</Label>
             <select
