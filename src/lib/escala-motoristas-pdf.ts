@@ -74,7 +74,7 @@ export type DadosEscalaMotoristasPdf = {
   lembretes_operacionais: Array<{ titulo: string; texto: string }>;
   folgas?: FolgaEscalaPdf[];
   transferencias?: TransferenciaEscalaPdf[];
-  tema?: "institucional" | "executivo";
+  tema?: "institucional" | "executivo" | "experimental";
 };
 
 const PAGE_W = 1191;
@@ -247,16 +247,17 @@ export async function gerarPdfEscalaMotoristas(data: DadosEscalaMotoristasPdf): 
   const regular = await pdf.embedFont(StandardFonts.Helvetica);
   const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
   const temaExecutivo = data.tema === "executivo";
-  const NAVY = temaExecutivo ? rgb(0.025, 0.055, 0.09) : rgb(0.08, 0.18, 0.26);
-  const NAVY_2 = temaExecutivo ? rgb(0.07, 0.13, 0.20) : rgb(0.12, 0.26, 0.36);
-  const TEAL = temaExecutivo ? rgb(0.24, 0.88, 0.82) : rgb(0.05, 0.55, 0.58);
-  const TEAL_LIGHT = temaExecutivo ? rgb(0.10, 0.22, 0.25) : rgb(0.90, 0.96, 0.96);
-  const BLUE_LIGHT = temaExecutivo ? rgb(0.12, 0.18, 0.25) : rgb(0.94, 0.96, 0.98);
-  const GRID = temaExecutivo ? rgb(0.30, 0.39, 0.48) : rgb(0.78, 0.83, 0.87);
-  const TEXT = temaExecutivo ? rgb(0.94, 0.97, 1) : rgb(0.13, 0.20, 0.27);
-  const MUTED = temaExecutivo ? rgb(0.72, 0.80, 0.88) : rgb(0.38, 0.46, 0.53);
+  const temaExperimental = data.tema === "experimental";
+  const NAVY = temaExecutivo ? rgb(0.025, 0.055, 0.09) : temaExperimental ? rgb(0.07, 0.17, 0.34) : rgb(0.08, 0.18, 0.26);
+  const NAVY_2 = temaExecutivo ? rgb(0.07, 0.13, 0.20) : temaExperimental ? rgb(0.10, 0.20, 0.38) : rgb(0.12, 0.26, 0.36);
+  const TEAL = temaExecutivo ? rgb(0.24, 0.88, 0.82) : temaExperimental ? rgb(0.05, 0.62, 0.54) : rgb(0.05, 0.55, 0.58);
+  const TEAL_LIGHT = temaExecutivo ? rgb(0.10, 0.22, 0.25) : temaExperimental ? rgb(0.89, 0.98, 0.96) : rgb(0.90, 0.96, 0.96);
+  const BLUE_LIGHT = temaExecutivo ? rgb(0.12, 0.18, 0.25) : temaExperimental ? rgb(0.95, 0.97, 0.99) : rgb(0.94, 0.96, 0.98);
+  const GRID = temaExecutivo ? rgb(0.30, 0.39, 0.48) : temaExperimental ? rgb(0.78, 0.82, 0.87) : rgb(0.78, 0.83, 0.87);
+  const TEXT = temaExecutivo ? rgb(0.94, 0.97, 1) : temaExperimental ? rgb(0.08, 0.12, 0.20) : rgb(0.13, 0.20, 0.27);
+  const MUTED = temaExecutivo ? rgb(0.72, 0.80, 0.88) : temaExperimental ? rgb(0.34, 0.39, 0.47) : rgb(0.38, 0.46, 0.53);
   const RED = temaExecutivo ? rgb(1, 0.48, 0.46) : rgb(0.77, 0.16, 0.16);
-  const RED_LIGHT = temaExecutivo ? rgb(0.27, 0.11, 0.14) : rgb(1, 0.92, 0.91);
+  const RED_LIGHT = temaExecutivo ? rgb(0.27, 0.11, 0.14) : rgb(1, 0.92, 0.93);
   const WHITE = rgb(1, 1, 1);
   const CARD = temaExecutivo ? rgb(0.15, 0.22, 0.30) : WHITE;
   const units = new Map((data.unidades ?? []).map((unit) => [unit.id, unit.nome]));
