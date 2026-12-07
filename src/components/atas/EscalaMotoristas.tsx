@@ -1,6 +1,6 @@
-import { Fragment, useMemo, useState } from "react";
+import { Fragment, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, ArrowLeft, ArrowLeftRight, CalendarDays, CalendarClock, Download, Plus, RefreshCw, Save, Share2, Trash2 } from "lucide-react";
+import { AlertTriangle, ArrowLeft, ArrowLeftRight, CalendarDays, CalendarClock, Download, FileJson, Plus, RefreshCw, Save, Share2, Trash2, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import type { Json, Tables } from "@/integrations/supabase/types";
@@ -262,7 +262,7 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
   const [excluindoEscalaId, setExcluindoEscalaId] = useState<string | null>(null);
   const [dialogCompartilhar, setDialogCompartilhar] = useState(false);
   const [arquivoCompartilhar, setArquivoCompartilhar] = useState<File | null>(null);
-  const [preparandoCompartilhamento, setPreparandoCompartilhamento] = useState(false);
+  const [preparandoCompartilhamento, setPreparandoCompartilhamento] = useState(false);\n  const [importandoEscala, setImportandoEscala] = useState(false);\n  const inputImportacaoRef = useRef<HTMLInputElement>(null);
   const [temaPdf, setTemaPdf] = useState<"institucional" | "executivo">("institucional");
   const [celulaEmEdicao, setCelulaEmEdicao] = useState<CelulaEmEdicao | null>(null);
   const [rascunhoCelula, setRascunhoCelula] = useState<CelulaEscala>(celulaVazia());
@@ -910,6 +910,157 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
   }
 
 
+
+  type PacoteEscala = {
+    formato: "cajati-escala-motoristas"; versao: 1; exportado_em: string; competencia: string;
+    observacoes_gerais: string; lembretes_operacionais: Lembrete[];
+    catalogos: { condutores: Array<{ nome: string; veiculo_padrao: string; placa_padrao: string; ordem: number }>; unidades: Array<{ nome: string; ordem: number }>; servicos: Array<{ nome: string; sigla: string; ordem: number }> };
+    dados: { motoristas: Array<Record<string, unknown>>; folgas: FolgaProgramada[]; transferencias: TransferenciaRegistro[] };
+  };
+  function siglaImportada(nome: string) { return nome.split(/\\s+/).filter(Boolean).map((parte) => parte[0]).join("").toLocaleUpperCase("pt-BR").slice(0, 12) || "S/S"; }
+  function celulaParaPacote(celula: CelulaEscala | undefined): Record<string, unknown> {
+    return { atendimentos: normalizarAtendimentos(celula).map((item) => ({
+      unidade_nome: unidades.find((unidade) => unidade.id === item.unidade_id)?.nome ?? "",
+      servico_nome: servicos.find((servico) => servico.id === item.servico_id)?.nome ?? "",
+    })), descricao: celula?.descricao ?? "" };
+  }
+  function pacoteParaCelula(valor: unknown, mapaUnidades: Map<string, string>, mapaServicos: Map<string, string>): CelulaEscala {
+    const celula = (valor && typeof valor === "object" ? valor : {}) as { atendimentos?: Array<{ unidade_nome?: string; servico_nome?: string }>; descricao?: string };
+    return { atendimentos: (celula.atendimentos ?? []).map((item) => ({
+      unidade_id: mapaUnidades.get(normalizarTexto(item.unidade_nome ?? "")) ?? "",
+      servico_id: item.servico_nome ? (mapaServicos.get(normalizarTexto(item.servico_nome)) ?? "") : "",
+    })).filter((item) => item.unidade_id || item.servico_id), descricao: String(celula.descricao ?? "") };
+  }
+  function criarPacoteEscala(): PacoteEscala {
+    if (!escalaAtiva) throw new Error("Abra uma escala antes de exportar.");
+    const motoristas = dados.motoristas.map((motorista) => ({
+      origem_id: motorista.id, nome: motorista.nome, veiculo: motorista.veiculo, placa: motorista.placa,
+      ferias_inicio: motorista.ferias_inicio, ferias_fim: motorista.ferias_fim,
+      turnos: Object.fromEntries(Object.entries(motorista.turnos ?? {}).map(([chave, celula]) => [chave, celulaParaPacote(celula)])),
+    }));
+    const converterCoberturas = (coberturas: TarefaCobertura[]) => coberturas.map((cobertura) => ({
+      ...cobertura, tarefas_transferidas: celulaParaPacote(cobertura.tarefas_transferidas) as unknown as CelulaEscala,
+      tarefas_do_substituto: celulaParaPacote(cobertura.tarefas_do_substituto) as unknown as CelulaEscala,
+    }));
+    return {
+      formato: "cajati-escala-motoristas", versao: 1, exportado_em: new Date().toISOString(),
+      competencia: escalaAtiva.competencia, observacoes_gerais: observacoes, lembretes_operacionais: lembretes,
+      catalogos: {
+        condutores: motoristas.map((item, ordem) => ({ nome: String(item.nome), veiculo_padrao: String(item.veiculo ?? ""), placa_padrao: String(item.placa ?? ""), ordem: ordem + 1 })),
+        unidades: unidades.map((item, ordem) => ({ nome: item.nome, ordem: item.ordem ?? ordem + 1 })),
+        servicos: servicos.map((item, ordem) => ({ nome: item.nome, sigla: item.sigla, ordem: item.ordem ?? ordem + 1 })),
+      },
+      dados: {
+        motoristas,
+        folgas: (dados.folgas ?? []).map((folga) => ({ ...folga, motorista_id: "", substituto_id: "", coberturas: converterCoberturas(folga.coberturas) as unknown as TarefaCobertura[] })),
+        transferencias: (dados.transferencias ?? []).map((item) => ({ ...item, origem_id: "", destino_id: "", detalhes: (item.detalhes ?? []).map((detalhe) => ({ ...detalhe, tarefas_transferidas: celulaParaPacote(detalhe.tarefas_transferidas) as unknown as CelulaEscala, tarefas_do_substituto: celulaParaPacote(detalhe.tarefas_do_substituto) as unknown as CelulaEscala })) })),
+      },
+    };
+  }
+  function exportarEscala() {
+    try {
+      const pacote = criarPacoteEscala();
+      const blob = new Blob([JSON.stringify(pacote, null, 2)], { type: "application/json;charset=utf-8" });
+      const url = URL.createObjectURL(blob); const link = document.createElement("a");
+      link.href = url; link.download = "Escala_Motoristas_" + pacote.competencia + ".json";
+      document.body.appendChild(link); link.click(); link.remove(); URL.revokeObjectURL(url);
+      toast.success("Arquivo portátil da escala exportado.");
+    } catch (error) { toast.error(error instanceof Error ? error.message : "Não foi possível exportar a escala."); }
+  }
+  async function importarEscalaArquivo(arquivo: File | null) {
+    if (!arquivo || importandoEscala) return;
+    setImportandoEscala(true);
+    try {
+      const pacote = JSON.parse(await arquivo.text()) as PacoteEscala;
+      if (pacote.formato !== "cajati-escala-motoristas" || pacote.versao !== 1 ||
+        !/^\\d{4}-(0[1-9]|1[0-2])$/.test(pacote.competencia) ||
+        !Array.isArray(pacote.dados?.motoristas) || !pacote.catalogos) {
+        throw new Error("O arquivo não é uma exportação válida de Escala dos Motoristas.");
+      }
+      const competenciaImportada = pacote.competencia;
+      const existente = programacoes.find((item) => item.competencia === competenciaImportada);
+      const pergunta = existente
+        ? "Já existe uma escala para " + competenciaNome(competenciaImportada) + ". Deseja substituí-la integralmente?"
+        : "A escala de " + competenciaNome(competenciaImportada) + " será criada neste banco. Deseja continuar?";
+      if (!window.confirm(pergunta)) return;
+      const [cq, uq, sq] = await Promise.all([
+        supabase.from("escala_motoristas_condutores").select("*"),
+        supabase.from("escala_motoristas_unidades").select("*"),
+        supabase.from("escala_motoristas_servicos").select("*"),
+      ]);
+      if (cq.error) throw cq.error; if (uq.error) throw uq.error; if (sq.error) throw sq.error;
+      const condutorPorNome = new Map<string, NonNullable<typeof cq.data>[number]>((cq.data ?? []).map((item) => [normalizarTexto(item.nome), item]));
+      const unidadePorNome = new Map<string, NonNullable<typeof uq.data>[number]>((uq.data ?? []).map((item) => [normalizarTexto(item.nome), item]));
+      const servicoPorNome = new Map<string, NonNullable<typeof sq.data>[number]>((sq.data ?? []).map((item) => [normalizarTexto(item.nome), item]));
+      for (const [i, item] of pacote.catalogos.condutores.entries()) {
+        if (condutorPorNome.has(normalizarTexto(item.nome))) continue;
+        const { data, error } = await supabase.from("escala_motoristas_condutores").insert({
+          nome: item.nome, veiculo_padrao: item.veiculo_padrao || null, placa_padrao: item.placa_padrao || null, ordem: item.ordem ?? i + 1, ativo: true,
+        }).select("*").single();
+        if (error) throw new Error("Falha ao criar motorista " + item.nome + ". A criação de cadastros exige permissão administrativa. " + error.message);
+        condutorPorNome.set(normalizarTexto(data.nome), data);
+      }
+      for (const [i, item] of pacote.catalogos.unidades.entries()) {
+        if (unidadePorNome.has(normalizarTexto(item.nome))) continue;
+        const { data, error } = await supabase.from("escala_motoristas_unidades").insert({ nome: item.nome, ordem: item.ordem ?? i + 1, ativo: true }).select("*").single();
+        if (error) throw new Error("Falha ao criar unidade " + item.nome + ". A criação de cadastros exige permissão administrativa. " + error.message);
+        unidadePorNome.set(normalizarTexto(data.nome), data);
+      }
+      for (const [i, item] of pacote.catalogos.servicos.entries()) {
+        if (servicoPorNome.has(normalizarTexto(item.nome))) continue;
+        const { data, error } = await supabase.from("escala_motoristas_servicos").insert({
+          nome: item.nome, sigla: item.sigla || siglaImportada(item.nome), ordem: item.ordem ?? i + 1, ativo: true,
+        }).select("*").single();
+        if (error) throw new Error("Falha ao criar serviço " + item.nome + ". A criação de cadastros exige permissão administrativa. " + error.message);
+        servicoPorNome.set(normalizarTexto(data.nome), data);
+      }
+      const mapaUnidades = new Map<string, string>([...unidadePorNome].map(([nome, item]) => [nome, item.id]));
+      const mapaServicos = new Map<string, string>([...servicoPorNome].map(([nome, item]) => [nome, item.id]));
+      const motoristasImportados: MotoristaEscala[] = pacote.dados.motoristas.map((registro) => {
+        const item = registro as { nome: string; veiculo?: string; placa?: string; ferias_inicio?: string | null; ferias_fim?: string | null; turnos?: Record<string, unknown> };
+        const cadastro = condutorPorNome.get(normalizarTexto(item.nome));
+        if (!cadastro) throw new Error("Motorista não encontrado: " + item.nome);
+        return {
+          id: crypto.randomUUID(), condutor_id: cadastro.id, nome: cadastro.nome,
+          veiculo: String(item.veiculo ?? cadastro.veiculo_padrao ?? ""), placa: String(item.placa ?? cadastro.placa_padrao ?? ""),
+          ferias_inicio: item.ferias_inicio ?? null, ferias_fim: item.ferias_fim ?? null,
+          turnos: Object.fromEntries(Object.entries(item.turnos ?? {}).map(([key, value]) => [key, pacoteParaCelula(value, mapaUnidades, mapaServicos)])),
+        };
+      });
+      const porNome = new Map(motoristasImportados.map((item) => [normalizarTexto(item.nome), item.id]));
+      const folgasImportadas = (pacote.dados.folgas ?? []).map((item) => ({
+        ...item, id: crypto.randomUUID(),
+        motorista_id: porNome.get(normalizarTexto(item.motorista_nome)) ?? "",
+        substituto_id: porNome.get(normalizarTexto(item.substituto_nome)) ?? "",
+        coberturas: (item.coberturas ?? []).map((c) => ({
+          ...c, tarefas_transferidas: pacoteParaCelula(c.tarefas_transferidas, mapaUnidades, mapaServicos),
+          tarefas_do_substituto: pacoteParaCelula(c.tarefas_do_substituto, mapaUnidades, mapaServicos),
+        })),
+      }));
+      const transferenciasImportadas = (pacote.dados.transferencias ?? []).map((item) => ({
+        ...item, id: crypto.randomUUID(),
+        origem_id: porNome.get(normalizarTexto(item.origem_nome)) ?? "",
+        destino_id: porNome.get(normalizarTexto(item.destino_nome)) ?? "",
+        detalhes: (item.detalhes ?? []).map((c) => ({
+          ...c, tarefas_transferidas: pacoteParaCelula(c.tarefas_transferidas, mapaUnidades, mapaServicos),
+          tarefas_do_substituto: pacoteParaCelula(c.tarefas_do_substituto, mapaUnidades, mapaServicos),
+        })),
+      }));
+      const novosDados: DadosEscala = { motoristas: motoristasImportados, folgas: folgasImportadas, transferencias: transferenciasImportadas };
+      const { data: salva, error } = await supabase.from("escala_motoristas_programacoes").upsert({
+        competencia: competenciaImportada, dados: novosDados as unknown as NonNullable<Json>,
+        observacoes_gerais: pacote.observacoes_gerais ?? OBSERVACAO_PADRAO,
+        lembretes_operacionais: (pacote.lembretes_operacionais ?? LEMBRETES_PADRAO) as unknown as NonNullable<Json>,
+        updated_at: new Date().toISOString(),
+      }, { onConflict: "competencia" }).select("*").single();
+      if (error) throw error;
+      await qc.invalidateQueries({ queryKey: ["escala-motoristas-programacoes"] });
+      abrirProgramacao(salva);
+      toast.success("Escala importada. Cadastros ausentes foram criados e vinculados pelo nome.");
+    } catch (error) { toast.error(error instanceof Error ? error.message : "Não foi possível importar a escala."); }
+    finally { setImportandoEscala(false); if (inputImportacaoRef.current) inputImportacaoRef.current.value = ""; }
+  }
+
   async function excluirEscala(programacao: Programacao) {
     if (excluindoEscalaId) return;
     const competenciaFormatada = competenciaNome(programacao.competencia);
@@ -1233,7 +1384,7 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
           <h2 className="app-page-title capitalize">Escala dos Motoristas - {competenciaNome(escalaAtiva.competencia)}</h2>
           <p className="text-sm text-muted-foreground">A tabela representa a rotina de segunda a sexta-feira, nos turnos da manhã e da tarde.</p>
         </div>
-        <div className="flex flex-wrap items-end gap-2">
+        <div className="flex flex-wrap items-end gap-2">\n          <input ref={inputImportacaoRef} type="file" accept=".json,application/json" className="hidden" onChange={(event) => void importarEscalaArquivo(event.target.files?.[0] ?? null)} />\n          <Button type="button" variant="outline" onClick={exportarEscala} disabled={salvando || importandoEscala}><FileJson className="h-4 w-4" /> Exportar escala</Button>\n          <Button type="button" variant="outline" onClick={() => inputImportacaoRef.current?.click()} disabled={salvando || importandoEscala}><Upload className="h-4 w-4" /> {importandoEscala ? "Importando..." : "Importar escala"}</Button>\n          
           <div className="min-w-[190px]">
             <Label htmlFor="tema-pdf-escala" className="mb-1 block text-xs">Tema do PDF</Label>
             <select
