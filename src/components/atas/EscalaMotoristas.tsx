@@ -241,7 +241,7 @@ function textoDaCelula(celula: CelulaEscala | undefined, unidades: Unidade[], se
     const servico = servicos.find((item) => item.id === atendimento.servico_id);
     if (!unidade && !servico) return "";
     const nomeUnidade = unidade ? (ehSecretariaSaude(unidade) ? "SECRETARIA DE SAÚDE • APOIO/CORINGA" : unidade.nome) : "UNIDADE NÃO INFORMADA";
-    return servico ? nomeUnidade + "\n" + servico.nome : nomeUnidade + "\nSERVIÇO NÃO INFORMADO";
+    return servico ? nomeUnidade + "\n" + servico.nome : nomeUnidade;
   }).filter(Boolean);
   if (celula.descricao.trim()) linhas.push(celula.descricao.trim());
   return linhas.join("\n\n");
@@ -418,11 +418,12 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
   function salvarCelula() {
     if (!celulaEmEdicao) return;
     const atendimentos = normalizarAtendimentos(rascunhoCelula);
-    if (atendimentos.some((item) => (!!item.unidade_id !== !!item.servico_id))) {
-      toast.error("Para cada unidade selecionada, informe também o serviço correspondente.");
+    if (atendimentos.some((item) => !item.unidade_id && item.servico_id)) {
+      toast.error("Selecione uma unidade para o serviço informado.");
       return;
     }
-    const validos = atendimentos.filter((item) => item.unidade_id && item.servico_id);
+    // A unidade é obrigatória; o serviço é opcional.
+    const validos = atendimentos.filter((item) => item.unidade_id);
     if (celulaEmEdicao.turno === "T" && validos.some((item) => ehColetaDomiciliar(item.servico_id, servicos))) {
       toast.error("Regra de bloqueio: Coleta Domiciliar só pode ser cadastrada no período da manhã.");
       return;
@@ -1708,7 +1709,7 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
                       </select>
                     </div>
                     <div className="space-y-1">
-                      <Label className="text-xs">Serviço a realizar</Label>
+                      <Label className="text-xs">Serviço a realizar (opcional)</Label>
                       <select
                         className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
                         aria-label={"Serviço da equipe " + (index + 1)}
@@ -1717,7 +1718,7 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
                           ...atual, atendimentos: normalizarAtendimentos(atual).map((item, i) => i === index ? { ...item, servico_id: event.target.value } : item),
                         }))}
                       >
-                        <option value="">Selecione o serviço</option>
+                        <option value="">Não informar serviço</option>
                         {servicos.map((servico) => (
                           <option key={servico.id} value={servico.id} disabled={celulaEmEdicao?.turno === "T" && ehColetaDomiciliar(servico.id, servicos)}>
                             {servico.nome}{celulaEmEdicao?.turno === "T" && ehColetaDomiciliar(servico.id, servicos) ? " (somente manhã)" : ""}
