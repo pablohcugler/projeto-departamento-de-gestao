@@ -18,7 +18,8 @@ type Condutor = Tables<"escala_motoristas_condutores">;
 type Unidade = Tables<"escala_motoristas_unidades">;
 type Servico = Tables<"escala_motoristas_servicos">;
 type Turno = "M" | "T";
-type CelulaEscala = { unidades: string[]; servicos: string[]; descricao: string };
+type AtendimentoEscala = { unidade_id: string; servico_id: string };
+type CelulaEscala = { atendimentos?: AtendimentoEscala[]; unidades?: string[]; servicos?: string[]; descricao: string };
 type MotoristaEscala = {
   id: string;
   condutor_id: string;
@@ -142,7 +143,25 @@ function chaveTurno(dia: number, turno: Turno) {
   return dia + "-" + turno;
 }
 function celulaVazia(): CelulaEscala {
-  return { unidades: [], servicos: [], descricao: "" };
+  return { atendimentos: [], descricao: "" };
+}
+function normalizarAtendimentos(celula: CelulaEscala | undefined): AtendimentoEscala[] {
+  if (!celula) return [];
+  if (Array.isArray(celula.atendimentos)) return celula.atendimentos.map((item) => ({
+    unidade_id: String(item.unidade_id ?? ""),
+    servico_id: String(item.servico_id ?? ""),
+  }));
+  const unidades = Array.isArray(celula.unidades) ? celula.unidades : [];
+  const servicos = Array.isArray(celula.servicos) ? celula.servicos : [];
+  if (unidades.length === 1) return servicos.length
+    ? servicos.map((servico_id) => ({ unidade_id: unidades[0], servico_id }))
+    : [{ unidade_id: unidades[0], servico_id: "" }];
+  if (servicos.length === 1) return unidades.map((unidade_id) => ({ unidade_id, servico_id: servicos[0] }));
+  if (unidades.length === servicos.length) return unidades.map((unidade_id, index) => ({ unidade_id, servico_id: servicos[index] }));
+  return Array.from({ length: Math.max(unidades.length, servicos.length) }, (_, index) => ({
+    unidade_id: unidades[index] ?? "",
+    servico_id: servicos[index] ?? "",
+  }));
 }
 function normalizarTexto(valor: string) {
   return valor.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
@@ -160,15 +179,11 @@ function ehSecretariaSaude(unidade: Unidade) {
   return normalizarTexto(unidade.nome) === "secretaria de saude";
 }
 function celulaTemAtividade(celula: CelulaEscala | undefined) {
-  return !!celula && (celula.unidades.length > 0 || celula.servicos.length > 0 || !!celula.descricao.trim());
+  return !!celula && (normalizarAtendimentos(celula).some((item) => item.unidade_id || item.servico_id) || !!celula.descricao.trim());
 }
 function clonarCelula(celula: CelulaEscala | undefined): CelulaEscala {
   if (!celula) return celulaVazia();
-  return {
-    unidades: [...(celula.unidades ?? [])],
-    servicos: [...(celula.servicos ?? [])],
-    descricao: String(celula.descricao ?? ""),
-  };
+  return { atendimentos: normalizarAtendimentos(celula), descricao: String(celula.descricao ?? "") };
 }
 function capacidadeVeiculo(veiculo: string): number | null {
   const nome = normalizarTexto(veiculo);
@@ -206,7 +221,7 @@ function dadosDaProgramacao(valor: Json): DadosEscala {
       placa: String(motorista.placa ?? ""),
       ferias_inicio: motorista.ferias_inicio ?? null,
       ferias_fim: motorista.ferias_fim ?? null,
-      turnos: motorista.turnos && typeof motorista.turnos === "object" ? motorista.turnos : {},
+      turnos: motorista.turnos && typeof motorista.turnos === "object" ? Object.fromEntries(Object.entries(motorista.turnos).map(([key, celula]) => [key, clonarCelula(celula as CelulaEscala)])) : {},
     })),
     folgas: Array.isArray(registro.folgas) ? registro.folgas : [],
     transferencias: Array.isArray(registro.transferencias) ? registro.transferencias : [],
@@ -221,13 +236,15 @@ function lembretesDaProgramacao(valor: Json): Lembrete[] {
 }
 function textoDaCelula(celula: CelulaEscala | undefined, unidades: Unidade[], servicos: Servico[]) {
   if (!celula) return "";
-  const nomesComDestaque = celula.unidades.map((id) => {
-    const unidade = unidades.find((item) => item.id === id);
-    if (!unidade) return "";
-    return ehSecretariaSaude(unidade) ? "SECRETARIA DE SAÚDE • APOIO/CORINGA" : unidade.nome;
+  const linhas = normalizarAtendimentos(celula).map((atendimento) => {
+    const unidade = unidades.find((item) => item.id === atendimento.unidade_id);
+    const servico = servicos.find((item) => item.id === atendimento.servico_id);
+    if (!unidade && !servico) return "";
+    const nomeUnidade = unidade ? (ehSecretariaSaude(unidade) ? "SECRETARIA DE SAÚDE • APOIO/CORINGA" : unidade.nome) : "UNIDADE NÃO INFORMADA";
+    return servico ? nomeUnidade + "\n" + servico.nome : nomeUnidade + "\nSERVIÇO NÃO INFORMADO";
   }).filter(Boolean);
-  const nomesServicos = celula.servicos.map((id) => servicos.find((item) => item.id === id)?.nome).filter(Boolean);
-  return [nomesComDestaque.join(" / "), nomesServicos.join(" / "), celula.descricao.trim()].filter(Boolean).join("\n");
+  if (celula.descricao.trim()) linhas.push(celula.descricao.trim());
+  return linhas.join("\n\n");
 }
 
 export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
@@ -386,10 +403,11 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
   function abrirCelula(motorista: MotoristaEscala, dia: number, turno: Turno) {
     setCelulaEmEdicao({ motoristaId: motorista.id, dia, turno });
     let inicial = clonarCelula(motorista.turnos[chaveTurno(dia, turno)]);
-    if (turno === "T" && inicial.servicos.some((id) => ehColetaDomiciliar(id, servicos))) {
-      inicial.servicos = inicial.servicos.filter((id) => !ehColetaDomiciliar(id, servicos));
+    if (turno === "T" && inicial.atendimentos?.some((item) => ehColetaDomiciliar(item.servico_id, servicos))) {
+      inicial.atendimentos = inicial.atendimentos.filter((item) => !ehColetaDomiciliar(item.servico_id, servicos));
       toast.warning("Coleta Domiciliar só pode ser programada no período da manhã. A seleção inválida foi removida desta edição.");
     }
+    if (!inicial.atendimentos?.length) inicial.atendimentos = [{ unidade_id: "", servico_id: "" }];
     setRascunhoCelula(inicial);
   }
 
@@ -399,15 +417,22 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
 
   function salvarCelula() {
     if (!celulaEmEdicao) return;
-    if (celulaEmEdicao.turno === "T" && rascunhoCelula.servicos.some((id) => ehColetaDomiciliar(id, servicos))) {
+    const atendimentos = normalizarAtendimentos(rascunhoCelula);
+    if (atendimentos.some((item) => (!!item.unidade_id !== !!item.servico_id))) {
+      toast.error("Para cada unidade selecionada, informe também o serviço correspondente.");
+      return;
+    }
+    const validos = atendimentos.filter((item) => item.unidade_id && item.servico_id);
+    if (celulaEmEdicao.turno === "T" && validos.some((item) => ehColetaDomiciliar(item.servico_id, servicos))) {
       toast.error("Regra de bloqueio: Coleta Domiciliar só pode ser cadastrada no período da manhã.");
       return;
     }
+    const celulaSalva: CelulaEscala = { atendimentos: validos, descricao: rascunhoCelula.descricao.trim() };
     const key = chaveTurno(celulaEmEdicao.dia, celulaEmEdicao.turno);
     setDados((atual) => ({
       ...atual,
       motoristas: atual.motoristas.map((motorista) => motorista.id === celulaEmEdicao.motoristaId
-        ? { ...motorista, turnos: { ...motorista.turnos, [key]: rascunhoCelula } }
+        ? { ...motorista, turnos: { ...motorista.turnos, [key]: celulaSalva } }
         : motorista),
     }));
     setCelulaEmEdicao(null);
@@ -483,13 +508,9 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
           for (const turno of TURNOS) {
             const key = chaveTurno(dia.numero, turno);
             const anterior = motoristaAnterior?.turnos[key];
-            const servicosReplicados = anterior?.servicos?.filter((id) =>
-              !(turno === "T" && ehColetaDomiciliar(id, servicos))) ?? [];
-            turnos[key] = {
-              unidades: [...(anterior?.unidades ?? [])],
-              servicos: servicosReplicados,
-              descricao: anterior?.descricao ?? "",
-            };
+            const atendimentosReplicados = normalizarAtendimentos(anterior as CelulaEscala | undefined)
+              .filter((item) => !(turno === "T" && ehColetaDomiciliar(item.servico_id, servicos)));
+            turnos[key] = { atendimentos: atendimentosReplicados, descricao: anterior?.descricao ?? "" };
           }
         }
         return {
@@ -540,8 +561,8 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
   async function salvarEscala(): Promise<boolean> {
     if (!escalaAtiva || salvando) return false;
     const possuiColetaTarde = dados.motoristas.some((motorista) =>
-      DIAS.some((dia) => motorista.turnos[chaveTurno(dia.numero, "T")]?.servicos
-        .some((id) => ehColetaDomiciliar(id, servicos))),
+      DIAS.some((dia) => normalizarAtendimentos(motorista.turnos[chaveTurno(dia.numero, "T")])
+        .some((item) => ehColetaDomiciliar(item.servico_id, servicos))),
     );
     if (possuiColetaTarde) {
       toast.error("A escala contém Coleta Domiciliar no período da tarde. Corrija os lançamentos antes de salvar.");
@@ -679,9 +700,11 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
           const tarefasOrigem = clonarCelula(turnosOrigem[key]);
           if (!celulaTemAtividade(tarefasOrigem)) continue;
           const tarefasDestino = clonarCelula(turnosDestino[key]);
+          const atendimentosUnificados = [...normalizarAtendimentos(tarefasDestino), ...normalizarAtendimentos(tarefasOrigem)];
+          const atendimentosUnicos = atendimentosUnificados.filter((item, index, lista) =>
+            lista.findIndex((outro) => outro.unidade_id === item.unidade_id && outro.servico_id === item.servico_id) === index);
           turnosDestino[key] = {
-            unidades: Array.from(new Set([...tarefasDestino.unidades, ...tarefasOrigem.unidades])),
-            servicos: Array.from(new Set([...tarefasDestino.servicos, ...tarefasOrigem.servicos])),
+            atendimentos: atendimentosUnicos,
             descricao: [tarefasDestino.descricao.trim(), tarefasOrigem.descricao.trim()].filter(Boolean).join(" | "),
           };
           turnosOrigem[key] = celulaVazia();
@@ -1291,8 +1314,8 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
                         const celula = motorista.turnos[key];
                         const texto = textoDaCelula(celula, unidades, servicos);
                         return (
-                          <td key={key} className={"border-l border-t p-1 " + (celula?.unidades.some((id) => {
-                            const unidade = unidades.find((item) => item.id === id);
+                          <td key={key} className={"border-l border-t p-1 " + (normalizarAtendimentos(celula).some((atendimento) => {
+                            const unidade = unidades.find((item) => item.id === atendimento.unidade_id);
                             return !!unidade && ehSecretariaSaude(unidade);
                           }) ? "bg-amber-50" : "")}>
                             <button type="button" onClick={() => abrirCelula(motorista, dia.numero, "M")} className="min-h-[65px] w-full whitespace-pre-wrap rounded-md px-2 py-2 text-left text-[11px] leading-relaxed transition-colors hover:bg-teal-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
@@ -1309,7 +1332,7 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
                         const celula = motorista.turnos[key];
                         const texto = textoDaCelula(celula, unidades, servicos);
                         return (
-                          <td key={key} className={"border-l border-t p-1 " + (celula?.unidades.some((id) => {
+                          <td key={key} className={"border-l border-t p-1 " + (normalizarAtendimentos(celula).some((atendimento) => {
                             const unidade = unidades.find((item) => item.id === id);
                             return !!unidade && ehSecretariaSaude(unidade);
                           }) ? "bg-amber-50" : "")}>
@@ -1656,42 +1679,72 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
           <DialogHeader><DialogTitle>{tituloCelula}</DialogTitle></DialogHeader>
           <div className="space-y-4">
             <div className="space-y-2">
-              <Label>Unidade(s) atendida(s)</Label>
-              <div className="grid max-h-48 gap-2 overflow-y-auto rounded-lg border p-3 sm:grid-cols-2">
-                {unidades.map((unidade) => (
-                  <label key={unidade.id} className={"flex cursor-pointer items-center gap-2 rounded-md p-2 text-sm " + (ehSecretariaSaude(unidade) ? "border border-amber-300 bg-amber-50 font-semibold text-amber-950" : "")}>
-                    <Checkbox checked={rascunhoCelula.unidades.includes(unidade.id)} onCheckedChange={() => setRascunhoCelula((atual) => ({
-                      ...atual, unidades: alternarItem(atual.unidades, unidade.id),
-                    }))} />
-                    <span className="flex-1">{unidade.nome}</span>
-                    {ehSecretariaSaude(unidade) && <Badge className="bg-amber-600 text-[9px] text-white hover:bg-amber-600">APOIO/CORINGA</Badge>}
-                  </label>
-                ))}
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <Label>Equipes / unidades e respectivos serviços</Label>
+                  <p className="text-xs text-muted-foreground">Cadastre uma linha para cada equipe atendida e selecione o serviço correspondente. Se o motorista atender duas unidades no mesmo turno, adicione duas linhas.</p>
+                </div>
+                <Button type="button" variant="outline" size="sm" onClick={() => setRascunhoCelula((atual) => ({
+                  ...atual, atendimentos: [...normalizarAtendimentos(atual), { unidade_id: "", servico_id: "" }],
+                }))}>
+                  <Plus className="h-4 w-4" /> Adicionar equipe
+                </Button>
               </div>
-            </div>
-            <div className="space-y-2">
-              <Label>Serviço(s) a realizar</Label>
+              <div className="space-y-2">
+                {normalizarAtendimentos(rascunhoCelula).map((atendimento, index) => (
+                  <div key={"atividade-" + index} className="grid gap-2 rounded-lg border bg-card p-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
+                    <div className="space-y-1">
+                      <Label className="text-xs">Unidade atendida / equipe {index + 1}</Label>
+                      <select
+                        className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+                        aria-label={"Unidade atendida da equipe " + (index + 1)}
+                        value={atendimento.unidade_id}
+                        onChange={(event) => setRascunhoCelula((atual) => ({
+                          ...atual, atendimentos: normalizarAtendimentos(atual).map((item, i) => i === index ? { ...item, unidade_id: event.target.value } : item),
+                        }))}
+                      >
+                        <option value="">Selecione a unidade</option>
+                        {unidades.map((unidade) => <option key={unidade.id} value={unidade.id}>{unidade.nome}</option>)}
+                      </select>
+                    </div>
+                    <div className="space-y-1">
+                      <Label className="text-xs">Serviço a realizar</Label>
+                      <select
+                        className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+                        aria-label={"Serviço da equipe " + (index + 1)}
+                        value={atendimento.servico_id}
+                        onChange={(event) => setRascunhoCelula((atual) => ({
+                          ...atual, atendimentos: normalizarAtendimentos(atual).map((item, i) => i === index ? { ...item, servico_id: event.target.value } : item),
+                        }))}
+                      >
+                        <option value="">Selecione o serviço</option>
+                        {servicos.map((servico) => (
+                          <option key={servico.id} value={servico.id} disabled={celulaEmEdicao?.turno === "T" && ehColetaDomiciliar(servico.id, servicos)}>
+                            {servico.nome}{celulaEmEdicao?.turno === "T" && ehColetaDomiciliar(servico.id, servicos) ? " (somente manhã)" : ""}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="flex items-end">
+                      <Button type="button" variant="ghost" size="icon" className="text-destructive hover:bg-destructive/10"
+                        aria-label={"Remover equipe " + (index + 1)} title="Remover equipe"
+                        onClick={() => setRascunhoCelula((atual) => ({
+                          ...atual, atendimentos: normalizarAtendimentos(atual).filter((_, i) => i !== index),
+                        }))}>
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+                {normalizarAtendimentos(rascunhoCelula).length === 0 && (
+                  <p className="rounded-lg border border-dashed p-4 text-center text-sm text-muted-foreground">Nenhuma equipe adicionada neste turno.</p>
+                )}
+              </div>
               {celulaEmEdicao?.turno === "T" && (
                 <p className="rounded-md border border-amber-300 bg-amber-50 p-2 text-xs text-amber-900">
-                  <AlertTriangle className="mr-1 inline h-3.5 w-3.5" /> Coleta Domiciliar é bloqueada no período da tarde. Selecione esse serviço somente no turno da manhã.
+                  <AlertTriangle className="mr-1 inline h-3.5 w-3.5" /> Coleta Domiciliar só pode ser programada no período da manhã.
                 </p>
               )}
-              <div className="grid gap-2 rounded-lg border p-3 sm:grid-cols-2">
-                {servicos.map((servico) => (
-                  <label key={servico.id} className={"flex items-center gap-2 text-sm " + (celulaEmEdicao?.turno === "T" && ehColetaDomiciliar(servico.id, servicos) ? "cursor-not-allowed opacity-50" : "cursor-pointer")}>
-                    <Checkbox
-                      checked={rascunhoCelula.servicos.includes(servico.id)}
-                      disabled={celulaEmEdicao?.turno === "T" && ehColetaDomiciliar(servico.id, servicos)}
-                      onCheckedChange={() => setRascunhoCelula((atual) => ({
-                        ...atual, servicos: alternarItem(atual.servicos, servico.id),
-                      }))}
-                    />
-                    <span>{servico.nome} <span className="text-xs text-muted-foreground">({servico.sigla})</span>
-                      {celulaEmEdicao?.turno === "T" && ehColetaDomiciliar(servico.id, servicos) && <span className="ml-1 text-xs font-semibold text-destructive">Somente manhã</span>}
-                    </span>
-                  </label>
-                ))}
-              </div>
             </div>
             <div className="space-y-1.5">
               <Label>Descrição complementar / outras atividades</Label>
