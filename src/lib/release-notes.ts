@@ -1,4 +1,4 @@
-export const VERSAO_SISTEMA = "1.0.43";
+export const VERSAO_SISTEMA = "1.0.44";
 
 export type NotaVersao = {
   versao: string;
@@ -9,6 +9,13 @@ export type NotaVersao = {
 };
 
 export const HISTORICO_ATUALIZACOES: NotaVersao[] = [
+  {
+    versao: "1.0.44",
+    data: "07/12/2026",
+    titulo: "Estabilidade na leitura da escala de motoristas",
+    descricao: "Corrige a compatibilidade de unidades e serviços nas programações antigas e na geração do PDF.",
+    itens: ["Evita valores indefinidos ao associar unidades e serviços, preservando os dados existentes."]
+  },
   {
     versao: "1.0.43",
     data: "07/12/2026",

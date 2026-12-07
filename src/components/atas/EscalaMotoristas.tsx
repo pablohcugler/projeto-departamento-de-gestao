@@ -154,10 +154,10 @@ function normalizarAtendimentos(celula: CelulaEscala | undefined): AtendimentoEs
   const unidades = Array.isArray(celula.unidades) ? celula.unidades : [];
   const servicos = Array.isArray(celula.servicos) ? celula.servicos : [];
   if (unidades.length === 1) return servicos.length
-    ? servicos.map((servico_id) => ({ unidade_id: unidades[0], servico_id }))
-    : [{ unidade_id: unidades[0], servico_id: "" }];
-  if (servicos.length === 1) return unidades.map((unidade_id) => ({ unidade_id, servico_id: servicos[0] }));
-  if (unidades.length === servicos.length) return unidades.map((unidade_id, index) => ({ unidade_id, servico_id: servicos[index] }));
+    ? servicos.map((servico_id) => ({ unidade_id: unidades[0] ?? "", servico_id }))
+    : [{ unidade_id: unidades[0] ?? "", servico_id: "" }];
+  if (servicos.length === 1) return unidades.map((unidade_id) => ({ unidade_id, servico_id: servicos[0] ?? "" }));
+  if (unidades.length === servicos.length) return unidades.map((unidade_id, index) => ({ unidade_id, servico_id: servicos[index] ?? "" }));
   return Array.from({ length: Math.max(unidades.length, servicos.length) }, (_, index) => ({
     unidade_id: unidades[index] ?? "",
     servico_id: servicos[index] ?? "",

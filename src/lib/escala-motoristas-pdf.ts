@@ -220,8 +220,8 @@ function slotText(
   const atendimentos = Array.isArray(slot.atendimentos) ? slot.atendimentos : (() => {
     const unidades = slot.unidades ?? [];
     const servicos = slot.servicos ?? [];
-    if (unidades.length === 1) return servicos.map((servico_id) => ({ unidade_id: unidades[0], servico_id }));
-    if (servicos.length === 1) return unidades.map((unidade_id) => ({ unidade_id, servico_id: servicos[0] }));
+    if (unidades.length === 1) return servicos.map((servico_id) => ({ unidade_id: unidades[0] ?? "", servico_id }));
+    if (servicos.length === 1) return unidades.map((unidade_id) => ({ unidade_id, servico_id: servicos[0] ?? "" }));
     return Array.from({ length: Math.max(unidades.length, servicos.length) }, (_, index) => ({
       unidade_id: unidades[index] ?? "",
       servico_id: servicos[index] ?? "",
@@ -277,9 +277,9 @@ export async function gerarPdfEscalaMotoristas(data: DadosEscalaMotoristasPdf): 
     const unidades = Array.isArray(slot.unidades) ? slot.unidades : [];
     const servicos = Array.isArray(slot.servicos) ? slot.servicos : [];
     if (unidades.length === 1) return servicos.length
-      ? servicos.map((servico_id) => ({ unidade_id: unidades[0], servico_id }))
-      : [{ unidade_id: unidades[0], servico_id: "" }];
-    if (servicos.length === 1) return unidades.map((unidade_id) => ({ unidade_id, servico_id: servicos[0] }));
+      ? servicos.map((servico_id) => ({ unidade_id: unidades[0] ?? "", servico_id }))
+      : [{ unidade_id: unidades[0] ?? "", servico_id: "" }];
+    if (servicos.length === 1) return unidades.map((unidade_id) => ({ unidade_id, servico_id: servicos[0] ?? "" }));
     return unidades.map((unidade_id, index) => ({ unidade_id, servico_id: servicos[index] ?? "" }));
   };
 
