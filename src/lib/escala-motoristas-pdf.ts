@@ -382,8 +382,28 @@ export async function gerarPdfEscalaMotoristas(data: DadosEscalaMotoristasPdf): 
   const headerH = 31;
   const driversPerPage = 9;
   const driverPageCount = Math.max(1, Math.ceil(drivers.length / driversPerPage));
-  const monthlyDaysPerPage = 7;
-  const monthlyPageCount = Math.ceil(lastScheduledDay / monthlyDaysPerPage);
+  const firstMonthWeekdayOffset = (new Date(Date.UTC(Number(yearPart), Number(monthPart) - 1, 1)).getUTCDay() + 6) % 7;
+  const allMonthlyWeekdays = Array.from({ length: lastScheduledDay }, (_, index) => {
+    const dayNumber = index + 1;
+    const weekday = new Date(Date.UTC(Number(yearPart), Number(monthPart) - 1, dayNumber)).getUTCDay();
+    const iso = yearPart + "-" + monthPart + "-" + String(dayNumber).padStart(2, "0");
+    return {
+      dayNumber,
+      iso,
+      weekday,
+      label: String(dayNumber).padStart(2, "0") + " · " + ["DOM", "SEG", "TER", "QUA", "QUI", "SEX", "SÁB"][weekday],
+      routineDay: weekday >= 1 && weekday <= 5 ? weekday : null,
+    };
+  }).filter((day) => day.weekday >= 1 && day.weekday <= 5);
+  const monthlyWeekGroups = new Map<number, typeof allMonthlyWeekdays>();
+  allMonthlyWeekdays.forEach((day) => {
+    const weekIndex = Math.floor((day.dayNumber + firstMonthWeekdayOffset - 1) / 7);
+    const group = monthlyWeekGroups.get(weekIndex) ?? [];
+    group.push(day);
+    monthlyWeekGroups.set(weekIndex, group);
+  });
+  const monthlyDayGroups = Array.from(monthlyWeekGroups.values());
+  const monthlyPageCount = Math.max(1, monthlyDayGroups.length);
   const totalSchedulePages = temaExperimental
     ? monthlyPageCount * driverPageCount
     : driverPageCount;
@@ -548,32 +568,15 @@ export async function gerarPdfEscalaMotoristas(data: DadosEscalaMotoristasPdf): 
       const xDriverExp = MARGIN;
       const xShiftExp = xDriverExp + driverWExp;
       const xDaysExp = xShiftExp + shiftWExp;
-      const firstDay = monthlyWeekIndex * monthlyDaysPerPage + 1;
-      const visibleDays = Math.min(monthlyDaysPerPage, lastScheduledDay - firstDay + 1);
-      const dayWExp = (CONTENT_W - driverWExp - shiftWExp) / visibleDays;
+      const calendarDays = monthlyDayGroups[monthlyWeekIndex] ?? [];
+      const visibleDays = calendarDays.length;
+      const dayWExp = (CONTENT_W - driverWExp - shiftWExp) / Math.max(visibleDays, 1);
       const headerH = 36;
       const footerReserve = isLastPage ? 72 : 30;
       const rowH = Math.min(34, (tableTop - headerH - footerReserve - 22) / Math.max(pageDrivers.length * 2, 1));
-      const yearNumber = Number(yearPart);
-      const monthNumber = Number(monthPart);
-      const weekdayLabels = ["DOM", "SEG", "TER", "QUA", "QUI", "SEX", "SÁB"];
-      const calendarDays = Array.from({ length: visibleDays }, (_, index) => {
-        const dayNumber = firstDay + index;
-        const date = new Date(Date.UTC(yearNumber, monthNumber - 1, dayNumber));
-        const weekday = date.getUTCDay();
-        const iso = yearPart + "-" + monthPart + "-" + String(dayNumber).padStart(2, "0");
-        return {
-          dayNumber,
-          iso,
-          weekday,
-          label: String(dayNumber).padStart(2, "0") + " · " + weekdayLabels[weekday],
-          routineDay: weekday >= 1 && weekday <= 5 ? weekday : null,
-          weekend: weekday === 0 || weekday === 6,
-        };
-      });
       let y = tableTop;
 
-      // Cabeçalho mensal: uma coluna por data, incluindo sábados e domingos.
+      // Cabeçalho mensal: somente dias úteis, sem colunas de sábado e domingo.
       const headers = [
         { x: xDriverExp, width: driverWExp, label: "MOTORISTA / VEÍCULO" },
         { x: xShiftExp, width: shiftWExp, label: "TURNO" },
@@ -586,7 +589,7 @@ export async function gerarPdfEscalaMotoristas(data: DadosEscalaMotoristasPdf): 
         const x = xDaysExp + dayIndex * dayWExp;
         page.drawRectangle({
           x, y: y - headerH, width: dayWExp, height: headerH,
-          color: calendarDay.weekend ? rgb(0.19, 0.31, 0.48) : NAVY_2,
+          color: NAVY_2,
           borderColor: rgb(0.38, 0.47, 0.60), borderWidth: 0.65,
         });
         drawCentered(page, calendarDay.label, x + 2, y - 22, dayWExp - 4, bold, 8.1, WHITE);
@@ -609,14 +612,8 @@ export async function gerarPdfEscalaMotoristas(data: DadosEscalaMotoristasPdf): 
               && calendarDay.iso >= driver.ferias_inicio
               && calendarDay.iso <= driver.ferias_fim;
             if (isVacationDay) {
-              page.drawRectangle({ x, y: topY - rowH, width: dayWExp, height: rowH, color: rgb(1, 0.94, 0.95), borderColor: rgb(0.92, 0.67, 0.73), borderWidth: 0.55 });
-              drawCentered(page, "FÉRIAS", x + 2, topY - rowH / 2 - 2.5, dayWExp - 4, bold, 6.8, rgb(0.58, 0.08, 0.22));
-              return;
-            }
-
-            if (calendarDay.weekend || calendarDay.routineDay === null) {
-              page.drawRectangle({ x, y: topY - rowH, width: dayWExp, height: rowH, color: rgb(0.94, 0.96, 0.98), borderColor: GRID, borderWidth: 0.55 });
-              drawCentered(page, "SEM ROTINA", x + 2, topY - rowH / 2 - 2.5, dayWExp - 4, bold, 5.5, MUTED);
+              // A faixa única de férias será desenhada depois das duas linhas de turno.
+              page.drawRectangle({ x, y: topY - rowH, width: dayWExp, height: rowH, color: rgb(1, 0.94, 0.95), borderColor: rgb(0.92, 0.67, 0.73), borderWidth: 0.45 });
               return;
             }
 
@@ -628,6 +625,32 @@ export async function gerarPdfEscalaMotoristas(data: DadosEscalaMotoristasPdf): 
             drawSlotActivities(page, slot, x, topY, dayWExp, rowH);
           });
         }
+
+        // Faixa contínua para os dias úteis abrangidos pelas férias, unificando manhã e tarde.
+        if (driver.ferias_inicio && driver.ferias_fim) {
+          const vacationIndexes = calendarDays
+            .map((calendarDay, index) => ({ calendarDay, index }))
+            .filter(({ calendarDay }) => calendarDay.iso >= driver.ferias_inicio! && calendarDay.iso <= driver.ferias_fim!)
+            .map(({ index }) => index);
+          if (vacationIndexes.length) {
+            const firstVacationIndex = Math.min(...vacationIndexes);
+            const lastVacationIndex = Math.max(...vacationIndexes);
+            const barX = xDaysExp + firstVacationIndex * dayWExp + 2;
+            const barWidth = (lastVacationIndex - firstVacationIndex + 1) * dayWExp - 4;
+            const barY = y - rowH * 2 + rowH - 8;
+            page.drawRectangle({
+              x: barX, y: barY, width: barWidth, height: 16,
+              color: rgb(0.99, 0.86, 0.89),
+              borderColor: rgb(0.92, 0.67, 0.73),
+              borderWidth: 0.7,
+            });
+            const vacationDays = daysInclusive(driver.ferias_inicio, driver.ferias_fim);
+            const vacationLabel = "FÉRIAS  |  PERÍODO: " + dateBR(driver.ferias_inicio) + " A " + dateBR(driver.ferias_fim) + "  -  " + vacationDays + " DIAS";
+            const labelSize = barWidth < 150 ? 6.1 : 8.0;
+            drawCentered(page, vacationLabel, barX + 3, barY + 5.2, barWidth - 6, bold, labelSize, rgb(0.58, 0.08, 0.22));
+          }
+        }
+
         y -= rowH * 2;
         if (driverIndex < pageDrivers.length - 1) y -= 2;
       }
@@ -641,8 +664,6 @@ export async function gerarPdfEscalaMotoristas(data: DadosEscalaMotoristasPdf): 
         drawText(page, "OBSERVAÇÕES", MARGIN + 39, footerTop - 17, bold, 8, WHITE);
         drawParagraph(page, data.observacoes_gerais, MARGIN + 163, footerTop - 11, CONTENT_W - 174, regular, 7.4, TEXT, 8.2, 2);
       }
-      const monthlyNote = "ROTINA SEMANAL REPLICADA CONFORME O DIA DA SEMANA · SÁBADOS E DOMINGOS SEM ROTINA CADASTRADA";
-      drawText(page, monthlyNote, MARGIN, 8, regular, 5.7, MUTED);
     } else if (temaExecutivo) {
       const tableTop = 744;
       const headerH = 42;
