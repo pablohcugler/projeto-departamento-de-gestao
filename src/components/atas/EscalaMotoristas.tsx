@@ -263,6 +263,7 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
   const [dialogCompartilhar, setDialogCompartilhar] = useState(false);
   const [arquivoCompartilhar, setArquivoCompartilhar] = useState<File | null>(null);
   const [preparandoCompartilhamento, setPreparandoCompartilhamento] = useState(false);
+  const [temaPdf, setTemaPdf] = useState<"atual" | "escuro">("atual");
   const [celulaEmEdicao, setCelulaEmEdicao] = useState<CelulaEmEdicao | null>(null);
   const [rascunhoCelula, setRascunhoCelula] = useState<CelulaEscala>(celulaVazia());
   const [replicarAnterior, setReplicarAnterior] = useState(false);
@@ -891,6 +892,7 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
       lembretes_operacionais: lembretes,
       folgas: dados.folgas ?? [],
       transferencias: dados.transferencias ?? [],
+      tema: temaPdf,
     });
     const blob = new Blob([bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer], { type: "application/pdf" });
     return new File([blob], "Escala_Motoristas_" + escalaAtiva.competencia + ".pdf", { type: "application/pdf" });
@@ -1231,7 +1233,19 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
           <h2 className="app-page-title capitalize">Escala dos Motoristas - {competenciaNome(escalaAtiva.competencia)}</h2>
           <p className="text-sm text-muted-foreground">A tabela representa a rotina de segunda a sexta-feira, nos turnos da manhã e da tarde.</p>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-end gap-2">
+          <div className="min-w-[190px]">
+            <Label htmlFor="tema-pdf-escala" className="mb-1 block text-xs">Tema do PDF</Label>
+            <select
+              id="tema-pdf-escala"
+              value={temaPdf}
+              onChange={(event) => setTemaPdf(event.target.value as "atual" | "escuro")}
+              className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <option value="atual">Tema atual</option>
+              <option value="escuro">Tema escuro · alto contraste</option>
+            </select>
+          </div>
           <Button variant="outline" onClick={abrirDialogTransferencia} disabled={salvando || dados.motoristas.length < 2}>
             <ArrowLeftRight className="h-4 w-4" /> Transferir tarefas
           </Button>
