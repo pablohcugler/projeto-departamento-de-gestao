@@ -989,9 +989,9 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
         supabase.from("escala_motoristas_servicos").select("*"),
       ]);
       if (cq.error) throw cq.error; if (uq.error) throw uq.error; if (sq.error) throw sq.error;
-      const condutorPorNome = new Map((cq.data ?? []).map((item) => [normalizarTexto(item.nome), item]));
-      const unidadePorNome = new Map((uq.data ?? []).map((item) => [normalizarTexto(item.nome), item]));
-      const servicoPorNome = new Map((sq.data ?? []).map((item) => [normalizarTexto(item.nome), item]));
+      const condutorPorNome = new Map<string, NonNullable<typeof cq.data>[number]>((cq.data ?? []).map((item) => [normalizarTexto(item.nome), item]));
+      const unidadePorNome = new Map<string, NonNullable<typeof uq.data>[number]>((uq.data ?? []).map((item) => [normalizarTexto(item.nome), item]));
+      const servicoPorNome = new Map<string, NonNullable<typeof sq.data>[number]>((sq.data ?? []).map((item) => [normalizarTexto(item.nome), item]));
       for (const [i, item] of pacote.catalogos.condutores.entries()) {
         if (condutorPorNome.has(normalizarTexto(item.nome))) continue;
         const { data, error } = await supabase.from("escala_motoristas_condutores").insert({
@@ -1014,8 +1014,8 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
         if (error) throw new Error("Falha ao criar serviço " + item.nome + ". A criação de cadastros exige permissão administrativa. " + error.message);
         servicoPorNome.set(normalizarTexto(data.nome), data);
       }
-      const mapaUnidades = new Map([...unidadePorNome].map(([nome, item]) => [nome, item.id]));
-      const mapaServicos = new Map([...servicoPorNome].map(([nome, item]) => [nome, item.id]));
+      const mapaUnidades = new Map<string, string>([...unidadePorNome].map(([nome, item]) => [nome, item.id]));
+      const mapaServicos = new Map<string, string>([...servicoPorNome].map(([nome, item]) => [nome, item.id]));
       const motoristasImportados: MotoristaEscala[] = pacote.dados.motoristas.map((registro) => {
         const item = registro as { nome: string; veiculo?: string; placa?: string; ferias_inicio?: string | null; ferias_fim?: string | null; turnos?: Record<string, unknown> };
         const cadastro = condutorPorNome.get(normalizarTexto(item.nome));
