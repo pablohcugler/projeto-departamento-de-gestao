@@ -9,8 +9,9 @@ export type EscalaMotoristaPdf = {
   ferias_inicio: string | null;
   ferias_fim: string | null;
   turnos: Record<string, {
-    unidades: string[];
-    servicos: string[];
+    atendimentos?: Array<{ unidade_id: string; servico_id: string }>;
+    unidades?: string[];
+    servicos?: string[];
     descricao: string;
   }>;
 };
@@ -22,8 +23,9 @@ export type EscalaCatalogoPdf = {
 };
 
 export type CelulaCoberturaPdf = {
-  unidades: string[];
-  servicos: string[];
+  atendimentos?: Array<{ unidade_id: string; servico_id: string }>;
+  unidades?: string[];
+  servicos?: string[];
   descricao: string;
 };
 export type FolgaEscalaPdf = {
@@ -126,20 +128,20 @@ function vacationOverlapsCompetence(start: string | null, end: string | null, co
 }
 
 function wrap(text: string, font: PDFFont, size: number, width: number): string[] {
-  const words = String(text || "").trim().split(/\s+/).filter(Boolean);
-  if (!words.length) return [];
-  const lines: string[] = [];
-  let line = "";
-  for (const word of words) {
-    const next = line ? line + " " + word : word;
-    if (!line || font.widthOfTextAtSize(next, size) <= width) line = next;
-    else {
-      lines.push(line);
-      line = word;
+  const paragraphs = String(text || "").split(/\r?\n/);
+  const result: string[] = [];
+  for (const paragraph of paragraphs) {
+    const words = paragraph.trim().split(/\s+/).filter(Boolean);
+    if (!words.length) { result.push(""); continue; }
+    let line = "";
+    for (const word of words) {
+      const next = line ? line + " " + word : word;
+      if (!line || font.widthOfTextAtSize(next, size) <= width) line = next;
+      else { result.push(line); line = word; }
     }
+    if (line) result.push(line);
   }
-  if (line) lines.push(line);
-  return lines;
+  return result;
 }
 
 function drawText(
@@ -215,20 +217,26 @@ function slotText(
   services: Map<string, string>,
 ) {
   if (!slot) return "";
-  const parts: string[] = [];
-  const unitNames = slot.unidades.map((id) => {
-    const name = units.get(id);
-    if (!name) return "";
-    const normalized = name.normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase().trim();
-    return normalized === "secretaria de saude" ? "SECRETARIA DE SAÚDE • APOIO/CORINGA" : name;
+  const atendimentos = Array.isArray(slot.atendimentos) ? slot.atendimentos : (() => {
+    const unidades = slot.unidades ?? [];
+    const servicos = slot.servicos ?? [];
+    if (unidades.length === 1) return servicos.map((servico_id) => ({ unidade_id: unidades[0], servico_id }));
+    if (servicos.length === 1) return unidades.map((unidade_id) => ({ unidade_id, servico_id: servicos[0] }));
+    return Array.from({ length: Math.max(unidades.length, servicos.length) }, (_, index) => ({
+      unidade_id: unidades[index] ?? "",
+      servico_id: servicos[index] ?? "",
+    }));
+  })();
+  const lines = atendimentos.map((item) => {
+    const rawUnit = units.get(item.unidade_id) ?? "";
+    const normalized = rawUnit.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+    const unitName = normalized === "secretaria de saude" ? "SECRETARIA DE SAÚDE • APOIO/CORINGA" : rawUnit;
+    const serviceName = services.get(item.servico_id) ?? "";
+    return [unitName, serviceName].filter(Boolean).join("\n");
   }).filter(Boolean);
-  if (unitNames.length) parts.push(unitNames.join(" / "));
-  const serviceNames = slot.servicos.map((id) => services.get(id)).filter(Boolean);
-  if (serviceNames.length) parts.push(serviceNames.join(" / "));
-  if (slot.descricao.trim()) parts.push(slot.descricao.trim());
-  return parts.join(" - ").toLocaleUpperCase("pt-BR");
+  if (slot.descricao.trim()) lines.push(slot.descricao.trim());
+  return lines.join("\n\n").toLocaleUpperCase("pt-BR");
 }
-
 export async function gerarPdfEscalaMotoristas(data: DadosEscalaMotoristasPdf): Promise<Uint8Array> {
   const pdf = await PDFDocument.create();
   const regular = await pdf.embedFont(StandardFonts.Helvetica);
@@ -321,7 +329,7 @@ export async function gerarPdfEscalaMotoristas(data: DadosEscalaMotoristasPdf): 
         const fill = isSupportUnit ? rgb(1, 0.97, 0.86) : shiftIndex % 2 === 0 ? WHITE : rgb(0.985, 0.99, 0.995);
         drawCell(page, cellX, topY, dayW, rowH, fill, isSupportUnit ? rgb(0.86, 0.68, 0.30) : GRID);
         const text = slotText(slot, units, services);
-        drawParagraph(page, text, cellX + 5, topY - 9, dayW - 10, regular, 6.4, TEXT, 7.4, 3);
+        drawParagraph(page, text, cellX + 5, topY - 5.5, dayW - 10, regular, 5.1, TEXT, 5.4, 6);
       });
     }
     y -= rowH * 2;
