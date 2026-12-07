@@ -1,4 +1,4 @@
-export const VERSAO_SISTEMA = "1.0.40";
+export const VERSAO_SISTEMA = "1.0.41";
 
 export type NotaVersao = {
   versao: string;
@@ -9,6 +9,17 @@ export type NotaVersao = {
 };
 
 export const HISTORICO_ATUALIZACOES: NotaVersao[] = [
+  {
+    versao: "1.0.41",
+    data: "07/12/2026",
+    titulo: "Correção na geração do PDF da escala",
+    descricao: "Corrige a leitura de unidades e serviços no PDF após a adoção do novo formato de atendimentos por equipe.",
+    itens: [
+      "Evita erro ao verificar unidades de apoio quando a escala usa o novo formato.",
+      "Ajusta a impressão das coberturas e transferências para aceitar o formato unidade/serviço.",
+      "Mantém compatibilidade com programações antigas."
+    ]
+  },
   {
     versao: "1.0.40",
     data: "07/12/2026",
