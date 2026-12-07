@@ -391,7 +391,7 @@ export async function gerarPdfEscalaMotoristas(data: DadosEscalaMotoristasPdf): 
       dayNumber,
       iso,
       weekday,
-      label: String(dayNumber).padStart(2, "0") + " · " + ["DOM", "SEG", "TER", "QUA", "QUI", "SEX", "SÁB"][weekday],
+      label: ["DOMINGO", "SEGUNDA-FEIRA", "TERÇA-FEIRA", "QUARTA-FEIRA", "QUINTA-FEIRA", "SEXTA-FEIRA", "SÁBADO"][weekday],
       routineDay: weekday >= 1 && weekday <= 5 ? weekday : null,
     };
   }).filter((day) => day.weekday >= 1 && day.weekday <= 5);
