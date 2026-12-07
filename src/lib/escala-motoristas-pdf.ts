@@ -322,7 +322,10 @@ export async function gerarPdfEscalaMotoristas(data: DadosEscalaMotoristasPdf): 
       DIAS.forEach((day, dayIndex) => {
         const cellX = xDays + dayIndex * dayW;
         const slot = driver.turnos[day.numero + "-" + turno];
-        const isSupportUnit = !!slot?.unidades.some((id) => {
+        const supportUnitIds = Array.isArray(slot?.atendimentos)
+          ? slot.atendimentos.map((item) => item.unidade_id)
+          : (slot?.unidades ?? []);
+        const isSupportUnit = supportUnitIds.some((id) => {
           const name = units.get(id) ?? "";
           return name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim() === "secretaria de saude";
         });
@@ -398,14 +401,25 @@ export async function gerarPdfEscalaMotoristas(data: DadosEscalaMotoristasPdf): 
   // As folgas são exceções por data. São apresentadas em páginas complementares
   // para não alterar a matriz de rotina semanal nem comprimir a primeira página.
   const folgas = data.folgas ?? [];
-  const textoCobertura = (celula: CelulaCoberturaPdf) => {
-    const codigos = celula.servicos.map((id) => services.get(id)).filter(Boolean);
-    const nomes = celula.unidades.map((id) => {
-      const nome = units.get(id) ?? "";
-      const normalizado = nome.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
-      return normalizado === "secretaria de saude" ? "SECRETARIA DE SAÚDE • APOIO/CORINGA" : nome;
-    }).filter(Boolean);
-    return [...codigos, ...nomes, celula.descricao].filter(Boolean).join(" - ").toLocaleUpperCase("pt-BR");
+  const textoCobertura = (celula: CelulaCoberturaPdf | undefined) => {
+    if (!celula) return "";
+    const linhas = Array.isArray(celula.atendimentos)
+      ? celula.atendimentos.map((atendimento) => {
+          const nome = units.get(atendimento.unidade_id) ?? "";
+          const normalizado = nome.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+          const unidade = normalizado === "secretaria de saude" ? "SECRETARIA DE SAÚDE • APOIO/CORINGA" : nome;
+          const servico = services.get(atendimento.servico_id) ?? "";
+          return [unidade, servico].filter(Boolean).join("\\n");
+        }).filter(Boolean)
+      : (celula.unidades ?? []).map((id, index) => {
+          const nome = units.get(id) ?? "";
+          const normalizado = nome.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+          const unidade = normalizado === "secretaria de saude" ? "SECRETARIA DE SAÚDE • APOIO/CORINGA" : nome;
+          const servico = services.get((celula.servicos ?? [])[index] ?? "") ?? "";
+          return [unidade, servico].filter(Boolean).join("\\n");
+        }).filter(Boolean);
+    if (celula.descricao?.trim()) linhas.push(celula.descricao.trim());
+    return linhas.join("\\n\\n").toLocaleUpperCase("pt-BR");
   };
   const linhasCobertura = folgas.flatMap((folga) => {
     if (!folga.coberturas.length) {
