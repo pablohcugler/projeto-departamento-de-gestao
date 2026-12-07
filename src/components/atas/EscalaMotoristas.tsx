@@ -1463,11 +1463,11 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
                   <tr key={motorista.id} className={temaPdf === "executivo" ? "border-t border-rose-800 bg-rose-950 text-rose-50" : "border-t border-rose-200 bg-rose-50"}>
                     <td className="min-w-[200px] px-3 py-2 align-middle">
                       <div className={"font-bold uppercase " + (temaPdf === "executivo" ? "text-white" : "text-slate-800")}>{motorista.nome}</div>
-                      <Input className={"mt-1 h-7 text-[11px] " + (temaPdf === "executivo" ? "border-slate-600 bg-slate-900 text-white placeholder:text-slate-400" : "")} value={motorista.veiculo} placeholder="Veículo" aria-label={"Veículo utilizado por " + motorista.nome} onChange={(event) => atualizarVeiculo(motorista.id, "veiculo", event.target.value)} />
-                      <Input className={"mt-1 h-7 text-[11px] " + (temaPdf === "executivo" ? "border-slate-600 bg-slate-900 text-white placeholder:text-slate-400" : "")} value={motorista.placa} placeholder="Placa" aria-label={"Placa utilizada por " + motorista.nome} onChange={(event) => atualizarVeiculo(motorista.id, "placa", event.target.value)} />
+                      <Input className="mt-1 h-7 border-slate-300 bg-white text-[11px] text-slate-950 placeholder:text-slate-500" value={motorista.veiculo} placeholder="Veículo" aria-label={"Veículo utilizado por " + motorista.nome} onChange={(event) => atualizarVeiculo(motorista.id, "veiculo", event.target.value)} />
+                      <Input className="mt-1 h-7 border-slate-300 bg-white text-[11px] text-slate-950 placeholder:text-slate-500" value={motorista.placa} placeholder="Placa" aria-label={"Placa utilizada por " + motorista.nome} onChange={(event) => atualizarVeiculo(motorista.id, "placa", event.target.value)} />
                       <div className="mt-2 grid grid-cols-2 gap-1">
-                        <Input aria-label="Início das férias" type="date" className={"h-7 px-1 text-[10px] " + (temaPdf === "executivo" ? "border-rose-700 bg-slate-900 text-white" : "")} value={motorista.ferias_inicio ?? ""} onChange={(event) => atualizarFerias(motorista.id, "ferias_inicio", event.target.value)} />
-                        <Input aria-label="Fim das férias" type="date" className={"h-7 px-1 text-[10px] " + (temaPdf === "executivo" ? "border-rose-700 bg-slate-900 text-white" : "")} value={motorista.ferias_fim ?? ""} onChange={(event) => atualizarFerias(motorista.id, "ferias_fim", event.target.value)} />
+                        <Input aria-label="Início das férias" type="date" className="h-7 border-slate-300 bg-white px-1 text-[10px] text-slate-950" value={motorista.ferias_inicio ?? ""} onChange={(event) => atualizarFerias(motorista.id, "ferias_inicio", event.target.value)} />
+                        <Input aria-label="Fim das férias" type="date" className="h-7 border-slate-300 bg-white px-1 text-[10px] text-slate-950" value={motorista.ferias_fim ?? ""} onChange={(event) => atualizarFerias(motorista.id, "ferias_fim", event.target.value)} />
                       </div>
                     </td>
                     <td className={"border-x px-2 text-center font-semibold " + (temaPdf === "executivo" ? "border-rose-800 text-rose-100" : "text-rose-700")}>MANHÃ / TARDE</td>
@@ -1480,16 +1480,16 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
                     <tr key={motorista.id + "-M"} className={temaPdf === "executivo" ? "border-t-2 border-teal-500 bg-slate-800" : "border-t-2 border-teal-300 bg-teal-50/40"}>
                       <td rowSpan={2} className={"min-w-[200px] border-r px-3 py-2 align-middle " + (temaPdf === "executivo" ? "border-slate-600 bg-slate-800" : "bg-slate-50")}>
                         <div className="font-bold uppercase text-slate-800">{motorista.nome}</div>
-                        <Input className="mt-1 h-7 text-[11px]" value={motorista.veiculo} placeholder="Veículo" aria-label={"Veículo utilizado por " + motorista.nome} onChange={(event) => atualizarVeiculo(motorista.id, "veiculo", event.target.value)} />
-                        <Input className="mt-1 h-7 text-[11px]" value={motorista.placa} placeholder="Placa" aria-label={"Placa utilizada por " + motorista.nome} onChange={(event) => atualizarVeiculo(motorista.id, "placa", event.target.value)} />
+                        <Input className="mt-1 h-7 border-slate-300 bg-white text-[11px] text-slate-950 placeholder:text-slate-500" value={motorista.veiculo} placeholder="Veículo" aria-label={"Veículo utilizado por " + motorista.nome} onChange={(event) => atualizarVeiculo(motorista.id, "veiculo", event.target.value)} />
+                        <Input className="mt-1 h-7 border-slate-300 bg-white text-[11px] text-slate-950 placeholder:text-slate-500" value={motorista.placa} placeholder="Placa" aria-label={"Placa utilizada por " + motorista.nome} onChange={(event) => atualizarVeiculo(motorista.id, "placa", event.target.value)} />
                         <div className="mt-2 grid grid-cols-2 gap-1">
                           <div className="space-y-0.5">
                             <Label className={"text-[9px] " + (temaPdf === "executivo" ? "text-slate-300" : "")}>Início férias</Label>
-                            <Input aria-label="Início das férias" type="date" className="h-7 px-1 text-[10px]" value={motorista.ferias_inicio ?? ""} onChange={(event) => atualizarFerias(motorista.id, "ferias_inicio", event.target.value)} />
+                            <Input aria-label="Início das férias" type="date" className="h-7 border-slate-300 bg-white px-1 text-[10px] text-slate-950" value={motorista.ferias_inicio ?? ""} onChange={(event) => atualizarFerias(motorista.id, "ferias_inicio", event.target.value)} />
                           </div>
                           <div className="space-y-0.5">
                             <Label className={"text-[9px] " + (temaPdf === "executivo" ? "text-slate-300" : "")}>Fim férias</Label>
-                            <Input aria-label="Fim das férias" type="date" className="h-7 px-1 text-[10px]" value={motorista.ferias_fim ?? ""} onChange={(event) => atualizarFerias(motorista.id, "ferias_fim", event.target.value)} />
+                            <Input aria-label="Fim das férias" type="date" className="h-7 border-slate-300 bg-white px-1 text-[10px] text-slate-950" value={motorista.ferias_fim ?? ""} onChange={(event) => atualizarFerias(motorista.id, "ferias_fim", event.target.value)} />
                           </div>
                         </div>
                       </td>
