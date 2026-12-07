@@ -1,4 +1,4 @@
-export const VERSAO_SISTEMA = "1.0.46";
+export const VERSAO_SISTEMA = "1.0.47";
 
 export type NotaVersao = {
   versao: string;
@@ -9,6 +9,19 @@ export type NotaVersao = {
 };
 
 export const HISTORICO_ATUALIZACOES: NotaVersao[] = [
+  {
+    versao: "1.0.47",
+    data: "07/12/2026",
+    titulo: "Dois modelos completos de layout para a escala",
+    descricao: "Disponibiliza os dois modelos visuais de referência: Executivo escuro e Institucional claro, com estruturas de grade próprias.",
+    itens: [
+      "Modelo Executivo escuro: dias em colunas e turnos manhã/tarde em faixas, cabeçalho azul-marinho, detalhes turquesa e destaques âmbar.",
+      "Modelo Institucional claro: dias agrupados com colunas próprias para manhã e tarde, identificação institucional e fundo claro.",
+      "Inclui a identidade visual da Prefeitura de Cajati no cabeçalho institucional.",
+      "Mantém férias, observações e atividades por unidade e serviço.",
+      "Aplica o modelo selecionado tanto ao PDF quanto ao compartilhamento."
+    ]
+  },
   {
     versao: "1.0.46",
     data: "07/12/2026",

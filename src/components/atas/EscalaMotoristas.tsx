@@ -1242,8 +1242,8 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
               onChange={(event) => setTemaPdf(event.target.value as "institucional" | "executivo")}
               className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              <option value="institucional">Institucional claro · impressão</option>
-              <option value="executivo">Executivo escuro · alto contraste</option>
+              <option value="executivo">Modelo 1 · Executivo escuro</option>
+              <option value="institucional">Modelo 2 · Institucional claro</option>
             </select>
           </div>
           <Button variant="outline" onClick={abrirDialogTransferencia} disabled={salvando || dados.motoristas.length < 2}>
