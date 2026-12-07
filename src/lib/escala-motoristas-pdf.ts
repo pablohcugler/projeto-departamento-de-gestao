@@ -271,7 +271,10 @@ export async function gerarPdfEscalaMotoristas(data: DadosEscalaMotoristasPdf): 
   const [yearPart, monthPart] = data.competencia.split("-");
   const validFrom = "01/" + monthPart + "/" + yearPart;
   const validTo = String(new Date(Number(yearPart), Number(monthPart), 0).getDate()).padStart(2, "0") + "/" + monthPart + "/" + yearPart;
-  const dateRange = "01 a 05 de " + monthTitle;
+  const lastScheduledDay = Number(monthPart) === 12
+    ? 18
+    : new Date(Date.UTC(Number(yearPart), Number(monthPart), 0)).getUTCDate();
+  const dateRange = "01 a " + String(lastScheduledDay).padStart(2, "0") + " de " + monthTitle;
 
   const drawCalendarIcon = (page: PDFPage, x: number, y: number, color: ReturnType<typeof rgb>, scale = 1) => {
     page.drawRectangle({ x, y, width: 17 * scale, height: 15 * scale, borderColor: color, borderWidth: 1.35 * scale, color: temaExecutivo ? NAVY : WHITE });
@@ -377,7 +380,12 @@ export async function gerarPdfEscalaMotoristas(data: DadosEscalaMotoristasPdf): 
   const xDays = xShift + shiftW;
   const headerH = 31;
   const driversPerPage = 9;
-  const totalSchedulePages = Math.max(1, Math.ceil(drivers.length / driversPerPage));
+  const driverPageCount = Math.max(1, Math.ceil(drivers.length / driversPerPage));
+  const monthlyDaysPerPage = 7;
+  const monthlyPageCount = Math.ceil(lastScheduledDay / monthlyDaysPerPage);
+  const totalSchedulePages = temaExperimental
+    ? monthlyPageCount * driverPageCount
+    : driverPageCount;
 
   const normalizeSlotEntries = (slot: EscalaMotoristaPdf["turnos"][string] | undefined) => {
     if (!slot) return [];
@@ -526,8 +534,10 @@ export async function gerarPdfEscalaMotoristas(data: DadosEscalaMotoristasPdf): 
   // Ambos os temas seguem a geometria e a hierarquia visual dos modelos anexados.
   for (let pageIndex = 0; pageIndex < totalSchedulePages; pageIndex++) {
     const page = pdf.addPage([PAGE_W, PAGE_H]);
-    const pageDrivers = drivers.slice(pageIndex * driversPerPage, (pageIndex + 1) * driversPerPage);
-    drawPageHeader(page, "PROGRAMAÇÃO SEMANAL");
+    const monthlyWeekIndex = temaExperimental ? Math.floor(pageIndex / driverPageCount) : 0;
+    const driverPageIndex = temaExperimental ? pageIndex % driverPageCount : pageIndex;
+    const pageDrivers = drivers.slice(driverPageIndex * driversPerPage, (driverPageIndex + 1) * driversPerPage);
+    drawPageHeader(page, temaExperimental ? "PROGRAMAÇÃO MENSAL" : "PROGRAMAÇÃO SEMANAL");
 
     const isLastPage = pageIndex === totalSchedulePages - 1;
     if (temaExperimental) {
