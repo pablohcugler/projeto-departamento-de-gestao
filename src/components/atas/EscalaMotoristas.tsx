@@ -918,7 +918,7 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
     catalogos: { condutores: Array<{ nome: string; veiculo_padrao: string; placa_padrao: string; ordem: number }>; unidades: Array<{ nome: string; ordem: number }>; servicos: Array<{ nome: string; sigla: string; ordem: number }> };
     dados: { motoristas: Array<Record<string, unknown>>; folgas: FolgaProgramada[]; transferencias: TransferenciaRegistro[] };
   };
-  function siglaImportada(nome: string) { return nome.split(/\\s+/).filter(Boolean).map((parte) => parte[0]).join("").toLocaleUpperCase("pt-BR").slice(0, 12) || "S/S"; }
+  function siglaImportada(nome: string) { return nome.split(/\s+/).filter(Boolean).map((parte) => parte[0]).join("").toLocaleUpperCase("pt-BR").slice(0, 12) || "S/S"; }
   function celulaParaPacote(celula: CelulaEscala | undefined): Record<string, unknown> {
     return { atendimentos: normalizarAtendimentos(celula).map((item) => ({
       unidade_nome: unidades.find((unidade) => unidade.id === item.unidade_id)?.nome ?? "",
@@ -974,7 +974,7 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
     try {
       const pacote = JSON.parse(await arquivo.text()) as PacoteEscala;
       if (pacote.formato !== "cajati-escala-motoristas" || pacote.versao !== 1 ||
-        !/^\\d{4}-(0[1-9]|1[0-2])$/.test(pacote.competencia) ||
+        !/^\d{4}-(0[1-9]|1[0-2])$/.test(pacote.competencia) ||
         !Array.isArray(pacote.dados?.motoristas) || !pacote.catalogos) {
         throw new Error("O arquivo não é uma exportação válida de Escala dos Motoristas.");
       }
