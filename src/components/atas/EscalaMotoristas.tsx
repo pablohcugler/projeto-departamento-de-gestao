@@ -1466,8 +1466,8 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
                       <Input className="mt-1 h-7 border-slate-300 bg-white text-[11px] text-slate-950 placeholder:text-slate-500" value={motorista.veiculo} placeholder="Veículo" aria-label={"Veículo utilizado por " + motorista.nome} onChange={(event) => atualizarVeiculo(motorista.id, "veiculo", event.target.value)} />
                       <Input className="mt-1 h-7 border-slate-300 bg-white text-[11px] text-slate-950 placeholder:text-slate-500" value={motorista.placa} placeholder="Placa" aria-label={"Placa utilizada por " + motorista.nome} onChange={(event) => atualizarVeiculo(motorista.id, "placa", event.target.value)} />
                       <div className="mt-2 grid grid-cols-2 gap-1">
-                        <Input aria-label="Início das férias" type="date" className="h-7 border-slate-300 bg-white px-1 text-[10px] text-slate-950" value={motorista.ferias_inicio ?? ""} onChange={(event) => atualizarFerias(motorista.id, "ferias_inicio", event.target.value)} />
-                        <Input aria-label="Fim das férias" type="date" className="h-7 border-slate-300 bg-white px-1 text-[10px] text-slate-950" value={motorista.ferias_fim ?? ""} onChange={(event) => atualizarFerias(motorista.id, "ferias_fim", event.target.value)} />
+                        <Input aria-label="Início das férias" type="date" className="h-7 border-slate-300 bg-white px-1 text-[10px] text-slate-950" style={{ color: "#020617", backgroundColor: "#ffffff", colorScheme: "light" }} value={motorista.ferias_inicio ?? ""} onChange={(event) => atualizarFerias(motorista.id, "ferias_inicio", event.target.value)} />
+                        <Input aria-label="Fim das férias" type="date" className="h-7 border-slate-300 bg-white px-1 text-[10px] text-slate-950" style={{ color: "#020617", backgroundColor: "#ffffff", colorScheme: "light" }} value={motorista.ferias_fim ?? ""} onChange={(event) => atualizarFerias(motorista.id, "ferias_fim", event.target.value)} />
                       </div>
                     </td>
                     <td className={"border-x px-2 text-center font-semibold " + (temaPdf === "executivo" ? "border-rose-800 text-rose-100" : "text-rose-700")}>MANHÃ / TARDE</td>
@@ -1484,11 +1484,11 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
                         <Input className="mt-1 h-7 border-slate-300 bg-white text-[11px] text-slate-950 placeholder:text-slate-500" value={motorista.placa} placeholder="Placa" aria-label={"Placa utilizada por " + motorista.nome} onChange={(event) => atualizarVeiculo(motorista.id, "placa", event.target.value)} />
                         <div className="mt-2 grid grid-cols-2 gap-1">
                           <div className="space-y-0.5">
-                            <Label className={"text-[9px] " + (temaPdf === "executivo" ? "text-slate-300" : "")}>Início férias</Label>
+                            <Label className="text-[9px] font-semibold text-slate-950" style={{ color: "#020617" }}>Início férias</Label>
                             <Input aria-label="Início das férias" type="date" className="h-7 border-slate-300 bg-white px-1 text-[10px] text-slate-950" value={motorista.ferias_inicio ?? ""} onChange={(event) => atualizarFerias(motorista.id, "ferias_inicio", event.target.value)} />
                           </div>
                           <div className="space-y-0.5">
-                            <Label className={"text-[9px] " + (temaPdf === "executivo" ? "text-slate-300" : "")}>Fim férias</Label>
+                            <Label className="text-[9px] font-semibold text-slate-950" style={{ color: "#020617" }}>Fim férias</Label>
                             <Input aria-label="Fim das férias" type="date" className="h-7 border-slate-300 bg-white px-1 text-[10px] text-slate-950" value={motorista.ferias_fim ?? ""} onChange={(event) => atualizarFerias(motorista.id, "ferias_fim", event.target.value)} />
                           </div>
                         </div>
