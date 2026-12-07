@@ -643,7 +643,7 @@ export async function gerarPdfEscalaMotoristas(data: DadosEscalaMotoristasPdf): 
       }
       const monthlyNote = "ROTINA SEMANAL REPLICADA CONFORME O DIA DA SEMANA · SÁBADOS E DOMINGOS SEM ROTINA CADASTRADA";
       drawText(page, monthlyNote, MARGIN, 8, regular, 5.7, MUTED);
-    }    } else if (temaExecutivo) {
+    } else if (temaExecutivo) {
       const tableTop = 744;
       const headerH = 42;
       const footerReserve = 66;
