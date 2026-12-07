@@ -1,4 +1,4 @@
-export const VERSAO_SISTEMA = "1.0.38";
+export const VERSAO_SISTEMA = "1.0.39";
 
 export type NotaVersao = {
   versao: string;
@@ -9,6 +9,17 @@ export type NotaVersao = {
 };
 
 export const HISTORICO_ATUALIZACOES: NotaVersao[] = [
+  {
+    versao: "1.0.39",
+    data: "07/12/2026",
+    titulo: "Serviço opcional na escala",
+    descricao: "Permite registrar a unidade atendida mesmo quando o serviço específico não estiver definido.",
+    itens: [
+      "A unidade continua obrigatória em cada equipe cadastrada.",
+      "O serviço passa a ser opcional e pode permanecer sem seleção.",
+      "A escala e o PDF exibem somente a unidade quando nenhum serviço for informado."
+    ]
+  },
   {
     versao: "1.0.38",
     data: "07/12/2026",
