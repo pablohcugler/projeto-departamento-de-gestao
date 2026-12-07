@@ -780,8 +780,8 @@ export async function gerarPdfEscalaMotoristas(data: DadosEscalaMotoristasPdf): 
   // fiel às matrizes de referência, sem perder informações cadastradas.
   if (reminders.length) {
     const remindersPage = pdf.addPage([PAGE_W, PAGE_H]);
-    drawPageHeader(remindersPage, "LEMBRETES OPERACIONAIS");
-    drawText(remindersPage, "LEMBRETES OPERACIONAIS", MARGIN + 4, 735, bold, 13, temaExecutivo ? TEAL : NAVY);
+    drawPageHeader(remindersPage, "INFORMAÇÕES COMPLEMENTARES");
+    drawText(remindersPage, "INFORMAÇÕES COMPLEMENTARES", MARGIN + 4, 735, bold, 13, temaExecutivo ? TEAL : NAVY);
     const columns = temaExecutivo ? 2 : 3;
     const gap = 12;
     const cardW = (CONTENT_W - gap * (columns - 1)) / columns;
