@@ -1,4 +1,4 @@
-export const VERSAO_SISTEMA = "1.0.36";
+export const VERSAO_SISTEMA = "1.0.37";
 
 export type NotaVersao = {
   versao: string;
@@ -9,6 +9,18 @@ export type NotaVersao = {
 };
 
 export const HISTORICO_ATUALIZACOES: NotaVersao[] = [
+  {
+    versao: "1.0.37",
+    data: "07/12/2026",
+    titulo: "Vinculação de unidade e serviço por equipe",
+    descricao: "A programação passa a registrar cada equipe atendida junto ao serviço específico que será realizado naquela unidade e turno.",
+    itens: [
+      "Cada linha associa uma unidade a um único serviço.",
+      "Permite adicionar várias equipes/unidades no mesmo turno, cada uma com seu próprio serviço.",
+      "A escala na tela e o PDF exibem cada unidade com o respectivo serviço logo abaixo.",
+      "Os dados antigos são convertidos automaticamente para o novo formato ao abrir a programação."
+    ]
+  },
   {
     versao: "1.0.36",
     data: "07/12/2026",
