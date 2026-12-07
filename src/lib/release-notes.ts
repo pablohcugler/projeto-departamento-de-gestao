@@ -1,4 +1,4 @@
-export const VERSAO_SISTEMA = "1.0.32";
+export const VERSAO_SISTEMA = "1.0.33";
 
 export type NotaVersao = {
   versao: string;
@@ -9,6 +9,16 @@ export type NotaVersao = {
 };
 
 export const HISTORICO_ATUALIZACOES: NotaVersao[] = [
+  {
+    versao: "1.0.33",
+    data: "07/12/2026",
+    titulo: "Novo serviço na escala dos motoristas",
+    descricao: "Inclui a opção Levar equipe na lista de serviços a realizar.",
+    itens: [
+      "Adiciona Levar equipe com a sigla LE.",
+      "Mantém as opções de serviços já existentes."
+    ]
+  },
   {
     versao: "1.0.32",
     data: "07/12/2026",
