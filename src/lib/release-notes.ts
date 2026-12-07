@@ -1,4 +1,4 @@
-export const VERSAO_SISTEMA = "1.0.37";
+export const VERSAO_SISTEMA = "1.0.38";
 
 export type NotaVersao = {
   versao: string;
@@ -9,6 +9,16 @@ export type NotaVersao = {
 };
 
 export const HISTORICO_ATUALIZACOES: NotaVersao[] = [
+  {
+    versao: "1.0.38",
+    data: "07/12/2026",
+    titulo: "Correção no carregamento da escala",
+    descricao: "Corrige uma referência inválida na renderização do período da tarde, que impedia a abertura da página da escala.",
+    itens: [
+      "Corrige a identificação da unidade atendida na célula do período da tarde.",
+      "Mantém a associação individual entre unidade e serviço."
+    ]
+  },
   {
     versao: "1.0.37",
     data: "07/12/2026",
