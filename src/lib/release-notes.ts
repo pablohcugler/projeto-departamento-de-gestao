@@ -1,4 +1,4 @@
-export const VERSAO_SISTEMA = "1.0.35";
+export const VERSAO_SISTEMA = "1.0.36";
 
 export type NotaVersao = {
   versao: string;
@@ -9,6 +9,16 @@ export type NotaVersao = {
 };
 
 export const HISTORICO_ATUALIZACOES: NotaVersao[] = [
+  {
+    versao: "1.0.36",
+    data: "07/12/2026",
+    titulo: "Novo serviço na escala dos motoristas",
+    descricao: "Inclui Visita Nutricionista no catálogo de serviços disponíveis para programação.",
+    itens: [
+      "Adiciona Visita Nutricionista com a sigla VN.",
+      "Mantém a exibição do nome completo do serviço na escala e no PDF."
+    ]
+  },
   {
     versao: "1.0.35",
     data: "07/12/2026",
