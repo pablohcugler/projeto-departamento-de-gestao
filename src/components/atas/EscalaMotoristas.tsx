@@ -241,8 +241,7 @@ function textoDaCelula(celula: CelulaEscala | undefined, unidades: Unidade[], se
     const servico = servicos.find((item) => item.id === atendimento.servico_id);
     if (!unidade && !servico) return "";
     const nomeUnidade = unidade ? (ehSecretariaSaude(unidade) ? "SECRETARIA DE SAÚDE • APOIO/CORINGA" : unidade.nome) : "UNIDADE NÃO INFORMADA";
-    return servico ? nomeUnidade + "
-" + servico.nome : nomeUnidade;
+    return servico ? nomeUnidade + "\n" + servico.nome : nomeUnidade;
   }).filter(Boolean);
   if (celula.descricao.trim()) linhas.push(celula.descricao.trim());
   return linhas.join("
