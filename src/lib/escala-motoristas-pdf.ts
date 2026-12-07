@@ -352,6 +352,26 @@ export async function gerarPdfEscalaMotoristas(data: DadosEscalaMotoristasPdf): 
     const description = slot?.descricao?.trim() ?? "";
     if (!entries.length && !description) return;
 
+    if (temaExecutivo) {
+      const visibleEntries = entries.slice(0, 2);
+      let cursor = topY - 7;
+      visibleEntries.forEach((entry) => {
+        const rawName = units.get(entry.unidade_id) ?? "UNIDADE NÃO CADASTRADA";
+        const normalized = rawName.normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase().trim();
+        const unitName = normalized === "secretaria de saude" ? "SECRETARIA DE SAÚDE • APOIO/CORINGA" : rawName;
+        const serviceName = services.get(entry.servico_id) ?? "";
+        drawText(page, unitName.toLocaleUpperCase("pt-BR"), x + 6, cursor, bold, 5.8, WHITE);
+        if (serviceName) drawText(page, serviceName.toLocaleUpperCase("pt-BR"), x + 6, cursor - 7, regular, 5.4, TEAL);
+        cursor -= 14;
+      });
+      if (entries.length > visibleEntries.length) {
+        drawText(page, "+ " + (entries.length - visibleEntries.length) + " OUTRA(S) EQUIPE(S)", x + 6, topY - height + 4, bold, 5.1, rgb(0.80, 0.87, 0.92));
+      } else if (description && visibleEntries.length < 2) {
+        drawParagraph(page, description.toLocaleUpperCase("pt-BR"), x + 6, topY - height + 6, width - 12, regular, 5.1, rgb(0.80, 0.87, 0.92), 5.6, 1);
+      }
+      return;
+    }
+
     const maxVisible = 3;
     const visibleEntries = entries.slice(0, maxVisible);
     const extraCount = Math.max(0, entries.length - visibleEntries.length);
