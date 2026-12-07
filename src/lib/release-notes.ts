@@ -1,4 +1,4 @@
-export const VERSAO_SISTEMA = "1.0.42";
+export const VERSAO_SISTEMA = "1.0.43";
 
 export type NotaVersao = {
   versao: string;
@@ -9,6 +9,18 @@ export type NotaVersao = {
 };
 
 export const HISTORICO_ATUALIZACOES: NotaVersao[] = [
+  {
+    versao: "1.0.43",
+    data: "07/12/2026",
+    titulo: "Escala compacta sem legenda de siglas",
+    descricao: "Aproveita melhor a página do PDF, retirando a legenda redundante e acomodando até cinco motoristas por página.",
+    itens: [
+      "Remove a página exclusiva de legenda e orientações.",
+      "Exibe os serviços por extenso diretamente em cada atividade.",
+      "Organiza até cinco motoristas por página, com linhas mais amplas para manhã e tarde.",
+      "Mantém observações e lembretes em uma faixa compacta ao final da última página."
+    ]
+  },
   {
     versao: "1.0.42",
     data: "07/12/2026",
