@@ -407,7 +407,7 @@ export async function gerarPdfEscalaMotoristas(data: DadosEscalaMotoristasPdf): 
     if (temaExperimental) {
       const panel = rgb(0.96, 0.975, 0.99);
       page.drawRectangle({ x: xDriver, y: topY - height, width: cellWidth, height, color: panel, borderColor: GRID, borderWidth: 0.7 });
-      const initials = driver.nome.trim().split(/\\s+/).filter(Boolean).slice(0, 2).map((part) => part[0] ?? "").join("").toLocaleUpperCase("pt-BR");
+      const initials = driver.nome.trim().split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0] ?? "").join("").toLocaleUpperCase("pt-BR");
       const cy = topY - height / 2;
       page.drawCircle({ x: xDriver + 19, y: cy, size: 11.5, color: NAVY_2 });
       drawCentered(page, initials, xDriver + 8, cy - 3, 22, bold, 7.4, WHITE);
