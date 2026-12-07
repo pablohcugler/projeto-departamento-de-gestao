@@ -266,31 +266,90 @@ export async function gerarPdfEscalaMotoristas(data: DadosEscalaMotoristasPdf): 
   const drivers = data.motoristas ?? [];
   const reminders = (data.lembretes_operacionais ?? []).filter((item) => item.titulo?.trim() || item.texto?.trim());
 
+  const monthTitle = month.charAt(0) + month.slice(1).toLocaleLowerCase("pt-BR");
+  const [yearPart, monthPart] = data.competencia.split("-");
+  const validFrom = "01/" + monthPart + "/" + yearPart;
+  const validTo = String(new Date(Number(yearPart), Number(monthPart), 0).getDate()).padStart(2, "0") + "/" + monthPart + "/" + yearPart;
+  const dateRange = "01 a 05 de " + monthTitle;
+
+  const drawCalendarIcon = (page: PDFPage, x: number, y: number, color: ReturnType<typeof rgb>, scale = 1) => {
+    page.drawRectangle({ x, y, width: 17 * scale, height: 15 * scale, borderColor: color, borderWidth: 1.35 * scale, color: temaExecutivo ? NAVY : WHITE });
+    page.drawLine({ start: { x, y: y + 10 * scale }, end: { x: x + 17 * scale, y: y + 10 * scale }, color, thickness: 1.2 * scale });
+    page.drawLine({ start: { x: x + 4 * scale, y: y + 17 * scale }, end: { x: x + 4 * scale, y: y + 12 * scale }, color, thickness: 1.5 * scale });
+    page.drawLine({ start: { x: x + 13 * scale, y: y + 17 * scale }, end: { x: x + 13 * scale, y: y + 12 * scale }, color, thickness: 1.5 * scale });
+    page.drawCircle({ x: x + 5 * scale, y: y + 5 * scale, size: 1 * scale, color });
+    page.drawCircle({ x: x + 11 * scale, y: y + 5 * scale, size: 1 * scale, color });
+  };
+
+  const drawCarIcon = (page: PDFPage, x: number, y: number, color: ReturnType<typeof rgb>, scale = 1) => {
+    const t = 1.7 * scale;
+    page.drawLine({ start: { x: x + 2 * scale, y: y + 5 * scale }, end: { x: x + 4 * scale, y: y + 12 * scale }, color, thickness: t });
+    page.drawLine({ start: { x: x + 4 * scale, y: y + 12 * scale }, end: { x: x + 17 * scale, y: y + 12 * scale }, color, thickness: t });
+    page.drawLine({ start: { x: x + 17 * scale, y: y + 12 * scale }, end: { x: x + 20 * scale, y: y + 5 * scale }, color, thickness: t });
+    page.drawLine({ start: { x: x + 2 * scale, y: y + 5 * scale }, end: { x: x + 20 * scale, y: y + 5 * scale }, color, thickness: t });
+    page.drawLine({ start: { x: x + 6 * scale, y: y + 12 * scale }, end: { x: x + 8 * scale, y: y + 16 * scale }, color, thickness: t });
+    page.drawLine({ start: { x: x + 8 * scale, y: y + 16 * scale }, end: { x: x + 14 * scale, y: y + 16 * scale }, color, thickness: t });
+    page.drawLine({ start: { x: x + 14 * scale, y: y + 16 * scale }, end: { x: x + 17 * scale, y: y + 12 * scale }, color, thickness: t });
+    page.drawCircle({ x: x + 6 * scale, y: y + 4 * scale, size: 2.1 * scale, color: temaExecutivo ? NAVY_2 : NAVY_2, borderColor: color, borderWidth: t });
+    page.drawCircle({ x: x + 16 * scale, y: y + 4 * scale, size: 2.1 * scale, color: temaExecutivo ? NAVY_2 : NAVY_2, borderColor: color, borderWidth: t });
+  };
+
+  const drawPersonIcon = (page: PDFPage, x: number, y: number, color: ReturnType<typeof rgb>, bg: ReturnType<typeof rgb>) => {
+    page.drawCircle({ x, y, size: 14, borderColor: color, borderWidth: 1.6, color: bg });
+    page.drawCircle({ x, y: y + 4.1, size: 3.2, borderColor: color, borderWidth: 1.4, color: bg });
+    page.drawEllipse({ x, y: y - 4.2, xScale: 6.5, yScale: 4.1, borderColor: color, borderWidth: 1.4, color: bg });
+  };
+
+  const drawClipboardIcon = (page: PDFPage, x: number, y: number, color: ReturnType<typeof rgb>, bg: ReturnType<typeof rgb>) => {
+    page.drawRectangle({ x, y, width: 15, height: 19, borderColor: color, borderWidth: 1.25, color: bg });
+    page.drawRectangle({ x: x + 4, y: y + 16, width: 7, height: 4, borderColor: color, borderWidth: 1, color: bg });
+    [12, 8, 4].forEach((offset) => page.drawLine({ start: { x: x + 3, y: y + offset }, end: { x: x + 12, y: y + offset }, color, thickness: 0.9 }));
+  };
+
   const drawPageHeader = (page: PDFPage, rightLabel: string) => {
     if (temaExecutivo) {
-      page.drawRectangle({ x: 0, y: 0, width: PAGE_W, height: PAGE_H, color: rgb(0.025, 0.055, 0.09) });
-      page.drawRectangle({ x: 0, y: 0, width: PAGE_W, height: 4, color: TEAL });
-      page.drawRectangle({ x: MARGIN, y: 776, width: CONTENT_W, height: 52, color: NAVY });
-      page.drawImage(brasao, { x: MARGIN + 12, y: 782, width: 43, height: 40 });
-      drawText(page, "PREFEITURA DE", MARGIN + 62, 811, bold, 7.2, rgb(0.78, 0.90, 0.94));
-      drawText(page, "CAJATI", MARGIN + 62, 797, bold, 15, WHITE);
-      drawText(page, "Secretaria Municipal de Saúde", MARGIN + 62, 787, regular, 6.1, rgb(0.83, 0.92, 0.95));
-      drawText(page, "Departamento de Gestão em Saúde", MARGIN + 62, 779, regular, 5.5, rgb(0.72, 0.84, 0.90));
-      page.drawLine({ start: { x: MARGIN + 236, y: 782 }, end: { x: MARGIN + 236, y: 822 }, color: TEAL, thickness: 1.2 });
-      drawCentered(page, title, MARGIN + 246, 805, 475, bold, 20, WHITE);
-      page.drawRectangle({ x: MARGIN + 386, y: 780, width: 190, height: 18, color: TEAL });
-      drawCentered(page, "ATENÇÃO BÁSICA", MARGIN + 388, 786, 186, bold, 9, NAVY);
-      page.drawLine({ start: { x: PAGE_W - MARGIN - 198, y: 782 }, end: { x: PAGE_W - MARGIN - 198, y: 822 }, color: TEAL, thickness: 1.2 });
-      drawText(page, rightLabel, PAGE_W - MARGIN - 185, 808, bold, 7.3, WHITE);
-      drawText(page, month, PAGE_W - MARGIN - 185, 792, bold, 8.5, TEAL);
+      page.drawRectangle({ x: 0, y: 0, width: PAGE_W, height: PAGE_H, color: NAVY });
+      // Faixas e marca institucional do modelo escuro.
+      page.drawRectangle({ x: 0, y: 0, width: PAGE_W, height: 5, color: TEAL });
+      page.drawImage(brasao, { x: MARGIN + 10, y: 771, width: 57, height: 53 });
+      drawText(page, "PREFEITURA DE", MARGIN + 76, 813, bold, 8.5, rgb(0.78, 0.90, 0.94));
+      drawText(page, "CAJATI", MARGIN + 76, 794, bold, 21, WHITE);
+      drawText(page, "Secretaria Municipal de Saúde", MARGIN + 76, 782, bold, 7.2, WHITE);
+      drawText(page, "Departamento de Gestão em Saúde", MARGIN + 76, 772, regular, 6.2, rgb(0.82, 0.90, 0.94));
+      page.drawLine({ start: { x: MARGIN + 270, y: 766 }, end: { x: MARGIN + 270, y: 825 }, color: WHITE, thickness: 1.1 });
+      drawCentered(page, title, MARGIN + 282, 800, 490, bold, 25, WHITE);
+      page.drawRectangle({ x: MARGIN + 430, y: 762, width: 230, height: 26, color: TEAL });
+      drawCentered(page, "ATENÇÃO BÁSICA", MARGIN + 432, 770, 226, bold, 12, NAVY);
+      page.drawLine({ start: { x: PAGE_W - MARGIN - 205, y: 766 }, end: { x: PAGE_W - MARGIN - 205, y: 825 }, color: WHITE, thickness: 1.1 });
+      drawCalendarIcon(page, PAGE_W - MARGIN - 185, 789, TEAL, 1.4);
+      drawText(page, rightLabel, PAGE_W - MARGIN - 158, 810, bold, 8.4, WHITE);
+      drawText(page, dateRange, PAGE_W - MARGIN - 158, 791, bold, 9.1, TEAL);
     } else {
       page.drawRectangle({ x: 0, y: 0, width: PAGE_W, height: PAGE_H, color: WHITE });
-      page.drawRectangle({ x: MARGIN, y: 778, width: 8, height: 48, color: TEAL });
-      page.drawImage(logoInstitucional, { x: MARGIN + 14, y: 779, width: 132, height: 48 });
-      page.drawRectangle({ x: MARGIN + 240, y: 778, width: CONTENT_W - 240, height: 48, color: NAVY });
-      drawText(page, title, MARGIN + 258, 804, bold, 18, WHITE);
-      drawText(page, "ATENÇÃO BÁSICA", MARGIN + 260, 787, regular, 9, rgb(0.85, 0.93, 0.96));
-      drawText(page, rightLabel, PAGE_W - MARGIN - 185, 806, bold, 7.3, WHITE);
+      // Recorte curvo turquesa à esquerda, como no modelo institucional claro.
+      page.drawRectangle({ x: 0, y: 770, width: 78, height: 60, color: TEAL });
+      page.drawEllipse({ x: 65, y: 799, xScale: 52, yScale: 52, color: WHITE });
+      page.drawImage(brasao, { x: MARGIN + 56, y: 780, width: 46, height: 44 });
+      drawText(page, "PREFEITURA DE", MARGIN + 108, 812, bold, 8.2, NAVY);
+      drawText(page, "CAJATI", MARGIN + 108, 792, bold, 19, NAVY);
+      page.drawLine({ start: { x: MARGIN + 272, y: 778 }, end: { x: MARGIN + 272, y: 824 }, color: NAVY_2, thickness: 1 });
+      drawText(page, "SECRETARIA MUNICIPAL", MARGIN + 286, 810, bold, 8, NAVY);
+      drawText(page, "DE SAÚDE", MARGIN + 286, 795, bold, 10.5, NAVY);
+      drawText(page, "Departamento de Gestão em Saúde", MARGIN + 286, 781, regular, 7.2, NAVY);
+      page.drawRectangle({ x: MARGIN + 548, y: 770, width: CONTENT_W - 548, height: 60, color: NAVY });
+      drawCarIcon(page, MARGIN + 578, 791, WHITE, 1.65);
+      page.drawLine({ start: { x: MARGIN + 620, y: 778 }, end: { x: MARGIN + 620, y: 822 }, color: WHITE, thickness: 1 });
+      drawText(page, title, MARGIN + 648, 805, bold, 21, WHITE);
+      drawText(page, "ATENÇÃO BÁSICA", MARGIN + 650, 785, regular, 11, rgb(0.88, 0.95, 0.97));
+
+      // Faixa de competência e vigência do mês.
+      page.drawRectangle({ x: MARGIN, y: 728, width: CONTENT_W, height: 32, color: BLUE_LIGHT });
+      drawCalendarIcon(page, MARGIN + 62, 737, NAVY_2, 0.9);
+      drawText(page, "PERÍODO: " + month, MARGIN + 91, 740, bold, 10, NAVY);
+      page.drawLine({ start: { x: MARGIN + 535, y: 733 }, end: { x: MARGIN + 535, y: 755 }, color: NAVY_2, thickness: 0.8 });
+      drawCalendarIcon(page, MARGIN + 562, 737, NAVY_2, 0.9);
+      drawText(page, "VIGÊNCIA: " + validFrom + " A " + validTo, MARGIN + 591, 740, bold, 10, NAVY);
+      page.drawLine({ start: { x: MARGIN + 15, y: 728 }, end: { x: MARGIN + 15, y: 760 }, color: TEAL, thickness: 3 });
     }
   };
 
@@ -327,26 +386,24 @@ export async function gerarPdfEscalaMotoristas(data: DadosEscalaMotoristasPdf): 
     });
 
   const drawDriverCell = (page: PDFPage, driver: EscalaMotoristaPdf, topY: number, height: number, cellWidth = driverW) => {
-    if (!temaExecutivo) {
-      page.drawRectangle({ x: xDriver, y: topY - height, width: cellWidth, height, color: NAVY_2, borderColor: WHITE, borderWidth: 0.5 });
-      page.drawRectangle({ x: xDriver + driverW - 7, y: topY - height, width: 7, height, color: TEAL });
-      const iconX = xDriver + 22;
-      const iconY = topY - height / 2;
-      page.drawCircle({ x: iconX, y: iconY, size: 12, borderColor: TEAL, borderWidth: 1.5, color: NAVY_2 });
-      page.drawCircle({ x: iconX, y: iconY + 3.5, size: 3.1, borderColor: TEAL, borderWidth: 1.2 });
-      page.drawEllipse({ x: iconX, y: iconY - 4.5, xScale: 6.2, yScale: 3.8, borderColor: TEAL, borderWidth: 1.2 });
-      const name = driver.nome.toLocaleUpperCase("pt-BR");
-      drawText(page, name, xDriver + 42, topY - height / 2 + 5, bold, 10, WHITE);
-      const vehicle = [driver.veiculo, driver.placa].filter(Boolean).join("  |  ") || "VEÍCULO NÃO INFORMADO";
-      drawText(page, vehicle.toLocaleUpperCase("pt-BR"), xDriver + 42, topY - height / 2 - 9, regular, 6.2, rgb(0.88, 0.94, 0.97));
+    const name = driver.nome.toLocaleUpperCase("pt-BR");
+    const vehicle = [driver.veiculo, driver.placa].filter(Boolean).join("  |  ") || "VEÍCULO NÃO INFORMADO";
+    if (temaExecutivo) {
+      const panel = rgb(0.06, 0.24, 0.33);
+      page.drawRectangle({ x: xDriver, y: topY - height, width: driverW, height, color: panel, borderColor: rgb(0.76, 0.91, 0.94), borderWidth: 0.7 });
+      drawPersonIcon(page, xDriver + 27, topY - height / 2, TEAL, panel);
+      drawText(page, name, xDriver + 51, topY - height / 2 + 5, bold, 11.3, WHITE);
+      drawText(page, vehicle, xDriver + 51, topY - height / 2 - 10, regular, 7.8, rgb(0.88, 0.94, 0.97));
       return;
     }
-    drawCell(page, xDriver, topY, driverW, height, NAVY_2);
-    page.drawRectangle({ x: xDriver, y: topY - height, width: 5, height, color: TEAL });
-    const name = driver.nome.toLocaleUpperCase("pt-BR");
-    drawCentered(page, name, xDriver + 9, topY - height / 2 + 9, cellWidth - 18, bold, 11, WHITE);
-    const vehicle = [driver.veiculo, driver.placa].filter(Boolean).join("  |  ") || "VEÍCULO NÃO INFORMADO";
-    drawCentered(page, vehicle.toLocaleUpperCase("pt-BR"), xDriver + 9, topY - height / 2 - 7, cellWidth - 18, regular, 7.2, rgb(0.78, 0.86, 0.91));
+
+    const panel = NAVY_2;
+    page.drawRectangle({ x: xDriver, y: topY - height, width: cellWidth, height, color: panel, borderColor: WHITE, borderWidth: 0.55 });
+    page.drawRectangle({ x: xDriver + cellWidth - 8, y: topY - height, width: 8, height, color: TEAL });
+    const cy = topY - height / 2;
+    drawCarIcon(page, xDriver + 18, cy - 8, WHITE, 1.22);
+    drawText(page, name, xDriver + 50, cy + 5, bold, 11.5, WHITE);
+    drawText(page, vehicle, xDriver + 50, cy - 10, regular, 7.3, rgb(0.88, 0.94, 0.97));
   };
 
   const drawSlotActivities = (
@@ -364,197 +421,185 @@ export async function gerarPdfEscalaMotoristas(data: DadosEscalaMotoristasPdf): 
     if (temaExecutivo) {
       const visibleEntries = entries.slice(0, 2);
       let cursor = topY - 7;
-      visibleEntries.forEach((entry) => {
+      visibleEntries.forEach((entry, index) => {
         const rawName = units.get(entry.unidade_id) ?? "UNIDADE NÃO CADASTRADA";
-        const normalized = rawName.normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase().trim();
-        const unitName = normalized === "secretaria de saude" ? "SECRETARIA DE SAÚDE • APOIO/CORINGA" : rawName;
+        const normalized = rawName.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+        const unitName = normalized === "secretaria de saude" ? "SECRETARIA DE SAÚDE" : rawName;
         const serviceName = services.get(entry.servico_id) ?? "";
-        drawText(page, unitName.toLocaleUpperCase("pt-BR"), x + 6, cursor, bold, 5.8, WHITE);
-        if (serviceName) drawText(page, serviceName.toLocaleUpperCase("pt-BR"), x + 6, cursor - 7, regular, 5.4, TEAL);
-        cursor -= 14;
+        drawCentered(page, unitName.toLocaleUpperCase("pt-BR"), x + 3, cursor, width - 6, bold, 6.6, WHITE);
+        if (serviceName) drawCentered(page, serviceName.toLocaleUpperCase("pt-BR"), x + 3, cursor - 7.4, width - 6, regular, 6.1, WHITE);
+        cursor -= index === 0 ? 14.8 : 14.8;
       });
       if (entries.length > visibleEntries.length) {
-        drawText(page, "+ " + (entries.length - visibleEntries.length) + " OUTRA(S) EQUIPE(S)", x + 6, topY - height + 4, bold, 5.1, rgb(0.80, 0.87, 0.92));
+        drawText(page, "+ " + (entries.length - visibleEntries.length) + " OUTRA(S)", x + 5, topY - height + 3, bold, 5.2, TEAL);
       } else if (description && visibleEntries.length < 2) {
-        drawParagraph(page, description.toLocaleUpperCase("pt-BR"), x + 6, topY - height + 6, width - 12, regular, 5.1, rgb(0.80, 0.87, 0.92), 5.6, 1);
+        drawCentered(page, description.toLocaleUpperCase("pt-BR"), x + 3, topY - height + 4, width - 6, regular, 5.8, rgb(0.82, 0.89, 0.94));
       }
       return;
     }
 
-    const maxVisible = 3;
-    const visibleEntries = entries.slice(0, maxVisible);
+    const visibleEntries = entries.slice(0, 2);
     const extraCount = Math.max(0, entries.length - visibleEntries.length);
-    const bottomReserve = extraCount ? 10 : description ? 10 : 4;
-    const gap = 2;
-    const available = Math.max(12, height - 8 - bottomReserve);
-    const cardH = visibleEntries.length
-      ? Math.min(21, (available - gap * Math.max(visibleEntries.length - 1, 0)) / visibleEntries.length)
-      : 0;
-    let cursor = topY - 4;
-
-    visibleEntries.forEach((entry) => {
-      const cardY = cursor - cardH;
-      const unitNameRaw = units.get(entry.unidade_id) ?? "UNIDADE NÃO CADASTRADA";
-      const normalized = unitNameRaw.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
-      const unitName = normalized === "secretaria de saude" ? "SECRETARIA DE SAÚDE • APOIO/CORINGA" : unitNameRaw;
-      const serviceName = services.get(entry.servico_id) ?? "";
-      page.drawRectangle({
-        x: x + 3,
-        y: cardY,
-        width: width - 6,
-        height: cardH,
-        color: CARD,
-        borderColor: GRID,
-        borderWidth: 0.35,
-      });
-      if (serviceName && cardH >= 15) {
-        drawText(page, unitName.toLocaleUpperCase("pt-BR"), x + 7, cursor - 7.5, bold, 6.6, TEXT);
-        drawText(page, serviceName.toLocaleUpperCase("pt-BR"), x + 7, cursor - 15, regular, 5.9, TEAL);
-      } else {
-        drawText(page, unitName.toLocaleUpperCase("pt-BR"), x + 7, cardY + Math.max(3, (cardH - 6.2) / 2), bold, 6.4, TEXT);
-      }
-      cursor = cardY - gap;
-    });
-
-    if (extraCount) {
-      drawText(page, "+ " + extraCount + " OUTRA(S) EQUIPE(S)", x + 7, topY - height + 5, bold, 5.8, MUTED);
-    } else if (description) {
-      drawParagraph(page, description.toLocaleUpperCase("pt-BR"), x + 6, topY - height + 7, width - 12, regular, 5.6, MUTED, 6.2, 2);
+    const centerX = x + width / 2;
+    if (visibleEntries.length === 0) {
+      drawCentered(page, description.toLocaleUpperCase("pt-BR"), x + 3, topY - height / 2 - 2, width - 6, regular, 6.5, TEXT);
+      return;
     }
+    if (visibleEntries.length === 1) {
+      const entry = visibleEntries[0]!;
+      const unitName = units.get(entry.unidade_id) ?? "UNIDADE NÃO CADASTRADA";
+      const serviceName = services.get(entry.servico_id) ?? "";
+      const unitSize = unitName.length > 23 ? 5.8 : 6.7;
+      drawCentered(page, unitName.toLocaleUpperCase("pt-BR"), x + 2, topY - 24, width - 4, bold, unitSize, TEXT);
+      if (serviceName) drawCentered(page, serviceName.toLocaleUpperCase("pt-BR"), x + 2, topY - 37, width - 4, regular, 6.1, TEXT);
+      if (description) drawCentered(page, description.toLocaleUpperCase("pt-BR"), x + 2, topY - height + 5, width - 4, regular, 5.4, MUTED);
+    } else {
+      visibleEntries.forEach((entry, index) => {
+        const unitName = units.get(entry.unidade_id) ?? "UNIDADE NÃO CADASTRADA";
+        const serviceName = services.get(entry.servico_id) ?? "";
+        const baseY = topY - 14 - index * 25;
+        const unitSize = unitName.length > 23 ? 5.4 : 6.0;
+        drawCentered(page, unitName.toLocaleUpperCase("pt-BR"), x + 2, baseY, width - 4, bold, unitSize, TEXT);
+        if (serviceName) drawCentered(page, serviceName.toLocaleUpperCase("pt-BR"), x + 2, baseY - 8.3, width - 4, regular, 5.6, TEXT);
+      });
+    }
+    if (extraCount) drawCentered(page, "+ " + extraCount + " OUTRA(S) TAREFA(S)", centerX - width / 2 + 2, topY - height + 3, width - 4, bold, 4.8, MUTED);
   };
 
-  // Os dois modelos usam a mesma programação, com matrizes visuais diferentes.
+  // Ambos os temas seguem a geometria e a hierarquia visual dos modelos anexados.
   for (let pageIndex = 0; pageIndex < totalSchedulePages; pageIndex++) {
     const page = pdf.addPage([PAGE_W, PAGE_H]);
     const pageDrivers = drivers.slice(pageIndex * driversPerPage, (pageIndex + 1) * driversPerPage);
     drawPageHeader(page, "PROGRAMAÇÃO SEMANAL");
 
     const isLastPage = pageIndex === totalSchedulePages - 1;
-    const footerReserve = isLastPage ? 92 : 30;
-    const tableTop = temaExecutivo ? 770 : 754;
-
     if (temaExecutivo) {
-      const rowH = Math.min(72, (tableTop - 31 - footerReserve - 35) / Math.max(pageDrivers.length * 2, 1));
+      const tableTop = 744;
+      const headerH = 42;
+      const footerReserve = 66;
+      const rowH = Math.min(35, (tableTop - headerH - footerReserve - 28) / Math.max(pageDrivers.length * 2, 1));
       const driverH = rowH * 2;
+      const firstColumnW = driverW + shiftW;
       let y = tableTop;
-      const headerH = 31;
-      const headerLabels = [
-        { x: xDriver, w: driverW, label: "MOTORISTA / VEÍCULO" },
-        { x: xShift, w: shiftW, label: "TURNO" },
-        ...DIAS.map((day, index) => ({ x: xDays + index * dayW, w: dayW, label: day.nome })),
-      ];
-      for (const item of headerLabels) {
-        page.drawRectangle({ x: item.x, y: y - headerH, width: item.w, height: headerH, color: item.label === "TURNO" ? TEAL : NAVY_2, borderColor: WHITE, borderWidth: 0.65 });
-        drawCentered(page, item.label, item.x, y - 19, item.w, bold, 7.4, WHITE);
-      }
+
+      page.drawRectangle({ x: xDriver, y: y - headerH, width: firstColumnW, height: headerH, color: NAVY_2, borderColor: WHITE, borderWidth: 0.7 });
+      drawCentered(page, "MOTORISTA / VEÍCULO", xDriver + 4, y - 25, firstColumnW - 8, bold, 9, WHITE);
+      DIAS.forEach((day, dayIndex) => {
+        const cellX = xDays + dayIndex * dayW;
+        page.drawRectangle({ x: cellX, y: y - headerH, width: dayW, height: headerH, color: NAVY_2, borderColor: WHITE, borderWidth: 0.7 });
+        drawCentered(page, day.nome, cellX + 2, y - 16, dayW - 4, bold, 8.5, WHITE);
+        drawCentered(page, String(day.numero).padStart(2, "0") + "/" + monthPart, cellX + 2, y - 31, dayW - 4, regular, 7.8, WHITE);
+      });
       y -= headerH;
-      for (const driver of pageDrivers) {
+
+      for (const [driverIndex, driver] of pageDrivers.entries()) {
         const onVacation = vacationOverlapsCompetence(driver.ferias_inicio, driver.ferias_fim, data.competencia);
         if (onVacation && driver.ferias_inicio && driver.ferias_fim) {
-          drawDriverCell(page, driver, y, 44);
-          drawCell(page, xShift, y, shiftW, 44, TEAL_LIGHT);
-          drawCentered(page, "M / T", xShift, y - 24, shiftW, bold, 8, TEAL);
-          drawCell(page, xDays, y, dayW * 5, 44, RED_LIGHT, rgb(0.91, 0.65, 0.63));
+          const vacationH = 45;
+          drawDriverCell(page, driver, y, vacationH);
+          page.drawRectangle({ x: xShift, y: y - vacationH, width: CONTENT_W - driverW, height: vacationH, color: RED_LIGHT, borderColor: rgb(0.88, 0.42, 0.42), borderWidth: 0.8 });
+          drawCalendarIcon(page, xShift + 285, y - 30, RED, 0.9);
           const days = daysInclusive(driver.ferias_inicio, driver.ferias_fim);
-          const ferieText = "FÉRIAS  -  " + dateBR(driver.ferias_inicio) + " A " + dateBR(driver.ferias_fim) + "  -  " + days + " DIAS";
-          drawCentered(page, ferieText, xDays + 6, y - 26, dayW * 5 - 12, bold, 11, RED);
-          y -= 54;
-          continue;
+          const ferieText = "FÉRIAS  |  PERÍODO: " + dateBR(driver.ferias_inicio) + " A " + dateBR(driver.ferias_fim) + "  -  " + days + " DIAS";
+          drawCentered(page, ferieText, xShift + 305, y - 27, CONTENT_W - driverW - 320, bold, 10.2, RED);
+          y -= vacationH;
+        } else {
+          drawDriverCell(page, driver, y, driverH);
+          for (const [shiftIndex, turno] of (["M", "T"] as const).entries()) {
+            const topY = y - shiftIndex * rowH;
+            const shiftX = xShift;
+            const shiftFill = turno === "M" ? TEAL : rgb(0.96, 0.72, 0.18);
+            page.drawRectangle({ x: shiftX + 3, y: topY - rowH + 2, width: shiftW - 6, height: rowH - 4, color: shiftFill, borderColor: shiftFill, borderWidth: 0.4 });
+            drawCentered(page, turno === "M" ? "MANHÃ" : "TARDE", shiftX + 3, topY - rowH / 2 - 2.5, shiftW - 6, bold, 7.4, NAVY);
+            DIAS.forEach((day, dayIndex) => {
+              const cellX = xDays + dayIndex * dayW;
+              const slot = driver.turnos?.[day.numero + "-" + turno];
+              const support = isSupportUnit(slot);
+              const fill = support ? rgb(0.32, 0.23, 0.10) : turno === "M" ? rgb(0.07, 0.19, 0.27) : rgb(0.05, 0.16, 0.23);
+              page.drawRectangle({ x: cellX, y: topY - rowH, width: dayW, height: rowH, color: fill, borderColor: support ? rgb(0.88, 0.68, 0.28) : rgb(0.72, 0.87, 0.91), borderWidth: 0.55 });
+              drawSlotActivities(page, slot, cellX, topY, dayW, rowH);
+            });
+          }
+          y -= driverH;
         }
-        drawDriverCell(page, driver, y, driverH);
-        for (const [shiftIndex, turno] of (["M", "T"] as const).entries()) {
-          const topY = y - shiftIndex * rowH;
-          const shiftFill = turno === "M" ? TEAL_LIGHT : rgb(0.10, 0.16, 0.22);
-          drawCell(page, xShift, topY, shiftW, rowH, shiftFill, GRID);
-          drawCentered(page, turno === "M" ? "MANHÃ" : "TARDE", xShift, topY - rowH / 2 - 2.5, shiftW, bold, 7, turno === "M" ? NAVY : TEAL);
-          DIAS.forEach((day, dayIndex) => {
-            const cellX = xDays + dayIndex * dayW;
-            const slot = driver.turnos?.[day.numero + "-" + turno];
-            const support = isSupportUnit(slot);
-            const fill = support ? rgb(0.30, 0.22, 0.10) : turno === "M" ? CARD : rgb(0.10, 0.16, 0.22);
-            drawCell(page, cellX, topY, dayW, rowH, fill, support ? rgb(0.86, 0.68, 0.30) : GRID);
-            drawSlotActivities(page, slot, cellX, topY, dayW, rowH);
-          });
-        }
-        y -= driverH;
+        if (driverIndex < pageDrivers.length - 1) y -= 2.5;
       }
-      if (isLastPage) {
-        const footerTop = y - 6;
-        if ((data.observacoes_gerais ?? "").trim()) {
-          page.drawRectangle({ x: MARGIN, y: footerTop - 25, width: CONTENT_W, height: 25, color: rgb(0.08, 0.18, 0.25), borderColor: GRID, borderWidth: 0.55 });
-          page.drawRectangle({ x: MARGIN, y: footerTop - 25, width: 92, height: 25, color: TEAL });
-          drawCentered(page, "OBSERVAÇÃO", MARGIN + 2, footerTop - 15, 88, bold, 7, NAVY);
-          drawParagraph(page, data.observacoes_gerais, MARGIN + 104, footerTop - 9, CONTENT_W - 116, bold, 7.1, WHITE, 8.2, 2);
-        }
-        const visibleReminders = reminders.slice(0, 8);
-        if (visibleReminders.length) {
-          const reminderTop = footerTop - (data.observacoes_gerais?.trim() ? 30 : 0);
-          const columns = Math.min(4, visibleReminders.length);
-          const cardW = (CONTENT_W - 6 * (columns - 1)) / columns;
-          visibleReminders.forEach((reminder, index) => {
-            const x = MARGIN + index % columns * (cardW + 6);
-            const top = reminderTop - Math.floor(index / columns) * 25;
-            page.drawRectangle({ x, y: top - 22, width: cardW, height: 22, color: rgb(0.12, 0.18, 0.25), borderColor: GRID, borderWidth: 0.4 });
-            drawText(page, reminder.titulo.toLocaleUpperCase("pt-BR"), x + 5, top - 8, bold, 5.7, TEAL);
-            drawParagraph(page, reminder.texto, x + 5, top - 15, cardW - 10, regular, 5.2, WHITE, 5.8, 1);
-          });
+
+      if (isLastPage && (data.observacoes_gerais ?? "").trim()) {
+        const footerTop = y - 7;
+        const footerH = 34;
+        page.drawRectangle({ x: MARGIN, y: footerTop - footerH, width: CONTENT_W, height: footerH, color: rgb(0.035, 0.14, 0.21), borderColor: rgb(0.53, 0.80, 0.84), borderWidth: 0.7 });
+        page.drawRectangle({ x: MARGIN, y: footerTop - footerH, width: 118, height: footerH, color: rgb(0.03, 0.27, 0.33), borderColor: TEAL, borderWidth: 0.6 });
+        drawClipboardIcon(page, MARGIN + 15, footerTop - 26, TEAL, rgb(0.03, 0.27, 0.33));
+        drawText(page, "OBSERVAÇÃO", MARGIN + 38, footerTop - 20, bold, 9.2, TEAL);
+        page.drawLine({ start: { x: MARGIN + 128, y: footerTop - footerH + 4 }, end: { x: MARGIN + 128, y: footerTop - 4 }, color: TEAL, thickness: 0.85 });
+        drawParagraph(page, data.observacoes_gerais, MARGIN + 142, footerTop - 13, CONTENT_W - 156, bold, 7.2, WHITE, 8.3, 2);
+        for (let i = 0; i < 3; i++) {
+          page.drawLine({ start: { x: PAGE_W - MARGIN - 28 + i * 8, y: footerTop - footerH + 1 }, end: { x: PAGE_W - MARGIN - 2, y: footerTop - 4 - i * 7 }, color: TEAL, thickness: 1.6 });
         }
       }
     } else {
-      const driverWLight = 194;
+      const tableTop = 716;
+      const driverWLight = 196;
       const xDriverLight = MARGIN;
       const xSlots = xDriverLight + driverWLight;
       const slotW = (CONTENT_W - driverWLight) / 10;
       const dayWLight = slotW * 2;
-      const dayHeaderH = 24;
-      const shiftHeaderH = 20;
+      const dayHeaderH = 30;
+      const shiftHeaderH = 24;
       const gridTop = tableTop - dayHeaderH - shiftHeaderH;
-      const rowH = Math.min(62, (gridTop - footerReserve - 22) / Math.max(pageDrivers.length, 1));
+      const footerReserve = 58;
+      const rowH = Math.min(62, (gridTop - footerReserve - 18) / Math.max(pageDrivers.length, 1));
       let y = tableTop;
-      page.drawRectangle({ x: xDriverLight, y: y - dayHeaderH - shiftHeaderH, width: driverWLight, height: dayHeaderH + shiftHeaderH, color: NAVY_2, borderColor: WHITE, borderWidth: 0.6 });
-      drawCentered(page, "MOTORISTA / VEÍCULO", xDriverLight + 4, y - 28, driverWLight - 8, bold, 8, WHITE);
+
+      page.drawRectangle({ x: xDriverLight, y: y - dayHeaderH - shiftHeaderH, width: driverWLight, height: dayHeaderH + shiftHeaderH, color: NAVY_2, borderColor: WHITE, borderWidth: 0.65 });
+      drawCentered(page, "MOTORISTA / VEÍCULO", xDriverLight + 4, y - 32, driverWLight - 8, bold, 9, WHITE);
       DIAS.forEach((day, dayIndex) => {
         const x = xSlots + dayIndex * dayWLight;
         page.drawRectangle({ x, y: y - dayHeaderH, width: dayWLight, height: dayHeaderH, color: NAVY_2, borderColor: WHITE, borderWidth: 0.6 });
-        drawCentered(page, day.nome, x + 2, y - 16, dayWLight - 4, bold, 7.2, WHITE);
+        drawCentered(page, day.nome, x + 2, y - 19, dayWLight - 4, bold, 8.2, WHITE);
         for (const [shiftIndex, turno] of (["M", "T"] as const).entries()) {
           const sx = x + shiftIndex * slotW;
           page.drawRectangle({ x: sx, y: y - dayHeaderH - shiftHeaderH, width: slotW, height: shiftHeaderH, color: TEAL_LIGHT, borderColor: WHITE, borderWidth: 0.5 });
-          drawCentered(page, turno === "M" ? "MANHÃ" : "TARDE", sx, y - dayHeaderH - 14, slotW, bold, 6.5, NAVY);
+          drawCentered(page, turno === "M" ? "MANHÃ" : "TARDE", sx, y - dayHeaderH - 16, slotW, bold, 7.5, NAVY);
         }
       });
       y -= dayHeaderH + shiftHeaderH;
-      for (const driver of pageDrivers) {
+
+      for (const [driverIndex, driver] of pageDrivers.entries()) {
         const onVacation = vacationOverlapsCompetence(driver.ferias_inicio, driver.ferias_fim, data.competencia);
-        drawDriverCell(page, driver, y, onVacation ? Math.max(38, rowH) : rowH, driverWLight);
+        drawDriverCell(page, driver, y, rowH, driverWLight);
         if (onVacation && driver.ferias_inicio && driver.ferias_fim) {
           const spanW = slotW * 10;
-          page.drawRectangle({ x: xSlots, y: y - rowH, width: spanW, height: rowH, color: RED_LIGHT, borderColor: rgb(0.83, 0.48, 0.48), borderWidth: 0.65 });
+          page.drawRectangle({ x: xSlots, y: y - rowH, width: spanW, height: rowH, color: RED_LIGHT, borderColor: rgb(0.83, 0.48, 0.48), borderWidth: 0.75 });
+          drawCalendarIcon(page, xSlots + 310, y - rowH / 2 - 7, RED, 0.9);
           const days = daysInclusive(driver.ferias_inicio, driver.ferias_fim);
-          drawCentered(page, "FÉRIAS  |  " + dateBR(driver.ferias_inicio) + " A " + dateBR(driver.ferias_fim) + "  |  " + days + " DIAS", xSlots, y - rowH / 2 - 3, spanW, bold, 9, RED);
-          y -= rowH;
-          continue;
-        }
-        DIAS.forEach((day, dayIndex) => {
-          (["M", "T"] as const).forEach((turno, shiftIndex) => {
-            const x = xSlots + (dayIndex * 2 + shiftIndex) * slotW;
-            const slot = driver.turnos?.[day.numero + "-" + turno];
-            const support = isSupportUnit(slot);
-            const fill = support ? rgb(0.91, 0.96, 0.90) : (pageDrivers.indexOf(driver) % 2 === 0 ? WHITE : rgb(0.96, 0.98, 0.99));
-            drawCell(page, x, y, slotW, rowH, fill, GRID);
-            drawSlotActivities(page, slot, x, y, slotW, rowH);
+          drawCentered(page, "FÉRIAS: " + dateBR(driver.ferias_inicio) + " A " + dateBR(driver.ferias_fim) + " (" + days + " DIAS)", xSlots + 330, y - rowH / 2 - 3, spanW - 350, bold, 10, RED);
+        } else {
+          DIAS.forEach((day, dayIndex) => {
+            (["M", "T"] as const).forEach((turno, shiftIndex) => {
+              const x = xSlots + (dayIndex * 2 + shiftIndex) * slotW;
+              const slot = driver.turnos?.[day.numero + "-" + turno];
+              const support = isSupportUnit(slot);
+              const fill = support ? rgb(0.91, 0.96, 0.90) : (driverIndex % 2 === 0 ? WHITE : rgb(0.975, 0.982, 0.989));
+              page.drawRectangle({ x, y: y - rowH, width: slotW, height: rowH, color: fill, borderColor: GRID, borderWidth: 0.45 });
+              drawSlotActivities(page, slot, x, y, slotW, rowH);
+            });
           });
-        });
+        }
         y -= rowH;
       }
-      if (isLastPage) {
-        const footerTop = y - 5;
-        if ((data.observacoes_gerais ?? "").trim()) {
-          page.drawRectangle({ x: MARGIN, y: footerTop - 27, width: CONTENT_W, height: 27, color: BLUE_LIGHT, borderColor: GRID, borderWidth: 0.5 });
-          page.drawRectangle({ x: MARGIN, y: footerTop - 27, width: 115, height: 27, color: NAVY_2 });
-          drawCentered(page, "OBSERVAÇÕES", MARGIN + 3, footerTop - 17, 109, bold, 7.2, WHITE);
-          drawParagraph(page, data.observacoes_gerais, MARGIN + 125, footerTop - 10, CONTENT_W - 137, bold, 7, TEXT, 8, 2);
-        }
+
+      if (isLastPage && (data.observacoes_gerais ?? "").trim()) {
+        const footerTop = y - 10;
+        const footerH = 42;
+        page.drawRectangle({ x: MARGIN, y: footerTop - footerH, width: CONTENT_W, height: footerH, color: BLUE_LIGHT, borderColor: GRID, borderWidth: 0.5 });
+        page.drawRectangle({ x: MARGIN, y: footerTop - footerH, width: 220, height: footerH, color: NAVY_2 });
+        drawClipboardIcon(page, MARGIN + 22, footerTop - 31, WHITE, NAVY_2);
+        drawText(page, "OBSERVAÇÕES", MARGIN + 48, footerTop - 24, bold, 10, WHITE);
+        page.drawLine({ start: { x: MARGIN + 230, y: footerTop - footerH + 5 }, end: { x: MARGIN + 230, y: footerTop - 5 }, color: TEAL, thickness: 1.2 });
+        drawText(page, "•", MARGIN + 248, footerTop - 25, bold, 13, NAVY);
+        drawParagraph(page, data.observacoes_gerais, MARGIN + 262, footerTop - 16, CONTENT_W - 276, regular, 8, TEXT, 9.5, 2);
       }
     }
     const pageLabel = "PÁGINA " + (pageIndex + 1) + " DE " + totalSchedulePages;
