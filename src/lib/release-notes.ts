@@ -1,4 +1,4 @@
-export const VERSAO_SISTEMA = "1.0.45";
+export const VERSAO_SISTEMA = "1.0.46";
 
 export type NotaVersao = {
   versao: string;
@@ -9,6 +9,19 @@ export type NotaVersao = {
 };
 
 export const HISTORICO_ATUALIZACOES: NotaVersao[] = [
+  {
+    versao: "1.0.46",
+    data: "07/12/2026",
+    titulo: "Dois temas profissionais para a escala",
+    descricao: "Disponibiliza os modelos Executivo escuro e Institucional claro para gerar ou compartilhar a escala de motoristas.",
+    itens: [
+      "Adiciona o tema Executivo escuro, com azul-marinho, turquesa e destaques em âmbar.",
+      "Adiciona o tema Institucional claro, com fundo branco, azul-petróleo e destaques discretos.",
+      "Renomeia as opções para refletir os dois modelos aprovados.",
+      "Mantém o tema Institucional claro como padrão para facilitar a impressão.",
+      "Aplica o tema selecionado ao PDF baixado e compartilhado."
+    ]
+  },
   {
     versao: "1.0.45",
     data: "07/12/2026",

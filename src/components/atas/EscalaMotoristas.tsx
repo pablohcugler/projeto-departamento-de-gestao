@@ -263,7 +263,7 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
   const [dialogCompartilhar, setDialogCompartilhar] = useState(false);
   const [arquivoCompartilhar, setArquivoCompartilhar] = useState<File | null>(null);
   const [preparandoCompartilhamento, setPreparandoCompartilhamento] = useState(false);
-  const [temaPdf, setTemaPdf] = useState<"atual" | "escuro">("atual");
+  const [temaPdf, setTemaPdf] = useState<"institucional" | "executivo">("institucional");
   const [celulaEmEdicao, setCelulaEmEdicao] = useState<CelulaEmEdicao | null>(null);
   const [rascunhoCelula, setRascunhoCelula] = useState<CelulaEscala>(celulaVazia());
   const [replicarAnterior, setReplicarAnterior] = useState(false);
@@ -1239,11 +1239,11 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
             <select
               id="tema-pdf-escala"
               value={temaPdf}
-              onChange={(event) => setTemaPdf(event.target.value as "atual" | "escuro")}
+              onChange={(event) => setTemaPdf(event.target.value as "institucional" | "executivo")}
               className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              <option value="atual">Tema atual</option>
-              <option value="escuro">Tema escuro · alto contraste</option>
+              <option value="institucional">Institucional claro · impressão</option>
+              <option value="executivo">Executivo escuro · alto contraste</option>
             </select>
           </div>
           <Button variant="outline" onClick={abrirDialogTransferencia} disabled={salvando || dados.motoristas.length < 2}>
