@@ -1432,11 +1432,11 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
         </div>
         <div className="overflow-x-auto rounded-lg border">
           <table className="w-full min-w-[1160px] border-separate border-spacing-0 text-xs">
-            <thead className="bg-slate-800 text-white">
+            <thead className={temaPdf === "executivo" ? "bg-slate-800 text-white" : "bg-slate-100 text-slate-950"}>
               <tr>
-                <th className="w-[200px] px-3 py-3 text-left">MOTORISTA / VEÍCULO</th>
-                <th className="w-[88px] border-x border-slate-500 px-2 py-3 text-center">PERÍODO</th>
-                {DIAS.map((dia) => <th key={dia.numero} className="min-w-[165px] px-2 py-3 text-center">{dia.nome.toUpperCase()}</th>)}
+                <th className="w-[200px] px-3 py-3 text-left font-extrabold">MOTORISTA / VEÍCULO</th>
+                <th className={"w-[88px] border-x px-2 py-3 text-center font-extrabold " + (temaPdf === "executivo" ? "border-slate-500" : "border-slate-300")}>PERÍODO</th>
+                {DIAS.map((dia) => <th key={dia.numero} className="min-w-[165px] px-2 py-3 text-center font-extrabold">{dia.nome.toUpperCase()}</th>)}
               </tr>
             </thead>
             <tbody>
