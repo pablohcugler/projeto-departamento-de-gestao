@@ -543,66 +543,92 @@ export async function gerarPdfEscalaMotoristas(data: DadosEscalaMotoristasPdf): 
     if (temaExperimental) {
       const tableTop = 756;
       const driverWExp = 164;
-      const shiftWExp = 62;
+      const shiftWExp = 58;
       const xDriverExp = MARGIN;
       const xShiftExp = xDriverExp + driverWExp;
       const xDaysExp = xShiftExp + shiftWExp;
-      const dayWExp = (CONTENT_W - driverWExp - shiftWExp) / 5;
-      const headerH = 34;
-      const footerReserve = isLastPage ? 72 : 25;
+      const firstDay = monthlyWeekIndex * monthlyDaysPerPage + 1;
+      const visibleDays = Math.min(monthlyDaysPerPage, lastScheduledDay - firstDay + 1);
+      const dayWExp = (CONTENT_W - driverWExp - shiftWExp) / visibleDays;
+      const headerH = 36;
+      const footerReserve = isLastPage ? 72 : 30;
       const rowH = Math.min(34, (tableTop - headerH - footerReserve - 22) / Math.max(pageDrivers.length * 2, 1));
+      const yearNumber = Number(yearPart);
+      const monthNumber = Number(monthPart);
+      const weekdayLabels = ["DOM", "SEG", "TER", "QUA", "QUI", "SEX", "SÁB"];
+      const calendarDays = Array.from({ length: visibleDays }, (_, index) => {
+        const dayNumber = firstDay + index;
+        const date = new Date(Date.UTC(yearNumber, monthNumber - 1, dayNumber));
+        const weekday = date.getUTCDay();
+        const iso = yearPart + "-" + monthPart + "-" + String(dayNumber).padStart(2, "0");
+        return {
+          dayNumber,
+          iso,
+          weekday,
+          label: String(dayNumber).padStart(2, "0") + " · " + weekdayLabels[weekday],
+          routineDay: weekday >= 1 && weekday <= 5 ? weekday : null,
+          weekend: weekday === 0 || weekday === 6,
+        };
+      });
       let y = tableTop;
 
-      // Cabeçalho experimental: somente os nomes dos dias, sem datas abaixo.
+      // Cabeçalho mensal: uma coluna por data, incluindo sábados e domingos.
       const headers = [
         { x: xDriverExp, width: driverWExp, label: "MOTORISTA / VEÍCULO" },
         { x: xShiftExp, width: shiftWExp, label: "TURNO" },
       ];
       headers.forEach((item) => {
         page.drawRectangle({ x: item.x, y: y - headerH, width: item.width, height: headerH, color: NAVY_2, borderColor: rgb(0.66, 0.75, 0.86), borderWidth: 0.65 });
-        drawCentered(page, item.label, item.x + 3, y - 20, item.width - 6, bold, 7.2, WHITE);
+        drawCentered(page, item.label, item.x + 3, y - 21, item.width - 6, bold, 7.5, WHITE);
       });
-      DIAS.forEach((day, dayIndex) => {
+      calendarDays.forEach((calendarDay, dayIndex) => {
         const x = xDaysExp + dayIndex * dayWExp;
-        page.drawRectangle({ x, y: y - headerH, width: dayWExp, height: headerH, color: NAVY_2, borderColor: rgb(0.38, 0.47, 0.60), borderWidth: 0.65 });
-        drawCentered(page, day.nome.toLocaleUpperCase("pt-BR"), x + 3, y - 20, dayWExp - 6, bold, 9.0, WHITE);
+        page.drawRectangle({
+          x, y: y - headerH, width: dayWExp, height: headerH,
+          color: calendarDay.weekend ? rgb(0.19, 0.31, 0.48) : NAVY_2,
+          borderColor: rgb(0.38, 0.47, 0.60), borderWidth: 0.65,
+        });
+        drawCentered(page, calendarDay.label, x + 2, y - 22, dayWExp - 4, bold, 8.1, WHITE);
       });
       y -= headerH;
 
       for (const [driverIndex, driver] of pageDrivers.entries()) {
-        const onVacation = vacationOverlapsCompetence(driver.ferias_inicio, driver.ferias_fim, data.competencia);
-        const gapAfter = driverIndex < pageDrivers.length - 1 ? 2 : 0;
-        if (onVacation && driver.ferias_inicio && driver.ferias_fim) {
-          const vacationH = Math.max(34, rowH * 1.25);
-          drawDriverCell(page, driver, y, vacationH, driverWExp);
-          page.drawRectangle({ x: xShiftExp, y: y - vacationH, width: CONTENT_W - driverWExp, height: vacationH, color: rgb(1, 0.94, 0.95), borderColor: rgb(0.92, 0.67, 0.73), borderWidth: 0.7 });
-          const days = daysInclusive(driver.ferias_inicio, driver.ferias_fim);
-          page.drawRectangle({ x: xShiftExp + 215, y: y - vacationH / 2 - 8, width: 310, height: 16, color: rgb(0.99, 0.86, 0.89), borderColor: rgb(0.96, 0.76, 0.81), borderWidth: 0.4 });
-          const ferieText = "FÉRIAS  |  PERÍODO: " + dateBR(driver.ferias_inicio) + " A " + dateBR(driver.ferias_fim) + "  -  " + days + " DIAS";
-          drawCentered(page, ferieText, xShiftExp + 219, y - vacationH / 2 - 2.5, 302, bold, 9.0, rgb(0.58, 0.08, 0.22));
-          y -= vacationH;
-        } else {
-          drawDriverCell(page, driver, y, rowH * 2, driverWExp);
-          for (const [shiftIndex, turno] of (["M", "T"] as const).entries()) {
-            const topY = y - shiftIndex * rowH;
-            const isMorning = turno === "M";
-            const shiftFill = isMorning ? rgb(0.90, 0.98, 0.96) : rgb(1, 0.97, 0.88);
-            const shiftText = isMorning ? rgb(0.02, 0.43, 0.37) : rgb(0.66, 0.31, 0.03);
-            page.drawRectangle({ x: xShiftExp, y: topY - rowH, width: shiftWExp, height: rowH, color: shiftFill, borderColor: GRID, borderWidth: 0.6 });
-            drawCentered(page, isMorning ? "MANHÃ" : "TARDE", xShiftExp + 2, topY - rowH / 2 - 2.5, shiftWExp - 4, bold, 8.0, shiftText);
-            DIAS.forEach((day, dayIndex) => {
-              const x = xDaysExp + dayIndex * dayWExp;
-              const slot = driver.turnos?.[day.numero + "-" + turno];
-              const support = isSupportUnit(slot);
-              const alternate = (driverIndex + shiftIndex) % 2 === 0;
-              const fill = support ? rgb(1, 0.98, 0.88) : alternate ? WHITE : rgb(0.985, 0.99, 0.995);
-              page.drawRectangle({ x, y: topY - rowH, width: dayWExp, height: rowH, color: fill, borderColor: GRID, borderWidth: 0.55 });
-              drawSlotActivities(page, slot, x, topY, dayWExp, rowH);
-            });
-          }
-          y -= rowH * 2;
+        drawDriverCell(page, driver, y, rowH * 2, driverWExp);
+        for (const [shiftIndex, turno] of (["M", "T"] as const).entries()) {
+          const topY = y - shiftIndex * rowH;
+          const isMorning = turno === "M";
+          const shiftFill = isMorning ? rgb(0.90, 0.98, 0.96) : rgb(1, 0.97, 0.88);
+          const shiftText = isMorning ? rgb(0.02, 0.43, 0.37) : rgb(0.66, 0.31, 0.03);
+          page.drawRectangle({ x: xShiftExp, y: topY - rowH, width: shiftWExp, height: rowH, color: shiftFill, borderColor: GRID, borderWidth: 0.6 });
+          drawCentered(page, isMorning ? "MANHÃ" : "TARDE", xShiftExp + 2, topY - rowH / 2 - 2.5, shiftWExp - 4, bold, 7.8, shiftText);
+
+          calendarDays.forEach((calendarDay, dayIndex) => {
+            const x = xDaysExp + dayIndex * dayWExp;
+            const isVacationDay = !!driver.ferias_inicio && !!driver.ferias_fim
+              && calendarDay.iso >= driver.ferias_inicio
+              && calendarDay.iso <= driver.ferias_fim;
+            if (isVacationDay) {
+              page.drawRectangle({ x, y: topY - rowH, width: dayWExp, height: rowH, color: rgb(1, 0.94, 0.95), borderColor: rgb(0.92, 0.67, 0.73), borderWidth: 0.55 });
+              drawCentered(page, "FÉRIAS", x + 2, topY - rowH / 2 - 2.5, dayWExp - 4, bold, 6.8, rgb(0.58, 0.08, 0.22));
+              return;
+            }
+
+            if (calendarDay.weekend || calendarDay.routineDay === null) {
+              page.drawRectangle({ x, y: topY - rowH, width: dayWExp, height: rowH, color: rgb(0.94, 0.96, 0.98), borderColor: GRID, borderWidth: 0.55 });
+              drawCentered(page, "SEM ROTINA", x + 2, topY - rowH / 2 - 2.5, dayWExp - 4, bold, 5.5, MUTED);
+              return;
+            }
+
+            const slot = driver.turnos?.[calendarDay.routineDay + "-" + turno];
+            const support = isSupportUnit(slot);
+            const alternate = (driverIndex + shiftIndex) % 2 === 0;
+            const fill = support ? rgb(1, 0.98, 0.88) : alternate ? WHITE : rgb(0.985, 0.99, 0.995);
+            page.drawRectangle({ x, y: topY - rowH, width: dayWExp, height: rowH, color: fill, borderColor: GRID, borderWidth: 0.55 });
+            drawSlotActivities(page, slot, x, topY, dayWExp, rowH);
+          });
         }
-        if (gapAfter) y -= gapAfter;
+        y -= rowH * 2;
+        if (driverIndex < pageDrivers.length - 1) y -= 2;
       }
 
       if (isLastPage && (data.observacoes_gerais ?? "").trim()) {
@@ -614,7 +640,9 @@ export async function gerarPdfEscalaMotoristas(data: DadosEscalaMotoristasPdf): 
         drawText(page, "OBSERVAÇÕES", MARGIN + 39, footerTop - 17, bold, 8, WHITE);
         drawParagraph(page, data.observacoes_gerais, MARGIN + 163, footerTop - 11, CONTENT_W - 174, regular, 7.4, TEXT, 8.2, 2);
       }
-    } else if (temaExecutivo) {
+      const monthlyNote = "ROTINA SEMANAL REPLICADA CONFORME O DIA DA SEMANA · SÁBADOS E DOMINGOS SEM ROTINA CADASTRADA";
+      drawText(page, monthlyNote, MARGIN, 8, regular, 5.7, MUTED);
+    }    } else if (temaExecutivo) {
       const tableTop = 744;
       const headerH = 42;
       const footerReserve = 66;
