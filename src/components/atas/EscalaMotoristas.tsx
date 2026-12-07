@@ -953,7 +953,7 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
       dados: {
         motoristas,
         folgas: (dados.folgas ?? []).map((folga) => ({ ...folga, motorista_id: "", substituto_id: "", coberturas: converterCoberturas(folga.coberturas) as unknown as TarefaCobertura[] })),
-        transferencias: (dados.transferencias ?? []).map((item) => ({ ...item, origem_id: "", destino_id: "" })),
+        transferencias: (dados.transferencias ?? []).map((item) => ({ ...item, origem_id: "", destino_id: "", detalhes: (item.detalhes ?? []).map((detalhe) => ({ ...detalhe, tarefas_transferidas: celulaParaPacote(detalhe.tarefas_transferidas) as unknown as CelulaEscala, tarefas_do_substituto: celulaParaPacote(detalhe.tarefas_do_substituto) as unknown as CelulaEscala })) })),
       },
     };
   }
