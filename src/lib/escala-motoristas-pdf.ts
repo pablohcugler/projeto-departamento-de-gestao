@@ -217,17 +217,16 @@ function slotText(
   services: Map<string, string>,
 ) {
   if (!slot) return "";
-  let atendimentos = slot.atendimentos;
-  if (!Array.isArray(atendimentos)) {
+  const atendimentos = Array.isArray(slot.atendimentos) ? slot.atendimentos : (() => {
     const unidades = slot.unidades ?? [];
     const servicos = slot.servicos ?? [];
-    if (unidades.length === 1) atendimentos = servicos.map((servico_id) => ({ unidade_id: unidades[0], servico_id }));
-    else if (servicos.length === 1) atendimentos = unidades.map((unidade_id) => ({ unidade_id, servico_id: servicos[0] }));
-    else atendimentos = Array.from({ length: Math.max(unidades.length, servicos.length) }, (_, index) => ({
+    if (unidades.length === 1) return servicos.map((servico_id) => ({ unidade_id: unidades[0], servico_id }));
+    if (servicos.length === 1) return unidades.map((unidade_id) => ({ unidade_id, servico_id: servicos[0] }));
+    return Array.from({ length: Math.max(unidades.length, servicos.length) }, (_, index) => ({
       unidade_id: unidades[index] ?? "",
       servico_id: servicos[index] ?? "",
     }));
-  }
+  })();
   const lines = atendimentos.map((item) => {
     const rawUnit = units.get(item.unidade_id) ?? "";
     const normalized = rawUnit.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
