@@ -780,8 +780,7 @@ export async function gerarPdfEscalaMotoristas(data: DadosEscalaMotoristasPdf): 
   // fiel às matrizes de referência, sem perder informações cadastradas.
   if (reminders.length) {
     const remindersPage = pdf.addPage([PAGE_W, PAGE_H]);
-    drawPageHeader(remindersPage, "INFORMAÇÕES COMPLEMENTARES");
-    drawText(remindersPage, "INFORMAÇÕES COMPLEMENTARES", MARGIN + 4, 735, bold, 13, temaExecutivo ? TEAL : NAVY);
+    drawPageHeader(remindersPage, "");
     const columns = temaExecutivo ? 2 : 3;
     const gap = 12;
     const cardW = (CONTENT_W - gap * (columns - 1)) / columns;
@@ -790,7 +789,7 @@ export async function gerarPdfEscalaMotoristas(data: DadosEscalaMotoristasPdf): 
       const col = index % columns;
       const row = Math.floor(index / columns);
       const x = MARGIN + col * (cardW + gap);
-      const top = 710 - row * (cardH + 12);
+      const top = 735 - row * (cardH + 12);
       const bg = temaExecutivo ? rgb(0.11, 0.19, 0.27) : BLUE_LIGHT;
       const fg = temaExecutivo ? WHITE : TEXT;
       remindersPage.drawRectangle({ x, y: top - cardH, width: cardW, height: cardH, color: bg, borderColor: temaExecutivo ? GRID : GRID, borderWidth: 0.7 });
