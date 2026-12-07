@@ -269,15 +269,19 @@ export async function gerarPdfEscalaMotoristas(data: DadosEscalaMotoristasPdf): 
   const drawPageHeader = (page: PDFPage, rightLabel: string) => {
     if (temaExecutivo) {
       page.drawRectangle({ x: 0, y: 0, width: PAGE_W, height: PAGE_H, color: rgb(0.025, 0.055, 0.09) });
-      page.drawRectangle({ x: MARGIN, y: 778, width: CONTENT_W, height: 48, color: NAVY });
-      page.drawImage(brasao, { x: MARGIN + 14, y: 783, width: 42, height: 38 });
-      page.drawLine({ start: { x: MARGIN + 225, y: 783 }, end: { x: MARGIN + 225, y: 821 }, color: TEAL, thickness: 1.5 });
-      drawText(page, "PREFEITURA DE CAJATI", MARGIN + 65, 808, bold, 9, WHITE);
-      drawText(page, "SECRETARIA MUNICIPAL DE SAÚDE", MARGIN + 65, 795, bold, 7, rgb(0.83, 0.92, 0.95));
-      drawText(page, title, MARGIN + 244, 804, bold, 19, WHITE);
-      page.drawRectangle({ x: MARGIN + 244, y: 782, width: 170, height: 16, color: TEAL });
-      drawCentered(page, "ATENÇÃO BÁSICA", MARGIN + 246, 787, 166, bold, 8, NAVY);
-      drawText(page, rightLabel, PAGE_W - MARGIN - 185, 807, bold, 7.3, WHITE);
+      page.drawRectangle({ x: 0, y: 0, width: PAGE_W, height: 4, color: TEAL });
+      page.drawRectangle({ x: MARGIN, y: 776, width: CONTENT_W, height: 52, color: NAVY });
+      page.drawImage(brasao, { x: MARGIN + 12, y: 782, width: 43, height: 40 });
+      drawText(page, "PREFEITURA DE", MARGIN + 62, 811, bold, 7.2, rgb(0.78, 0.90, 0.94));
+      drawText(page, "CAJATI", MARGIN + 62, 797, bold, 15, WHITE);
+      drawText(page, "Secretaria Municipal de Saúde", MARGIN + 62, 787, regular, 6.1, rgb(0.83, 0.92, 0.95));
+      drawText(page, "Departamento de Gestão em Saúde", MARGIN + 62, 779, regular, 5.5, rgb(0.72, 0.84, 0.90));
+      page.drawLine({ start: { x: MARGIN + 236, y: 782 }, end: { x: MARGIN + 236, y: 822 }, color: TEAL, thickness: 1.2 });
+      drawCentered(page, title, MARGIN + 246, 805, 475, bold, 20, WHITE);
+      page.drawRectangle({ x: MARGIN + 386, y: 780, width: 190, height: 18, color: TEAL });
+      drawCentered(page, "ATENÇÃO BÁSICA", MARGIN + 388, 786, 186, bold, 9, NAVY);
+      page.drawLine({ start: { x: PAGE_W - MARGIN - 198, y: 782 }, end: { x: PAGE_W - MARGIN - 198, y: 822 }, color: TEAL, thickness: 1.2 });
+      drawText(page, rightLabel, PAGE_W - MARGIN - 185, 808, bold, 7.3, WHITE);
       drawText(page, month, PAGE_W - MARGIN - 185, 792, bold, 8.5, TEAL);
     } else {
       page.drawRectangle({ x: 0, y: 0, width: PAGE_W, height: PAGE_H, color: WHITE });
