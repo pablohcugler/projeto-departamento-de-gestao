@@ -1,4 +1,4 @@
-export const VERSAO_SISTEMA = "1.0.44";
+export const VERSAO_SISTEMA = "1.0.45";
 
 export type NotaVersao = {
   versao: string;
@@ -9,6 +9,18 @@ export type NotaVersao = {
 };
 
 export const HISTORICO_ATUALIZACOES: NotaVersao[] = [
+  {
+    versao: "1.0.45",
+    data: "07/12/2026",
+    titulo: "Dois temas visuais para o PDF da escala",
+    descricao: "Permite escolher entre o tema atual e um tema escuro de alto contraste ao gerar ou compartilhar a escala.",
+    itens: [
+      "Adiciona seletor de tema ao lado das ações de PDF.",
+      "Mantém o tema atual como padrão.",
+      "Cria tema escuro com fundo azul-marinho, cartões grafite, textos claros e destaques em turquesa e âmbar.",
+      "Aplica a escolha tanto ao PDF baixado quanto ao PDF compartilhado."
+    ]
+  },
   {
     versao: "1.0.44",
     data: "07/12/2026",
