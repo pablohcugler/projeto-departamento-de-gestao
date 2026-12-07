@@ -1432,11 +1432,23 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
         </div>
         <div className="overflow-x-auto rounded-lg border">
           <table className="w-full min-w-[1160px] border-separate border-spacing-0 text-xs">
-            <thead className={temaPdf === "executivo" ? "bg-slate-800 text-white" : "bg-slate-100 text-slate-950"}>
+            <thead>
               <tr>
-                <th className="w-[200px] px-3 py-3 text-left font-extrabold">MOTORISTA / VEÍCULO</th>
-                <th className={"w-[88px] border-x px-2 py-3 text-center font-extrabold " + (temaPdf === "executivo" ? "border-slate-500" : "border-slate-300")}>PERÍODO</th>
-                {DIAS.map((dia) => <th key={dia.numero} className="min-w-[165px] px-2 py-3 text-center font-extrabold">{dia.nome.toUpperCase()}</th>)}
+                <th
+                  className="w-[200px] px-3 py-3 text-left font-extrabold"
+                  style={{ backgroundColor: temaPdf === "executivo" ? "#1e293b" : "#f1f5f9", color: temaPdf === "executivo" ? "#ffffff" : "#000000", fontWeight: 800 }}
+                >MOTORISTA / VEÍCULO</th>
+                <th
+                  className="w-[88px] border-x px-2 py-3 text-center font-extrabold"
+                  style={{ backgroundColor: temaPdf === "executivo" ? "#1e293b" : "#f1f5f9", color: temaPdf === "executivo" ? "#ffffff" : "#000000", borderColor: temaPdf === "executivo" ? "#64748b" : "#cbd5e1", fontWeight: 800 }}
+                >PERÍODO</th>
+                {DIAS.map((dia) => (
+                  <th
+                    key={dia.numero}
+                    className="min-w-[165px] px-2 py-3 text-center font-extrabold"
+                    style={{ backgroundColor: temaPdf === "executivo" ? "#1e293b" : "#f1f5f9", color: temaPdf === "executivo" ? "#ffffff" : "#000000", fontWeight: 800 }}
+                  >{dia.nome.toUpperCase()}</th>
+                ))}
               </tr>
             </thead>
             <tbody>
