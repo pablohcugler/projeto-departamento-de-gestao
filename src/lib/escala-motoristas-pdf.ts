@@ -562,6 +562,7 @@ export async function gerarPdfEscalaMotoristas(data: DadosEscalaMotoristasPdf): 
   for (let start = 0; start < linhasComplementares.length; start += rowsPerCoveragePage) {
     const rows = linhasComplementares.slice(start, start + rowsPerCoveragePage);
     const coveragePage = pdf.addPage([PAGE_W, PAGE_H]);
+    if (temaEscuro) coveragePage.drawRectangle({ x: 0, y: 0, width: PAGE_W, height: PAGE_H, color: rgb(0.035, 0.065, 0.10) });
     coveragePage.drawRectangle({ x: MARGIN, y: 780, width: CONTENT_W, height: 45, color: NAVY });
     coveragePage.drawRectangle({ x: MARGIN, y: 780, width: 7, height: 45, color: TEAL });
     drawText(coveragePage, "FOLGAS, COBERTURAS E TRANSFERÊNCIAS", MARGIN + 22, 805, bold, 15, WHITE);
@@ -609,7 +610,7 @@ export async function gerarPdfEscalaMotoristas(data: DadosEscalaMotoristasPdf): 
       let cellX = tableX;
       values.forEach((value, columnIndex) => {
         const column = columns[columnIndex]!;
-        drawCell(coveragePage, cellX, rowTop, column.width, rowHeight, index % 2 === 0 ? WHITE : BLUE_LIGHT);
+        drawCell(coveragePage, cellX, rowTop, column.width, rowHeight, index % 2 === 0 ? CARD : BLUE_LIGHT);
         drawParagraph(
           coveragePage,
           value,
@@ -618,7 +619,7 @@ export async function gerarPdfEscalaMotoristas(data: DadosEscalaMotoristasPdf): 
           column.width - 10,
           columnIndex === 0 || columnIndex === 2 ? bold : regular,
           6.5,
-          columnIndex === 5 ? TEXT : NAVY,
+          TEXT,
           7.6,
           3,
         );
