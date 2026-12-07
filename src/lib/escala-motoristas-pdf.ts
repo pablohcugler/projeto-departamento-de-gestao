@@ -353,8 +353,8 @@ export async function gerarPdfEscalaMotoristas(data: DadosEscalaMotoristasPdf): 
     }
   };
 
-  const driverW = 142;
-  const shiftW = 48;
+  const driverW = 190;
+  const shiftW = 58;
   const dayW = (CONTENT_W - driverW - shiftW) / 5;
   const xDriver = MARGIN;
   const xShift = xDriver + driverW;
@@ -604,6 +604,30 @@ export async function gerarPdfEscalaMotoristas(data: DadosEscalaMotoristasPdf): 
     }
     const pageLabel = "PÁGINA " + (pageIndex + 1) + " DE " + totalSchedulePages;
     drawText(page, pageLabel, PAGE_W - MARGIN - regular.widthOfTextAtSize(pageLabel, 7), 18, regular, 6.5, MUTED);
+  }
+
+  // Lembretes operacionais ficam em página própria para manter a primeira página
+  // fiel às matrizes de referência, sem perder informações cadastradas.
+  if (reminders.length) {
+    const remindersPage = pdf.addPage([PAGE_W, PAGE_H]);
+    drawPageHeader(remindersPage, "LEMBRETES OPERACIONAIS");
+    drawText(remindersPage, "LEMBRETES OPERACIONAIS", MARGIN + 4, 735, bold, 13, temaExecutivo ? TEAL : NAVY);
+    const columns = temaExecutivo ? 2 : 3;
+    const gap = 12;
+    const cardW = (CONTENT_W - gap * (columns - 1)) / columns;
+    const cardH = 66;
+    reminders.forEach((reminder, index) => {
+      const col = index % columns;
+      const row = Math.floor(index / columns);
+      const x = MARGIN + col * (cardW + gap);
+      const top = 710 - row * (cardH + 12);
+      const bg = temaExecutivo ? rgb(0.11, 0.19, 0.27) : BLUE_LIGHT;
+      const fg = temaExecutivo ? WHITE : TEXT;
+      remindersPage.drawRectangle({ x, y: top - cardH, width: cardW, height: cardH, color: bg, borderColor: temaExecutivo ? GRID : GRID, borderWidth: 0.7 });
+      remindersPage.drawRectangle({ x, y: top - 5, width: cardW, height: 5, color: TEAL });
+      drawText(remindersPage, reminder.titulo.toLocaleUpperCase("pt-BR"), x + 12, top - 23, bold, 9, temaExecutivo ? TEAL : NAVY);
+      drawParagraph(remindersPage, reminder.texto, x + 12, top - 39, cardW - 24, regular, 8, fg, 10, 3);
+    });
   }
 
   // As folgas são exceções por data. São apresentadas em páginas complementares
