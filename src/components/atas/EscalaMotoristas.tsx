@@ -44,6 +44,8 @@ type FolgaProgramada = {
   tipo: "solicitada" | "abonada";
   inicio: string;
   fim: string;
+  periodo?: "integral" | "meio_periodo";
+  turno_folga?: Turno | null;
   substituto_id: string;
   substituto_nome: string;
   veiculo_motorista: string;
@@ -281,6 +283,8 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
   const [folgaTipo, setFolgaTipo] = useState<"solicitada" | "abonada">("solicitada");
   const [folgaInicio, setFolgaInicio] = useState("");
   const [folgaFim, setFolgaFim] = useState("");
+  const [folgaPeriodo, setFolgaPeriodo] = useState<"integral" | "meio_periodo">("integral");
+  const [folgaTurno, setFolgaTurno] = useState<Turno>("M");
   const [folgaSubstitutoId, setFolgaSubstitutoId] = useState("");
   const [folgaObservacao, setFolgaObservacao] = useState("");
   const [confirmarRiscoFolga, setConfirmarRiscoFolga] = useState(false);
@@ -719,7 +723,7 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
       datas = datasSelecionadas;
       for (const data of datasSelecionadas) {
         const dia = new Date(data + "T12:00:00").getDay();
-        for (const turno of TURNOS) {
+        for (const turno of (turnoSelecionado ? [turnoSelecionado] : TURNOS)) {
           const key = chaveTurno(dia, turno);
           const tarefasOrigem = clonarCelula(origem.turnos[key]);
           if (!celulaTemAtividade(tarefasOrigem)) continue;
@@ -783,12 +787,14 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
     setFolgaTipo("solicitada");
     setFolgaInicio(escalaAtiva?.competencia ? escalaAtiva.competencia + "-01" : "");
     setFolgaFim(escalaAtiva?.competencia ? ultimoDiaCompetencia(escalaAtiva.competencia) : "");
+    setFolgaPeriodo("integral");
+    setFolgaTurno("M");
     setFolgaObservacao("");
     setConfirmarRiscoFolga(false);
     setDialogFolga(true);
   }
 
-  function clonarTarefasDia(motorista: MotoristaEscala, substituto: MotoristaEscala, inicio: string, fim: string): TarefaCobertura[] {
+  function clonarTarefasDia(motorista: MotoristaEscala, substituto: MotoristaEscala, inicio: string, fim: string, turnoSelecionado?: Turno): TarefaCobertura[] {
     const tarefas: TarefaCobertura[] = [];
     const cursor = new Date(inicio + "T12:00:00");
     const limite = new Date(fim + "T12:00:00");
@@ -848,13 +854,23 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
       const motoristaJaEnvolvido = [motoristaDaFolga.id, substitutoDaFolga.id].some((id) =>
         item.motorista_id === id || item.substituto_id === id,
       );
-      return datasSobrepostas && motoristaJaEnvolvido;
+      const periodoExistente = item.periodo ?? "integral";
+      const conflitoDeTurno = folgaPeriodo === "integral"
+        || periodoExistente === "integral"
+        || folgaTurno === (item.turno_folga ?? "M");
+      return datasSobrepostas && motoristaJaEnvolvido && conflitoDeTurno;
     });
     if (conflitoFolgaExistente) {
       toast.error("Um dos motoristas já está envolvido em outra folga ou cobertura nesse intervalo. Verifique os registros existentes.");
       return;
     }
-    const coberturas = clonarTarefasDia(motoristaDaFolga, substitutoDaFolga, folgaInicio, folgaFim);
+    const coberturas = clonarTarefasDia(
+      motoristaDaFolga,
+      substitutoDaFolga,
+      folgaInicio,
+      folgaFim,
+      folgaPeriodo === "meio_periodo" ? folgaTurno : undefined,
+    );
     const registro: FolgaProgramada = {
       id: crypto.randomUUID(),
       motorista_id: motoristaDaFolga.id,
@@ -862,6 +878,8 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
       tipo: folgaTipo,
       inicio: folgaInicio,
       fim: folgaFim,
+      periodo: folgaPeriodo,
+      turno_folga: folgaPeriodo === "meio_periodo" ? folgaTurno : null,
       substituto_id: substitutoDaFolga.id,
       substituto_nome: substitutoDaFolga.nome,
       veiculo_motorista: motoristaDaFolga.veiculo,
@@ -1558,7 +1576,7 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
                 <div>
                   <div className="font-semibold">{folga.motorista_nome} <span className="font-normal text-muted-foreground">→</span> {folga.substituto_nome}</div>
                   <div className="mt-1 text-xs text-muted-foreground">
-                    {folga.tipo === "solicitada" ? "Folga solicitada pelo motorista" : "Folga abonada"} · {dataBR(folga.inicio)} a {dataBR(folga.fim)}
+                    {folga.tipo === "solicitada" ? "Folga solicitada pelo motorista" : "Folga abonada"} · {dataBR(folga.inicio)} a {dataBR(folga.fim)} · {(folga.periodo ?? "integral") === "meio_periodo" ? "Meio período (" + ((folga.turno_folga ?? "M") === "M" ? "manhã" : "tarde") + ")" : "Dia todo"}
                   </div>
                 </div>
                 <Button variant="ghost" size="sm" className="text-destructive" onClick={() => removerFolga(folga.id)}>
@@ -1821,6 +1839,30 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
                 </select>
               </div>
             </div>
+            <div className="space-y-1.5">
+              <Label>Duração da folga</Label>
+              <select
+                className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+                value={folgaPeriodo}
+                onChange={(event) => setFolgaPeriodo(event.target.value as "integral" | "meio_periodo")}
+              >
+                <option value="integral">Dia todo (manhã e tarde)</option>
+                <option value="meio_periodo">Apenas meio período</option>
+              </select>
+            </div>
+            {folgaPeriodo === "meio_periodo" && (
+              <div className="space-y-1.5">
+                <Label>Período da folga</Label>
+                <select
+                  className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+                  value={folgaTurno}
+                  onChange={(event) => setFolgaTurno(event.target.value as Turno)}
+                >
+                  <option value="M">Manhã</option>
+                  <option value="T">Tarde</option>
+                </select>
+              </div>
+            )}
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <Label>Início</Label>
@@ -1853,7 +1895,7 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
             {motoristaDaFolga && substitutoDaFolga && motoristaDaFolga.id !== substitutoDaFolga.id && folgaInicio && folgaFim && folgaFim >= folgaInicio && (
               <div className="rounded-lg border p-3 text-sm">
                 <div className="font-medium">Atividades que serão incluídas no quadro de cobertura</div>
-                <p className="mt-1 text-muted-foreground">{clonarTarefasDia(motoristaDaFolga, substitutoDaFolga, folgaInicio, folgaFim).length} turno(s) com tarefas encontrados no intervalo selecionado.</p>
+                <p className="mt-1 text-muted-foreground">{clonarTarefasDia(motoristaDaFolga, substitutoDaFolga, folgaInicio, folgaFim, folgaPeriodo === "meio_periodo" ? folgaTurno : undefined).length} turno(s) com tarefas encontrados no intervalo selecionado.</p>
               </div>
             )}
           </div>
