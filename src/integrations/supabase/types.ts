@@ -875,6 +875,120 @@ export type Database = {
           },
         ]
       }
+      servidores_ferias: {
+        Row: {
+          ativo: boolean
+          cargo: string | null
+          condutor_id: string | null
+          created_at: string
+          created_by: string | null
+          id: string
+          matricula: string | null
+          motorista: boolean
+          nome: string
+          observacoes: string | null
+          setor_id: string
+          updated_at: string
+        }
+        Insert: {
+          ativo?: boolean
+          cargo?: string | null
+          condutor_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          matricula?: string | null
+          motorista?: boolean
+          nome: string
+          observacoes?: string | null
+          setor_id: string
+          updated_at?: string
+        }
+        Update: {
+          ativo?: boolean
+          cargo?: string | null
+          condutor_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          matricula?: string | null
+          motorista?: boolean
+          nome?: string
+          observacoes?: string | null
+          setor_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "servidores_ferias_condutor_id_fkey"
+            columns: ["condutor_id"]
+            isOneToOne: true
+            referencedRelation: "escala_motoristas_condutores"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "servidores_ferias_setor_id_fkey"
+            columns: ["setor_id"]
+            isOneToOne: false
+            referencedRelation: "setores"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ferias_servidores: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          dias_direito: number
+          dias_gozo: number
+          fim: string
+          id: string
+          inicio: string
+          observacoes: string | null
+          periodo_aquisitivo_fim: string | null
+          periodo_aquisitivo_inicio: string | null
+          servidor_id: string
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          dias_direito?: number
+          fim: string
+          id?: string
+          inicio: string
+          observacoes?: string | null
+          periodo_aquisitivo_fim?: string | null
+          periodo_aquisitivo_inicio?: string | null
+          servidor_id: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          dias_direito?: number
+          fim?: string
+          id?: string
+          inicio?: string
+          observacoes?: string | null
+          periodo_aquisitivo_fim?: string | null
+          periodo_aquisitivo_inicio?: string | null
+          servidor_id?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ferias_servidores_servidor_id_fkey"
+            columns: ["servidor_id"]
+            isOneToOne: false
+            referencedRelation: "servidores_ferias"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       setor_permissoes_modulos: {
         Row: {
           id: string
