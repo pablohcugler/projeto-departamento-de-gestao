@@ -878,6 +878,7 @@ export type Database = {
       gestao_ferias_servidores: {
         Row: {
           cbo: string | null
+          data_admissao: string | null
           periodo_aquisitivo_inicio: string | null
           regime_juridico: string | null
           ultimo_gozo_fim: string | null
@@ -897,6 +898,7 @@ export type Database = {
         }
         Insert: {
           cbo?: string | null
+          data_admissao?: string | null
           periodo_aquisitivo_inicio?: string | null
           regime_juridico?: string | null
           ultimo_gozo_fim?: string | null
@@ -954,8 +956,6 @@ export type Database = {
         Row: {
           adiantamento_13o: boolean
           dias_abono_pecuniario: number
-          periodo_desejado_fim: string
-          periodo_desejado_inicio: string
           created_at: string
           created_by: string | null
           dias_direito: number
@@ -964,7 +964,6 @@ export type Database = {
           id: string
           inicio: string
           observacoes: string | null
-          periodo_aquisitivo_fim: string | null
           periodo_aquisitivo_inicio: string | null
           servidor_id: string
           status: string
@@ -973,8 +972,6 @@ export type Database = {
         Insert: {
           adiantamento_13o?: boolean
           dias_abono_pecuniario?: number
-          periodo_desejado_fim: string
-          periodo_desejado_inicio: string
           created_at?: string
           created_by?: string | null
           dias_direito?: number
@@ -982,7 +979,6 @@ export type Database = {
           id?: string
           inicio: string
           observacoes?: string | null
-          periodo_aquisitivo_fim?: string | null
           periodo_aquisitivo_inicio?: string | null
           servidor_id: string
           status?: string
@@ -991,8 +987,6 @@ export type Database = {
         Update: {
           adiantamento_13o?: boolean
           dias_abono_pecuniario?: number
-          periodo_desejado_fim?: string | null
-          periodo_desejado_inicio?: string | null
           created_at?: string
           created_by?: string | null
           dias_direito?: number
