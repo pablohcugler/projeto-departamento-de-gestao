@@ -58,7 +58,7 @@ CREATE TABLE IF NOT EXISTS public.gestao_ferias_servidores (
   matricula text,
   cargo text,
   cbo text,
-  regime_juridico text NOT NULL CHECK (regime_juridico IN ('CLT', 'Estatutário')),
+  regime_juridico text CHECK (regime_juridico IS NULL OR regime_juridico IN ('CLT', 'Estatutário')),
   setor_id uuid NOT NULL REFERENCES public.setores(id),
   motorista boolean NOT NULL DEFAULT false,
   condutor_id uuid UNIQUE REFERENCES public.escala_motoristas_condutores(id) ON DELETE SET NULL,
@@ -236,7 +236,7 @@ WITH CHECK (
 
 -- Importa condutores já registrados na Escala dos Motoristas.
 INSERT INTO public.gestao_ferias_servidores (nome, cargo, regime_juridico, setor_id, motorista, condutor_id)
-SELECT c.nome, 'Motorista', 'Estatutário', s.id, true, c.id
+SELECT c.nome, 'Motorista', NULL, s.id, true, c.id
 FROM public.escala_motoristas_condutores c
 CROSS JOIN public.setores s
 WHERE lower(trim(s.nome)) = lower('Transporte Sanitário')
