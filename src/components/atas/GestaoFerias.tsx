@@ -297,7 +297,7 @@ export function GestaoFerias({ userId, onVoltar }: { userId: string; onVoltar: (
   }
 
   async function salvarServidor() {
-    if (!nome.trim() || !setorId || !regimeJuridico) return toast.error("Informe nome, lotação e regime jurídico.");
+    if (!nome.trim() || !setorId || !regimeJuridico || !dataAdmissaoServidor) return toast.error("Informe nome, lotação, regime jurídico e data de entrada na Prefeitura.");
     if (transporteSanitario && !motorista) return toast.error("A lotação Transporte Sanitário permite cadastrar somente motoristas.");
     if (ultimoGozoInicio && ultimoGozoFim && ultimoGozoFim < ultimoGozoInicio) return toast.error("O intervalo do último gozo de férias é inválido.");
     setSalvando(true);
