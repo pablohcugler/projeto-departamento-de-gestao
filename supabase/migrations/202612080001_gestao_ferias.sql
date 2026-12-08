@@ -115,15 +115,15 @@ USING (
   public.usuario_ativo(auth.uid())
   AND public.usuario_pode_acessar_modulo('gestao_ferias')
   AND (
-    public.has_role(auth.uid(), 'admin'::public.app_role)
-    OR NOT EXISTS (
-      SELECT 1
-      FROM public.user_profiles up
-      JOIN public.setores s ON s.id = up.setor_id
-      WHERE up.user_id = auth.uid()
-        AND lower(trim(s.nome)) = lower('Transporte Sanitário')
+    (
+      NOT EXISTS (
+        SELECT 1 FROM public.user_profiles up
+        JOIN public.setores s ON s.id = up.setor_id
+        WHERE up.user_id = auth.uid()
+          AND lower(trim(s.nome)) = lower('Transporte Sanitário')
+      )
+      OR motorista = true
     )
-    OR motorista = true
   )
 );
 
@@ -134,8 +134,7 @@ USING (
   public.usuario_ativo(auth.uid())
   AND public.usuario_pode_acessar_modulo('gestao_ferias')
   AND (
-    public.has_role(auth.uid(), 'admin'::public.app_role)
-    OR (
+    (
       NOT EXISTS (
         SELECT 1 FROM public.user_profiles up
         JOIN public.setores s ON s.id = up.setor_id
