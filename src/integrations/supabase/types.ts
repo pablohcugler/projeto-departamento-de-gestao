@@ -875,7 +875,7 @@ export type Database = {
           },
         ]
       }
-      servidores_ferias: {
+      gestao_ferias_servidores: {
         Row: {
           cbo: string | null
           periodo_aquisitivo_inicio: string | null
@@ -950,7 +950,7 @@ export type Database = {
           },
         ]
       }
-      ferias_servidores: {
+      gestao_ferias_registros: {
         Row: {
           adiantamento_13o: boolean
           dias_abono_pecuniario: number
@@ -1016,7 +1016,7 @@ export type Database = {
           },
         ]
       }
-      ferias_regras_regime: {
+      gestao_ferias_regras_regime: {
         Row: {
           dias_alerta_vencimento: number
           dias_abono_maximo: number
