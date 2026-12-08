@@ -22,8 +22,7 @@ INSERT INTO public.setor_permissoes_modulos (setor_id, modulo, permitido)
 SELECT id, 'gestao_ferias', true
 FROM public.setores
 WHERE ativo = true
-ON CONFLICT (setor_id, modulo)
-DO UPDATE SET permitido = true, updated_at = now();
+ON CONFLICT (setor_id, modulo) DO NOTHING;
 
 -- O Transporte Sanitário mantém acesso à escala, mas não recebe acesso
 -- automático aos demais módulos administrativos.
@@ -149,16 +148,13 @@ WITH CHECK (
   public.usuario_ativo(auth.uid())
   AND public.usuario_pode_acessar_modulo('gestao_ferias')
   AND (
-    public.has_role(auth.uid(), 'admin'::public.app_role)
-    OR (
-      NOT EXISTS (
-        SELECT 1 FROM public.user_profiles up
-        JOIN public.setores s ON s.id = up.setor_id
-        WHERE up.user_id = auth.uid()
-          AND lower(trim(s.nome)) = lower('Transporte Sanitário')
-      )
-      OR motorista = true
+    NOT EXISTS (
+      SELECT 1 FROM public.user_profiles up
+      JOIN public.setores s ON s.id = up.setor_id
+      WHERE up.user_id = auth.uid()
+        AND lower(trim(s.nome)) = lower('Transporte Sanitário')
     )
+    OR motorista = true
   )
 );
 
