@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { ImportacaoLoteAtas } from "@/components/atas/ImportacaoLoteAtas";
 import { VERSAO_SISTEMA } from "@/lib/release-notes";
+import { RegrasFeriasAdmin } from "./RegrasFeriasAdmin";
 import { compactarPdfsDoAcervo, resumoEconomiaAcervo, type ProgressoCompactacaoAcervo, type RelatorioCompactacaoAcervo } from "@/lib/pdf-acervo";
 import { formatarTamanhoArquivo } from "@/lib/pdf-compression";
 import { CHAVE_LIMITE_ANEXOS, QUERY_KEY_LIMITE_ANEXOS, LIMITE_ANEXOS_PADRAO_MB, LIMITE_ANEXOS_MIN_MB, LIMITE_ANEXOS_MAX_MB, obterLimiteAnexosMB } from "@/lib/limite-anexos";
@@ -809,6 +810,8 @@ export function Administracao() {
               </div>
             )}
           </section>
+
+          <RegrasFeriasAdmin />
         </div>
       )}
 
