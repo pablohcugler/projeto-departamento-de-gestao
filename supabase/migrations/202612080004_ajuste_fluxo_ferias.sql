@@ -70,20 +70,20 @@ BEGIN
   v_servidor_id := COALESCE(NEW.servidor_id, OLD.servidor_id);
   UPDATE public.gestao_ferias_servidores sf
   SET
-    ultimo_gozo_inicio = (
+    ultimo_gozo_inicio = COALESCE((
       SELECT f.inicio FROM public.gestao_ferias_registros f
       WHERE f.servidor_id = v_servidor_id
         AND f.status = 'Aprovada'
         AND f.fim <= CURRENT_DATE
       ORDER BY f.fim DESC, f.inicio DESC LIMIT 1
-    ),
-    ultimo_gozo_fim = (
+    ), sf.ultimo_gozo_inicio),
+    ultimo_gozo_fim = COALESCE((
       SELECT f.fim FROM public.gestao_ferias_registros f
       WHERE f.servidor_id = v_servidor_id
         AND f.status = 'Aprovada'
         AND f.fim <= CURRENT_DATE
       ORDER BY f.fim DESC, f.inicio DESC LIMIT 1
-    ),
+    ), sf.ultimo_gozo_fim),
     updated_at = now()
   WHERE sf.id = v_servidor_id;
   IF TG_OP = 'DELETE' THEN RETURN OLD; END IF;
@@ -94,15 +94,15 @@ $$;
 -- Atualiza também os servidores com histórico já encerrado.
 UPDATE public.gestao_ferias_servidores sf
 SET
-  ultimo_gozo_inicio = (
+  ultimo_gozo_inicio = COALESCE((
     SELECT f.inicio FROM public.gestao_ferias_registros f
     WHERE f.servidor_id = sf.id AND f.status = 'Aprovada' AND f.fim <= CURRENT_DATE
     ORDER BY f.fim DESC, f.inicio DESC LIMIT 1
-  ),
-  ultimo_gozo_fim = (
+  ), sf.ultimo_gozo_inicio),
+  ultimo_gozo_fim = COALESCE((
     SELECT f.fim FROM public.gestao_ferias_registros f
     WHERE f.servidor_id = sf.id AND f.status = 'Aprovada' AND f.fim <= CURRENT_DATE
     ORDER BY f.fim DESC, f.inicio DESC LIMIT 1
-  );
+  ), sf.ultimo_gozo_fim);
 
 COMMIT;
