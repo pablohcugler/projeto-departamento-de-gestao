@@ -8,7 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
-import { ArrowLeft, CalendarDays, Plus, Search, Users, Pencil, Trash2, AlertTriangle, Download, CalendarClock, FileSpreadsheet } from "lucide-react";
+import { ArrowLeft, CalendarDays, Plus, Search, Users, Pencil, Trash2, AlertTriangle, Download, FileSpreadsheet } from "lucide-react";
 
 type Regime = "CLT" | "Estatutário";
 type Servidor = {
@@ -63,11 +63,6 @@ function somarDias(valor: string, dias: number) {
 }
 function diasEntre(inicio: string, fim: string) {
   return Math.round((dataIsoBR(fim).getTime() - dataIsoBR(inicio).getTime()) / 86400000) + 1;
-}
-function deslocarAno(valor: string) {
-  const [ano, mes, dia] = valor.split("-").map(Number);
-  const limite = new Date(Date.UTC(ano - 1, mes, 0)).getUTCDate();
-  return String(ano - 1) + "-" + String(mes).padStart(2, "0") + "-" + String(Math.min(dia, limite)).padStart(2, "0");
 }
 function mesmoPeriodoAnoAnterior(alvoInicio: string, alvoFim: string, anteriorInicio: string, anteriorFim: string) {
   const inicioAnterior = somarMeses(anteriorInicio, 12);
@@ -185,16 +180,12 @@ export function GestaoFerias({ userId, onVoltar }: { userId: string; onVoltar: (
   const diasProgramados = feriasVisiveis.filter((f) => f.status !== "Cancelada").reduce((total, f) => total + Number(f.dias_gozo || 0), 0);
   const servidorSelecionado = servidores.find((s) => s.id === servidorId) ?? null;
   const regraServidor = servidorSelecionado?.regime_juridico ? regraPorRegime[servidorSelecionado.regime_juridico] : undefined;
-  const dataFimAquisitivoServidor = servidorSelecionado?.periodo_aquisitivo_inicio && servidorSelecionado.regime_juridico
-    ? somarDias(somarMeses(servidorSelecionado.periodo_aquisitivo_inicio, regraPorRegime[servidorSelecionado.regime_juridico]?.meses_periodo_aquisitivo ?? 12), -1)
-    : null;
-
   const alertasAquisitivos = servidores.flatMap((servidor) => {
     if (!servidor.periodo_aquisitivo_inicio || !servidor.regime_juridico) return [];
     const regra = regraPorRegime[servidor.regime_juridico];
     if (!regra) return [];
     const vencimento = somarDias(somarMeses(servidor.periodo_aquisitivo_inicio, regra.meses_periodo_aquisitivo), -1);
-    const faltam = diasEntre(hoje, vencimento);
+    const faltam = Math.round((dataIsoBR(vencimento).getTime() - dataIsoBR(hoje).getTime()) / 86400000);
     if (faltam < 0 || faltam > regra.dias_alerta_vencimento) return [];
     return [{ servidor, vencimento, faltam, alerta: regra.dias_alerta_vencimento }];
   }).sort((a, b) => a.faltam - b.faltam);
@@ -271,7 +262,7 @@ export function GestaoFerias({ userId, onVoltar }: { userId: string; onVoltar: (
 
   async function salvarServidor() {
     if (!nome.trim() || !setorId || !regimeJuridico) return toast.error("Informe nome, lotação e regime jurídico.");
-    if (transporteSanitario && (!motorista || !servidorEditando?.motorista && !motorista)) return toast.error("A lotação Transporte Sanitário permite cadastrar somente motoristas.");
+    if (transporteSanitario && !motorista) return toast.error("A lotação Transporte Sanitário permite cadastrar somente motoristas.");
     if (ultimoGozoInicio && ultimoGozoFim && ultimoGozoFim < ultimoGozoInicio) return toast.error("O intervalo do último gozo de férias é inválido.");
     setSalvando(true);
     try {
