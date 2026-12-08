@@ -116,7 +116,7 @@ export function GestaoFerias({ userId, onVoltar }: { userId: string; onVoltar: (
   const [ultimoGozoFim, setUltimoGozoFim] = useState("");
   const [observacoesServidor, setObservacoesServidor] = useState("");
   const [servidorId, setServidorId] = useState("");
-  const [diasDireito] = useState("30");
+  const diasDireito = "30";
   const [abonoDias, setAbonoDias] = useState("0");
   const [adiantamento13o, setAdiantamento13o] = useState(false);
   const [inicio, setInicio] = useState("");
@@ -206,14 +206,14 @@ export function GestaoFerias({ userId, onVoltar }: { userId: string; onVoltar: (
     return [{ servidor, vencimento: ciclo.fim, faltam, alerta: regra.dias_alerta_vencimento, saldo }];
   }).sort((a, b) => a.faltam - b.faltam);
 
-  const cicloForm = servidorSelecionado
+  const admissaoForm = servidorSelecionado?.data_admissao ?? servidorSelecionado?.periodo_aquisitivo_inicio ?? null;
+  const cicloForm = servidorSelecionado && admissaoForm
     ? calcularCicloAquisitivo(
-        servidorSelecionado.data_admissao ?? servidorSelecionado.periodo_aquisitivo_inicio ?? hoje,
+        admissaoForm,
         inicio || hoje,
         regraServidor?.meses_periodo_aquisitivo ?? 12,
       )
     : null;
-  const admissaoForm = servidorSelecionado?.data_admissao ?? servidorSelecionado?.periodo_aquisitivo_inicio ?? null;
   const registrosCicloForm = cicloForm && servidorSelecionado && admissaoForm
     ? ferias.filter((x) =>
         x.id !== feriasEditando?.id &&
@@ -324,6 +324,7 @@ export function GestaoFerias({ userId, onVoltar }: { userId: string; onVoltar: (
     if (!servidorSelecionado || !inicio || !fim || fim < inicio) return toast.error("Informe servidor e um período de gozo válido.");
     const admissao = servidorSelecionado.data_admissao ?? servidorSelecionado.periodo_aquisitivo_inicio;
     if (!admissao) return toast.error("Cadastre a data de entrada na Prefeitura no cadastro do servidor.");
+    if (!servidorSelecionado.regime_juridico || !regraServidor) return toast.error("Informe o regime jurídico do servidor e configure suas regras no painel do administrador.");
     if (Number(diasDireito) !== 30) return toast.error("O direito anual de férias é fixo em 30 dias.");
     if (avisosConflito.length && !confirmarConflitos) return toast.error("Confirme ciência das coincidências de férias antes de registrar.");
 
@@ -435,7 +436,7 @@ export function GestaoFerias({ userId, onVoltar }: { userId: string; onVoltar: (
 
     {alertasAquisitivos.length > 0 && <section className="space-y-2 rounded-xl border border-amber-400/60 bg-amber-50 p-4 text-amber-950 dark:bg-amber-950/20 dark:text-amber-100">
       <h2 className="flex items-center gap-2 font-semibold"><AlertTriangle className="h-5 w-5" /> Alertas de período aquisitivo</h2>
-      {alertasAquisitivos.map((a) => <div key={a.servidor.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-300/60 bg-white/60 p-3 text-sm dark:bg-black/10"><div><strong>{a.servidor.nome}</strong><div>O período aquisitivo vence em {dataBR(a.vencimento)}.</div></div><Badge variant="outline">{a.faltam === 0 ? "Vence hoje" : a.faltam < 0 ? "Vencido" : "Faltam " + a.faltam + " dias"}</Badge></div>)}
+      {alertasAquisitivos.map((a) => <div key={a.servidor.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-300/60 bg-white/60 p-3 text-sm dark:bg-black/10"><div><strong>{a.servidor.nome}</strong><div>O período aquisitivo vence em {dataBR(a.vencimento)}.</div><div>Saldo não programado: {a.saldo} dia(s).</div></div><Badge variant="outline">{a.faltam === 0 ? "Vence hoje" : a.faltam < 0 ? "Vencido" : "Faltam " + a.faltam + " dias"}</Badge></div>)}
     </section>}
 
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
