@@ -286,7 +286,6 @@ export function GestaoFerias({ userId, onVoltar }: { userId: string; onVoltar: (
     const servidor = servidores.find((s) => s.id === servidorPadraoId);
     setFeriasEditando(item ?? null);
     setServidorId(servidorPadraoId);
-    setDiasDireito("30");
     setAbonoDias(String(item?.dias_abono_pecuniario ?? 0));
     setAdiantamento13o(item?.adiantamento_13o ?? false);
     setInicio(item?.inicio ?? "");
