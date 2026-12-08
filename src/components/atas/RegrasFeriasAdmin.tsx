@@ -38,7 +38,7 @@ export function RegrasFeriasAdmin() {
   const regrasQ = useQuery({
     queryKey: ["ferias-regras-regime"],
     queryFn: async () => {
-      const { data, error } = await supabase.from("ferias_regras_regime").select("*").order("regime_juridico");
+      const { data, error } = await supabase.from("gestao_ferias_regras_regime").select("*").order("regime_juridico");
       if (error) throw error;
       return data as Regra[];
     },
@@ -67,7 +67,7 @@ export function RegrasFeriasAdmin() {
     setSalvando(regime);
     try {
       const { data: usuario } = await supabase.auth.getUser();
-      const { error } = await supabase.from("ferias_regras_regime").upsert({
+      const { error } = await supabase.from("gestao_ferias_regras_regime").upsert({
         ...regra,
         maximo_parcelas: regra.permitir_parcelamento ? regra.maximo_parcelas : 1,
         updated_at: new Date().toISOString(),
