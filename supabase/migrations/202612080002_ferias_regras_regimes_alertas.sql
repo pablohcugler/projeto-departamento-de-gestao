@@ -28,7 +28,7 @@ CREATE TABLE IF NOT EXISTS public.ferias_regras_regime (
   maximo_parcelas integer NOT NULL DEFAULT 1 CHECK (maximo_parcelas BETWEEN 1 AND 12),
   minimo_dias_parcela integer NOT NULL DEFAULT 1 CHECK (minimo_dias_parcela BETWEEN 1 AND 60),
   permitir_abono_pecuniario boolean NOT NULL DEFAULT false,
-  dias_abono_maximo integer NOT NULL DEFAULT 10 CHECK (dias_abono_maximo BETWEEN 0 AND 30),
+  dias_abono_maximo integer NOT NULL DEFAULT 10 CHECK (dias_abono_maximo BETWEEN 0 AND 10),
   permitir_adiantamento_13o boolean NOT NULL DEFAULT false,
   dias_alerta_vencimento integer NOT NULL DEFAULT 60 CHECK (dias_alerta_vencimento BETWEEN 1 AND 365),
   regras_adicionais text,
