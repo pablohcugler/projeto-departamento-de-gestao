@@ -13,7 +13,6 @@ type Regime = "CLT" | "Estatutário";
 type Regra = {
   regime_juridico: Regime;
   meses_periodo_aquisitivo: number;
-  dias_direito_padrao: number;
   permitir_parcelamento: boolean;
   maximo_parcelas: number;
   minimo_dias_parcela: number;
@@ -25,7 +24,7 @@ type Regra = {
 };
 
 const PADRAO: Regra = {
-  regime_juridico: "CLT", meses_periodo_aquisitivo: 12, dias_direito_padrao: 30,
+  regime_juridico: "CLT", meses_periodo_aquisitivo: 12,
   permitir_parcelamento: false, maximo_parcelas: 1, minimo_dias_parcela: 1,
   permitir_abono_pecuniario: false, dias_abono_maximo: 10,
   permitir_adiantamento_13o: false, dias_alerta_vencimento: 60, regras_adicionais: "",
@@ -58,7 +57,6 @@ export function RegrasFeriasAdmin() {
   async function salvar(regime: Regime) {
     const regra = formularios[regime];
     if (regra.meses_periodo_aquisitivo < 1 || regra.meses_periodo_aquisitivo > 36) return toast.error("Informe um prazo aquisitivo entre 1 e 36 meses.");
-    if (regra.dias_direito_padrao < 1 || regra.dias_direito_padrao > 60) return toast.error("Informe os dias de direito entre 1 e 60.");
     if (regra.maximo_parcelas < 1 || regra.maximo_parcelas > 12) return toast.error("Informe o limite de parcelas entre 1 e 12.");
     if (regra.minimo_dias_parcela < 1 || regra.minimo_dias_parcela > 60) return toast.error("Informe o mínimo de dias por parcela entre 1 e 60.");
     if (regra.dias_abono_maximo < 0 || regra.dias_abono_maximo > 10) return toast.error("O limite de abono deve estar entre 0 e 10 dias.");
@@ -69,6 +67,7 @@ export function RegrasFeriasAdmin() {
       const { data: usuario } = await supabase.auth.getUser();
       const { error } = await supabase.from("gestao_ferias_regras_regime").upsert({
         ...regra,
+        dias_direito_padrao: 30,
         maximo_parcelas: regra.permitir_parcelamento ? regra.maximo_parcelas : 1,
         updated_at: new Date().toISOString(),
         updated_by: usuario.user?.id ?? null,
@@ -101,7 +100,7 @@ export function RegrasFeriasAdmin() {
           <div className="flex items-center justify-between gap-2"><h5 className="text-base font-semibold">{regime}</h5><Badge variant="outline">Parâmetros próprios</Badge></div>
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1"><Label>Meses do período aquisitivo</Label><Input type="number" min="1" max="36" value={regra.meses_periodo_aquisitivo} onChange={(e) => alterar(regime, "meses_periodo_aquisitivo", Number(e.target.value))} /></div>
-            <div className="space-y-1"><Label>Dias de direito padrão</Label><Input type="number" min="1" max="60" value={regra.dias_direito_padrao} onChange={(e) => alterar(regime, "dias_direito_padrao", Number(e.target.value))} /></div>
+            <div className="space-y-1"><Label>Direito anual de férias</Label><div className="flex h-10 items-center rounded-md border bg-muted/40 px-3 text-sm font-medium">30 dias (fixo para todos os servidores)</div></div>
             <div className="space-y-1"><Label>Mínimo de dias por parcela</Label><Input type="number" min="1" max="60" value={regra.minimo_dias_parcela} onChange={(e) => alterar(regime, "minimo_dias_parcela", Number(e.target.value))} /></div>
             <div className="space-y-1"><Label>Máximo de parcelas</Label><Input type="number" min="1" max="12" value={regra.maximo_parcelas} disabled={!regra.permitir_parcelamento} onChange={(e) => alterar(regime, "maximo_parcelas", Number(e.target.value))} /></div>
             <div className="space-y-1"><Label>Limite de abono pecuniário (dias)</Label><Input type="number" min="0" max="10" value={regra.dias_abono_maximo} disabled={!regra.permitir_abono_pecuniario} onChange={(e) => alterar(regime, "dias_abono_maximo", Number(e.target.value))} /></div>
