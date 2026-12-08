@@ -14,13 +14,12 @@ type Regime = "CLT" | "Estatutário";
 type Servidor = {
   id: string; nome: string; matricula: string | null; cargo: string | null; cbo: string | null;
   setor_id: string; motorista: boolean; ativo: boolean; observacoes: string | null;
-  regime_juridico: Regime | null; periodo_aquisitivo_inicio: string | null;
+  regime_juridico: Regime | null; data_admissao: string | null; periodo_aquisitivo_inicio: string | null;
   ultimo_gozo_inicio: string | null; ultimo_gozo_fim: string | null;
 };
 type Ferias = {
   id: string; servidor_id: string; periodo_aquisitivo_inicio: string | null;
-  periodo_aquisitivo_fim: string | null; periodo_desejado_inicio: string | null;
-  periodo_desejado_fim: string | null; dias_direito: number; inicio: string;
+  dias_direito: number; inicio: string;
   fim: string; dias_gozo: number; status: string; observacoes: string | null;
   adiantamento_13o: boolean; dias_abono_pecuniario: number;
 };
@@ -33,7 +32,7 @@ type RegraRegime = {
 };
 type Setor = { id: string; nome: string };
 type AvisoConflito = { mensagem: string; tipo: "motoristas" | "cbo" };
-const STATUS = ["Planejada", "Aprovada", "Em andamento", "Concluída", "Cancelada"] as const;
+const STATUS = ["Em análise", "Aprovada"] as const;
 const dataBR = (v: string | null) => v ? new Date(v + "T12:00:00").toLocaleDateString("pt-BR") : "—";
 const hojeISO = () => {
   const agora = new Date();
@@ -60,6 +59,21 @@ function somarDias(valor: string, dias: number) {
   const d = dataIsoBR(valor);
   d.setUTCDate(d.getUTCDate() + dias);
   return dataParaIso(d);
+}
+function aniversarioAdmissao(dataAdmissao: string, ano: number) {
+  const [, mes, dia] = dataAdmissao.split("-").map(Number);
+  const ultimoDia = new Date(Date.UTC(ano, mes, 0)).getUTCDate();
+  return ano + "-" + String(mes).padStart(2, "0") + "-" + String(Math.min(dia, ultimoDia)).padStart(2, "0");
+}
+function calcularCicloAquisitivo(dataAdmissao: string, referencia: string, meses = 12) {
+  let anoInicio = Number(referencia.slice(0, 4));
+  let inicioCiclo = aniversarioAdmissao(dataAdmissao, anoInicio);
+  if (inicioCiclo > referencia) {
+    anoInicio -= 1;
+    inicioCiclo = aniversarioAdmissao(dataAdmissao, anoInicio);
+  }
+  const fimCiclo = somarDias(somarMeses(inicioCiclo, meses), -1);
+  return { inicio: inicioCiclo, fim: fimCiclo };
 }
 function diasEntre(inicio: string, fim: string) {
   return Math.round((dataIsoBR(fim).getTime() - dataIsoBR(inicio).getTime()) / 86400000) + 1;
@@ -97,21 +111,17 @@ export function GestaoFerias({ userId, onVoltar }: { userId: string; onVoltar: (
   const [regimeJuridico, setRegimeJuridico] = useState<Regime | "">("");
   const [setorId, setSetorId] = useState("");
   const [motorista, setMotorista] = useState(false);
-  const [periodoAquisitivoServidor, setPeriodoAquisitivoServidor] = useState("");
+  const [dataAdmissaoServidor, setDataAdmissaoServidor] = useState("");
   const [ultimoGozoInicio, setUltimoGozoInicio] = useState("");
   const [ultimoGozoFim, setUltimoGozoFim] = useState("");
   const [observacoesServidor, setObservacoesServidor] = useState("");
   const [servidorId, setServidorId] = useState("");
-  const [aquisitivoInicio, setAquisitivoInicio] = useState("");
-  const [aquisitivoFim, setAquisitivoFim] = useState("");
-  const [desejadoInicio, setDesejadoInicio] = useState("");
-  const [desejadoFim, setDesejadoFim] = useState("");
-  const [diasDireito, setDiasDireito] = useState("30");
+  const [diasDireito] = useState("30");
   const [abonoDias, setAbonoDias] = useState("0");
   const [adiantamento13o, setAdiantamento13o] = useState(false);
   const [inicio, setInicio] = useState("");
   const [fim, setFim] = useState("");
-  const [status, setStatus] = useState("Planejada");
+  const [status, setStatus] = useState<"Em análise" | "Aprovada">("Em análise");
   const [observacoes, setObservacoes] = useState("");
   const [confirmarConflitos, setConfirmarConflitos] = useState(false);
   const [salvando, setSalvando] = useState(false);
@@ -181,25 +191,31 @@ export function GestaoFerias({ userId, onVoltar }: { userId: string; onVoltar: (
   const servidorSelecionado = servidores.find((s) => s.id === servidorId) ?? null;
   const regraServidor = servidorSelecionado?.regime_juridico ? regraPorRegime[servidorSelecionado.regime_juridico] : undefined;
   const alertasAquisitivos = servidores.flatMap((servidor) => {
-    if (!servidor.periodo_aquisitivo_inicio || !servidor.regime_juridico) return [];
+    const admissao = servidor.data_admissao ?? servidor.periodo_aquisitivo_inicio;
+    if (!admissao || !servidor.regime_juridico) return [];
     const regra = regraPorRegime[servidor.regime_juridico];
     if (!regra) return [];
-    const vencimento = somarDias(somarMeses(servidor.periodo_aquisitivo_inicio, regra.meses_periodo_aquisitivo), -1);
-    const faltam = Math.round((dataIsoBR(vencimento).getTime() - dataIsoBR(hoje).getTime()) / 86400000);
+    const ciclo = calcularCicloAquisitivo(admissao, hoje, regra.meses_periodo_aquisitivo);
+    const faltam = Math.round((dataIsoBR(ciclo.fim).getTime() - dataIsoBR(hoje).getTime()) / 86400000);
     if (faltam < 0 || faltam > regra.dias_alerta_vencimento) return [];
-    return [{ servidor, vencimento, faltam, alerta: regra.dias_alerta_vencimento }];
+    const usados = ferias
+      .filter((f) => f.servidor_id === servidor.id && f.periodo_aquisitivo_inicio === ciclo.inicio && f.status === "Aprovada")
+      .reduce((total, f) => total + Number(f.dias_gozo || 0) + Number(f.dias_abono_pecuniario || 0), 0);
+    const saldo = Math.max(0, 30 - usados);
+    if (saldo === 0) return [];
+    return [{ servidor, vencimento: ciclo.fim, faltam, alerta: regra.dias_alerta_vencimento, saldo }];
   }).sort((a, b) => a.faltam - b.faltam);
 
-  const intervaloAlvoInicio = desejadoInicio || inicio;
-  const intervaloAlvoFim = desejadoFim || fim;
+  const intervaloAlvoInicio = inicio;
+  const intervaloAlvoFim = fim;
   const avisosConflito: AvisoConflito[] = useMemo(() => {
     if (!servidorSelecionado || !intervaloAlvoInicio || !intervaloAlvoFim || intervaloAlvoFim < intervaloAlvoInicio) return [];
     return ferias.flatMap((registro) => {
       if (registro.id === feriasEditando?.id || registro.status === "Cancelada") return [];
       const outro = servidores.find((s) => s.id === registro.servidor_id);
       if (!outro || outro.id === servidorSelecionado.id) return [];
-      const outraInicio = registro.periodo_desejado_inicio || registro.inicio;
-      const outraFim = registro.periodo_desejado_fim || registro.fim;
+      const outraInicio = registro.inicio;
+      const outraFim = registro.fim;
       if (!(intervaloAlvoInicio <= outraFim && intervaloAlvoFim >= outraInicio)) return [];
       if (servidorSelecionado.motorista && outro.motorista) {
         return [{ tipo: "motoristas" as const, mensagem: "Coincidência com férias de outro motorista: " + outro.nome + " (" + dataBR(outraInicio) + " a " + dataBR(outraFim) + ")." }];
@@ -236,7 +252,7 @@ export function GestaoFerias({ userId, onVoltar }: { userId: string; onVoltar: (
     setRegimeJuridico(item?.regime_juridico ?? "");
     setSetorId(item?.setor_id ?? (transporteSanitario ? perfilQ.data?.setor_id ?? "" : setores[0]?.id ?? ""));
     setMotorista(item?.motorista ?? transporteSanitario);
-    setPeriodoAquisitivoServidor(item?.periodo_aquisitivo_inicio ?? "");
+    setDataAdmissaoServidor(item?.data_admissao ?? item?.periodo_aquisitivo_inicio ?? "");
     setUltimoGozoInicio(item?.ultimo_gozo_inicio ?? "");
     setUltimoGozoFim(item?.ultimo_gozo_fim ?? "");
     setObservacoesServidor(item?.observacoes ?? "");
@@ -249,17 +265,12 @@ export function GestaoFerias({ userId, onVoltar }: { userId: string; onVoltar: (
     const regra = servidor?.regime_juridico ? regraPorRegime[servidor.regime_juridico] : undefined;
     setFeriasEditando(item ?? null);
     setServidorId(servidorPadraoId);
-    const aquisInicio = item?.periodo_aquisitivo_inicio ?? servidor?.periodo_aquisitivo_inicio ?? "";
-    setAquisitivoInicio(aquisInicio);
-    setAquisitivoFim(item?.periodo_aquisitivo_fim ?? (aquisInicio ? somarDias(somarMeses(aquisInicio, regra?.meses_periodo_aquisitivo ?? 12), -1) : ""));
-    setDesejadoInicio(item?.periodo_desejado_inicio ?? "");
-    setDesejadoFim(item?.periodo_desejado_fim ?? "");
-    setDiasDireito(String(item?.dias_direito ?? regra?.dias_direito_padrao ?? 30));
+    setDiasDireito("30");
     setAbonoDias(String(item?.dias_abono_pecuniario ?? 0));
     setAdiantamento13o(item?.adiantamento_13o ?? false);
     setInicio(item?.inicio ?? "");
     setFim(item?.fim ?? "");
-    setStatus(item?.status ?? "Planejada");
+    setStatus(item?.status === "Aprovada" ? "Aprovada" : "Em análise");
     setObservacoes(item?.observacoes ?? "");
     setConfirmarConflitos(false);
     setFeriasDialog(true);
@@ -274,7 +285,7 @@ export function GestaoFerias({ userId, onVoltar }: { userId: string; onVoltar: (
       const payload = {
         nome: nome.trim(), matricula: matricula.trim() || null, cargo: cargo.trim() || null,
         cbo: cbo.trim() || null, regime_juridico: regimeJuridico, setor_id: setorId, motorista,
-        periodo_aquisitivo_inicio: periodoAquisitivoServidor || null,
+        data_admissao: dataAdmissaoServidor || null,
         ultimo_gozo_inicio: ultimoGozoInicio || null, ultimo_gozo_fim: ultimoGozoFim || null,
         observacoes: observacoesServidor.trim() || null,
       };
@@ -291,45 +302,57 @@ export function GestaoFerias({ userId, onVoltar }: { userId: string; onVoltar: (
 
   async function salvarFerias() {
     if (!servidorSelecionado || !inicio || !fim || fim < inicio) return toast.error("Informe servidor e um período de gozo válido.");
-    if (!desejadoInicio || !desejadoFim || desejadoFim < desejadoInicio) return toast.error("Informe o período desejado, com início e término válidos.");
-    if (Number(diasDireito) < 1 || Number(diasDireito) > 60) return toast.error("Informe a quantidade de dias de direito.");
-    if (aquisitivoInicio && aquisitivoFim && aquisitivoFim < aquisitivoInicio) return toast.error("O período aquisitivo é inválido.");
+    const admissao = servidorSelecionado.data_admissao ?? servidorSelecionado.periodo_aquisitivo_inicio;
+    if (!admissao) return toast.error("Cadastre a data de entrada na Prefeitura no cadastro do servidor.");
+    if (Number(diasDireito) !== 30) return toast.error("O direito anual de férias é fixo em 30 dias.");
     if (avisosConflito.length && !confirmarConflitos) return toast.error("Confirme ciência das coincidências de férias antes de registrar.");
+
     const regra = regraServidor;
+    const ciclo = calcularCicloAquisitivo(admissao, inicio, regra?.meses_periodo_aquisitivo ?? 12);
     const diasGozo = diasEntre(inicio, fim);
     const diasAbono = Number(abonoDias);
+    if (fim > ciclo.fim) return toast.error("O período de gozo deve terminar até " + dataBR(ciclo.fim) + ", antes do encerramento do ciclo aquisitivo.");
     if (regra) {
-      if (!regra.permitir_parcelamento) {
-        const existentes = ferias.filter((x) => x.id !== feriasEditando?.id && x.servidor_id === servidorSelecionado.id && x.status !== "Cancelada" && x.periodo_aquisitivo_inicio === (aquisitivoInicio || servidorSelecionado.periodo_aquisitivo_inicio));
-        if (existentes.length >= 1) return toast.error("A regra atual do regime não permite parcelar as férias.");
-      } else {
-        const existentes = ferias.filter((x) => x.id !== feriasEditando?.id && x.servidor_id === servidorSelecionado.id && x.status !== "Cancelada" && x.periodo_aquisitivo_inicio === (aquisitivoInicio || servidorSelecionado.periodo_aquisitivo_inicio));
-        if (existentes.length + 1 > regra.maximo_parcelas) return toast.error("O limite de parcelas configurado para este regime foi excedido.");
+      const existentesCiclo = ferias.filter((x) =>
+        x.id !== feriasEditando?.id &&
+        x.servidor_id === servidorSelecionado.id &&
+        x.status === "Aprovada" &&
+        x.periodo_aquisitivo_inicio === ciclo.inicio
+      );
+      if (!regra.permitir_parcelamento && existentesCiclo.length > 0) {
+        return toast.error("A regra atual do regime não permite parcelar as férias.");
+      }
+      if (existentesCiclo.length + 1 > regra.maximo_parcelas) {
+        return toast.error("O limite de parcelas configurado para este regime foi excedido.");
       }
       if (diasGozo < regra.minimo_dias_parcela) return toast.error("O período de gozo é inferior ao mínimo de dias configurado para uma parcela.");
       if (diasAbono > 0 && !regra.permitir_abono_pecuniario) return toast.error("O abono pecuniário não está habilitado para este regime nas regras do administrador.");
       if (diasAbono > regra.dias_abono_maximo) return toast.error("A quantidade de dias de abono supera o limite configurado pelo administrador.");
       if (adiantamento13o && !regra.permitir_adiantamento_13o) return toast.error("A antecipação proporcional do 13º não está habilitada para este regime.");
     }
-    const chaveAquisitiva = aquisitivoInicio || servidorSelecionado.periodo_aquisitivo_inicio;
-    const somatorio = ferias
-      .filter((x) => x.id !== feriasEditando?.id && x.servidor_id === servidorSelecionado.id && x.status !== "Cancelada" && x.periodo_aquisitivo_inicio === chaveAquisitiva)
-      .reduce((total, x) => total + Number(x.dias_gozo || 0) + Number(x.dias_abono_pecuniario || 0), 0);
-    if (somatorio + diasGozo + diasAbono > Number(diasDireito)) return toast.error("A soma dos dias de gozo e abono supera o total de dias de direito do período aquisitivo.");
-    const conflitoMesmoServidor = ferias.some((x) => x.id !== feriasEditando?.id && x.servidor_id === servidorSelecionado.id && x.status !== "Cancelada" && status !== "Cancelada" && inicio <= x.fim && fim >= x.inicio);
-    if (conflitoMesmoServidor) return toast.error("O próprio servidor já possui férias programadas em datas coincidentes.");
-    if (status !== "Cancelada" && !confirmarConflitos && avisoAnoAnterior) {
-      // O histórico do ano anterior é um alerta informativo, não bloqueia o registro.
+    const registrosCiclo = ferias.filter((x) =>
+      x.id !== feriasEditando?.id &&
+      x.servidor_id === servidorSelecionado.id &&
+      x.status === "Aprovada" &&
+      (
+        x.periodo_aquisitivo_inicio === ciclo.inicio ||
+        (x.periodo_aquisitivo_inicio === admissao && x.inicio >= ciclo.inicio && x.inicio <= ciclo.fim)
+      )
+    );
+    const diasUsados = registrosCiclo.reduce((total, x) => total + Number(x.dias_gozo || 0) + Number(x.dias_abono_pecuniario || 0), 0);
+    const saldoAntes = Math.max(0, 30 - diasUsados);
+    if (diasGozo + diasAbono > saldoAntes) {
+      return toast.error("O lançamento ultrapassa o saldo de " + saldoAntes + " dia(s) disponível(is) neste ciclo. O direito total é de 30 dias.");
     }
+    const conflitoMesmoServidor = ferias.some((x) => x.id !== feriasEditando?.id && x.servidor_id === servidorSelecionado.id && x.status === "Aprovada" && inicio <= x.fim && fim >= x.inicio);
+    if (conflitoMesmoServidor) return toast.error("O próprio servidor já possui férias aprovadas em datas coincidentes.");
+
     setSalvando(true);
     try {
       const payload = {
         servidor_id: servidorSelecionado.id,
-        periodo_aquisitivo_inicio: aquisitivoInicio || null,
-        periodo_aquisitivo_fim: aquisitivoFim || null,
-        periodo_desejado_inicio: desejadoInicio,
-        periodo_desejado_fim: desejadoFim,
-        dias_direito: Number(diasDireito),
+        periodo_aquisitivo_inicio: ciclo.inicio,
+        dias_direito: 30,
         dias_abono_pecuniario: diasAbono,
         adiantamento_13o: adiantamento13o,
         inicio, fim, status,
@@ -339,9 +362,6 @@ export function GestaoFerias({ userId, onVoltar }: { userId: string; onVoltar: (
         ? await supabase.from("gestao_ferias_registros").update(payload).eq("id", feriasEditando.id)
         : await supabase.from("gestao_ferias_registros").insert(payload);
       if (error) throw error;
-      if (aquisitivoInicio && aquisitivoInicio !== servidorSelecionado.periodo_aquisitivo_inicio) {
-        await supabase.from("gestao_ferias_servidores").update({ periodo_aquisitivo_inicio: aquisitivoInicio }).eq("id", servidorSelecionado.id);
-      }
       toast.success(feriasEditando ? "Programação atualizada." : "Férias programadas.");
       setFeriasDialog(false);
       await Promise.all([
@@ -416,18 +436,19 @@ export function GestaoFerias({ userId, onVoltar }: { userId: string; onVoltar: (
         </div>
       </div>
       {filtrados.length === 0 ? <div className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">Nenhum servidor cadastrado. Use “Novo servidor” para iniciar o cadastro.</div> : <div className="overflow-x-auto"><table className="w-full min-w-[1100px] text-sm">
-        <thead><tr className="border-b text-left text-muted-foreground"><th className="p-3">Servidor</th><th className="p-3">Lotação</th><th className="p-3">Regime / CBO</th><th className="p-3">Período aquisitivo</th><th className="p-3">Último gozo</th><th className="p-3">Próximo início</th><th className="p-3 text-right">Ações</th></tr></thead>
+        <thead><tr className="border-b text-left text-muted-foreground"><th className="p-3">Servidor</th><th className="p-3">Lotação</th><th className="p-3">Regime / CBO</th><th className="p-3">Data de ingresso</th><th className="p-3">Último gozo</th><th className="p-3">Próximo início</th><th className="p-3 text-right">Ações</th></tr></thead>
         <tbody>{filtrados.map((s) => {
           const registros = feriasVisiveis.filter((f) => f.servidor_id === s.id).sort((a, b) => a.inicio.localeCompare(b.inicio));
           const proxima = registros.find((f) => f.status !== "Cancelada" && f.fim >= hoje);
           const setor = setores.find((x) => x.id === s.setor_id)?.nome ?? "—";
           const regra = s.regime_juridico ? regraPorRegime[s.regime_juridico] : undefined;
-          const vencimento = s.periodo_aquisitivo_inicio && regra ? somarDias(somarMeses(s.periodo_aquisitivo_inicio, regra.meses_periodo_aquisitivo), -1) : null;
+          const admissao = s.data_admissao ?? s.periodo_aquisitivo_inicio;
+          const vencimento = admissao && regra ? calcularCicloAquisitivo(admissao, hoje, regra.meses_periodo_aquisitivo).fim : null;
           return <tr key={s.id} className="border-b last:border-0">
             <td className="p-3"><div className="font-semibold">{s.nome}</div><div className="text-xs text-muted-foreground">{s.cargo ?? (s.motorista ? "Motorista" : "Cargo não informado")} {s.matricula ? "· Matrícula " + s.matricula : ""}</div></td>
             <td className="p-3">{setor}{s.motorista && <Badge className="ml-2" variant="secondary">Motorista</Badge>}</td>
             <td className="p-3">{s.regime_juridico ?? "Não informado"}<div className="text-xs text-muted-foreground">CBO: {s.cbo ?? "—"}</div></td>
-            <td className="p-3">{s.periodo_aquisitivo_inicio ? <>{dataBR(s.periodo_aquisitivo_inicio)}<div className="text-xs text-muted-foreground">Vencimento: {dataBR(vencimento)}</div></> : "—"}</td>
+            <td className="p-3">{admissao ? <>{dataBR(admissao)}<div className="text-xs text-muted-foreground">Ciclo atual até: {dataBR(vencimento)}</div></> : "—"}</td>
             <td className="p-3">{s.ultimo_gozo_inicio ? <>{dataBR(s.ultimo_gozo_inicio)} a {dataBR(s.ultimo_gozo_fim)}</> : "—"}</td>
             <td className="p-3">{proxima ? <div>{dataBR(proxima.inicio)} <span className="text-xs text-muted-foreground">até {dataBR(proxima.fim)}</span><div className="text-xs text-muted-foreground">{proxima.status}</div></div> : "—"}</td>
             <td className="p-3"><div className="flex justify-end gap-1"><Button size="sm" variant="outline" onClick={() => abrirFerias(undefined, s.id)}><CalendarDays className="h-4 w-4" /> Férias</Button><Button size="icon" variant="ghost" onClick={() => abrirServidor(s)} aria-label="Editar servidor"><Pencil className="h-4 w-4" /></Button></div></td>
@@ -443,7 +464,7 @@ export function GestaoFerias({ userId, onVoltar }: { userId: string; onVoltar: (
         return <div key={f.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3">
           <div className="min-w-0"><div className="font-medium">{s?.nome ?? "Servidor"} · {s?.regime_juridico ?? "Regime não informado"}</div>
             <div className="text-sm text-muted-foreground">Gozo: {dataBR(f.inicio)} a {dataBR(f.fim)} · {f.dias_gozo} dia(s)</div>
-            <div className="text-xs text-muted-foreground">Desejado: {dataBR(f.periodo_desejado_inicio)} a {dataBR(f.periodo_desejado_fim)} · 13º proporcional: {f.adiantamento_13o ? "Sim" : "Não"} · Abono: {f.dias_abono_pecuniario || 0} dia(s)</div>
+            <div className="text-xs text-muted-foreground">13º proporcional: {f.adiantamento_13o ? "Sim" : "Não"} · Abono: {f.dias_abono_pecuniario || 0} dia(s)</div>
             {f.observacoes && <div className="mt-1 text-xs text-muted-foreground">{f.observacoes}</div>}
           </div>
           <div className="flex items-center gap-2"><Badge variant={f.status === "Cancelada" ? "destructive" : f.status === "Concluída" ? "secondary" : f.status === "Aprovada" ? "default" : "outline"}>{f.status}</Badge><Button size="icon" variant="ghost" onClick={() => abrirFerias(f)} aria-label="Editar férias"><Pencil className="h-4 w-4" /></Button><Button size="icon" variant="ghost" onClick={() => void excluirFerias(f)} aria-label="Excluir férias"><Trash2 className="h-4 w-4" /></Button></div>
@@ -468,7 +489,7 @@ export function GestaoFerias({ userId, onVoltar }: { userId: string; onVoltar: (
           <div className="space-y-1"><Label>Regime jurídico *</Label><select className="h-10 w-full rounded-md border bg-background px-3 text-sm" value={regimeJuridico} onChange={(e) => setRegimeJuridico(e.target.value as Regime | "")}><option value="">Selecione</option><option value="CLT">CLT</option><option value="Estatutário">Estatutário</option></select></div>
           <div className="space-y-1 sm:col-span-2"><Label>Lotação *</Label><select className="h-10 w-full rounded-md border bg-background px-3 text-sm" value={setorId} onChange={(e) => setSetorId(e.target.value)} disabled={transporteSanitario}>{setores.map((s) => <option key={s.id} value={s.id}>{s.nome}</option>)}</select></div>
           <label className="flex items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" checked={motorista} onChange={(e) => setMotorista(e.target.checked)} disabled={transporteSanitario} /> Motorista</label>
-          <div className="space-y-1"><Label>Início do período aquisitivo</Label><Input type="date" value={periodoAquisitivoServidor} onChange={(e) => setPeriodoAquisitivoServidor(e.target.value)} /></div>
+          <div className="space-y-1"><Label>Data de entrada na Prefeitura *</Label><Input type="date" value={dataAdmissaoServidor} onChange={(e) => setDataAdmissaoServidor(e.target.value)} /></div>
           <div className="space-y-1"><Label>Último gozo - início</Label><Input type="date" value={ultimoGozoInicio} onChange={(e) => setUltimoGozoInicio(e.target.value)} /></div>
           <div className="space-y-1"><Label>Último gozo - término</Label><Input type="date" value={ultimoGozoFim} onChange={(e) => setUltimoGozoFim(e.target.value)} /></div>
           <div className="space-y-1 sm:col-span-2"><Label>Observações</Label><Textarea value={observacoesServidor} onChange={(e) => setObservacoesServidor(e.target.value)} /></div>
@@ -481,15 +502,13 @@ export function GestaoFerias({ userId, onVoltar }: { userId: string; onVoltar: (
       <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-3xl"><DialogHeader><DialogTitle>{feriasEditando ? "Editar programação de férias" : "Programar férias"}</DialogTitle></DialogHeader>
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="space-y-1 sm:col-span-2"><Label>Servidor</Label><select className="h-10 w-full rounded-md border bg-background px-3 text-sm" value={servidorId} onChange={(e) => { setServidorId(e.target.value); const s = servidores.find((x) => x.id === e.target.value); const regra = s?.regime_juridico ? regraPorRegime[s.regime_juridico] : undefined; setAquisitivoInicio(s?.periodo_aquisitivo_inicio ?? ""); setAquisitivoFim(s?.periodo_aquisitivo_inicio ? somarDias(somarMeses(s.periodo_aquisitivo_inicio, regra?.meses_periodo_aquisitivo ?? 12), -1) : ""); setDiasDireito(String(regra?.dias_direito_padrao ?? 30)); setAdiantamento13o(false); setAbonoDias("0"); setConfirmarConflitos(false); }}>{servidores.map((s) => <option key={s.id} value={s.id}>{s.nome}</option>)}</select></div>
-          <div className="space-y-1"><Label>Início do período aquisitivo</Label><Input type="date" value={aquisitivoInicio} onChange={(e) => { setAquisitivoInicio(e.target.value); const meses = regraServidor?.meses_periodo_aquisitivo ?? 12; setAquisitivoFim(e.target.value ? somarDias(somarMeses(e.target.value, meses), -1) : ""); }} /></div>
-          <div className="space-y-1"><Label>Fim do período aquisitivo</Label><Input type="date" value={aquisitivoFim} onChange={(e) => setAquisitivoFim(e.target.value)} /></div>
+          <div className="space-y-1"><Label>Data de entrada na Prefeitura</Label><div className="flex h-10 items-center rounded-md border bg-muted/40 px-3 text-sm text-muted-foreground">{dataBR(servidorSelecionado?.data_admissao ?? servidorSelecionado?.periodo_aquisitivo_inicio ?? null)}</div></div>
           <div className="rounded-md bg-muted/40 p-3 text-sm sm:col-span-2"><div className="font-medium">Regime: {servidorSelecionado?.regime_juridico ?? "Não informado"}</div><div className="text-xs text-muted-foreground">{regraServidor ? "Direito padrão: " + regraServidor.dias_direito_padrao + " dias · Parcelamento: " + (regraServidor.permitir_parcelamento ? "permitido até " + regraServidor.maximo_parcelas + " períodos" : "não permitido") + " · Abono: " + (regraServidor.permitir_abono_pecuniario ? "até " + regraServidor.dias_abono_maximo + " dias" : "não habilitado") : "As regras deste regime ainda não foram configuradas no painel do administrador."}</div></div>
-          <div className="space-y-1"><Label>Período desejado - início *</Label><Input type="date" value={desejadoInicio} onChange={(e) => { setDesejadoInicio(e.target.value); setConfirmarConflitos(false); }} /></div>
-          <div className="space-y-1"><Label>Período desejado - término *</Label><Input type="date" value={desejadoFim} onChange={(e) => { setDesejadoFim(e.target.value); setConfirmarConflitos(false); }} /></div>
+          
           <div className="space-y-1"><Label>Período de gozo - início *</Label><Input type="date" value={inicio} onChange={(e) => { setInicio(e.target.value); setConfirmarConflitos(false); }} /></div>
           <div className="space-y-1"><Label>Período de gozo - término *</Label><Input type="date" value={fim} onChange={(e) => { setFim(e.target.value); setConfirmarConflitos(false); }} /></div>
-          <div className="space-y-1"><Label>Dias de direito</Label><Input type="number" min="1" max="60" value={diasDireito} onChange={(e) => setDiasDireito(e.target.value)} /></div>
-          <div className="space-y-1"><Label>Situação</Label><select className="h-10 w-full rounded-md border bg-background px-3 text-sm" value={status} onChange={(e) => setStatus(e.target.value)}>{STATUS.map((v) => <option key={v}>{v}</option>)}</select></div>
+          <div className="space-y-1"><Label>Direito anual de férias</Label><div className="flex h-10 items-center rounded-md border bg-muted/40 px-3 text-sm font-medium">30 dias</div></div>
+          <div className="space-y-1"><Label>Situação</Label><select className="h-10 w-full rounded-md border bg-background px-3 text-sm" value={status} onChange={(e) => setStatus(e.target.value as "Em análise" | "Aprovada")}>{STATUS.map((v) => <option key={v}>{v}</option>)}</select></div>
           <div className="space-y-1"><Label>Dias de abono pecuniário</Label><Input type="number" min="0" max={regraServidor?.dias_abono_maximo ?? 10} value={abonoDias} onChange={(e) => setAbonoDias(e.target.value)} disabled={!regraServidor?.permitir_abono_pecuniario} /><p className="text-xs text-muted-foreground">{regraServidor?.permitir_abono_pecuniario ? "Limite configurado: " + regraServidor.dias_abono_maximo + " dia(s)." : "Abono não habilitado nas regras do regime."}</p></div>
           <div className="space-y-1"><Label>13º proporcional</Label><select className="h-10 w-full rounded-md border bg-background px-3 text-sm" value={adiantamento13o ? "sim" : "nao"} onChange={(e) => setAdiantamento13o(e.target.value === "sim")} disabled={!regraServidor?.permitir_adiantamento_13o}><option value="nao">Não</option><option value="sim">Sim</option></select><p className="text-xs text-muted-foreground">{regraServidor?.permitir_adiantamento_13o ? "Confirme se deseja solicitar a antecipação proporcional do 13º." : "Opção não habilitada para este regime nas regras administrativas."}</p></div>
           <div className="space-y-1 sm:col-span-2"><Label>Observações</Label><Textarea value={observacoes} onChange={(e) => setObservacoes(e.target.value)} /></div>
