@@ -199,7 +199,10 @@ export function GestaoFerias({ userId, onVoltar }: { userId: string; onVoltar: (
     const faltam = Math.round((dataIsoBR(ciclo.fim).getTime() - dataIsoBR(hoje).getTime()) / 86400000);
     if (faltam < 0 || faltam > regra.dias_alerta_vencimento) return [];
     const usados = ferias
-      .filter((f) => f.servidor_id === servidor.id && f.periodo_aquisitivo_inicio === ciclo.inicio)
+      .filter((f) => f.servidor_id === servidor.id && (
+        f.periodo_aquisitivo_inicio === ciclo.inicio ||
+        (f.periodo_aquisitivo_inicio === admissao && f.inicio >= ciclo.inicio && f.inicio <= ciclo.fim)
+      ))
       .reduce((total, f) => total + Number(f.dias_gozo || 0) + Number(f.dias_abono_pecuniario || 0), 0);
     const saldo = Math.max(0, 30 - usados);
     if (saldo === 0) return [];
@@ -283,7 +286,6 @@ export function GestaoFerias({ userId, onVoltar }: { userId: string; onVoltar: (
 
   function abrirFerias(item?: Ferias, servidorPadrao?: string) {
     const servidorPadraoId = item?.servidor_id ?? servidorPadrao ?? servidores[0]?.id ?? "";
-    const servidor = servidores.find((s) => s.id === servidorPadraoId);
     setFeriasEditando(item ?? null);
     setServidorId(servidorPadraoId);
     setAbonoDias(String(item?.dias_abono_pecuniario ?? 0));
@@ -528,11 +530,13 @@ export function GestaoFerias({ userId, onVoltar }: { userId: string; onVoltar: (
           <div className="space-y-1"><Label>Período de gozo - término *</Label><Input type="date" value={fim} onChange={(e) => { setFim(e.target.value); setConfirmarConflitos(false); }} /></div>
           <div className="space-y-1"><Label>Direito anual de férias</Label><div className="flex h-10 items-center rounded-md border bg-muted/40 px-3 text-sm font-medium">30 dias</div></div>
           <div className="rounded-lg border bg-muted/30 p-3 text-sm sm:col-span-2">
-            <div className="font-medium">Saldo deste período aquisitivo: {saldoAntesLancamento} de 30 dias disponíveis</div>
-            {diasGozoForm > 0 && saldoDepoisLancamento > 0 && <p className="mt-1 text-amber-800 dark:text-amber-300">Após este gozo, ainda restarão {saldoDepoisLancamento} dia(s) de férias. Esse saldo deverá ser usufruído até {dataBR(cicloForm?.fim ?? null)}, antes do encerramento do período aquisitivo.</p>}
-            {diasGozoForm > 0 && saldoDepoisLancamento === 0 && <p className="mt-1 text-emerald-700 dark:text-emerald-300">Este lançamento utilizará todo o saldo de 30 dias do período aquisitivo.</p>}
-            {diasGozoForm > 0 && saldoDepoisLancamento < 0 && <p className="mt-1 text-destructive">O período informado ultrapassa o saldo disponível em {Math.abs(saldoDepoisLancamento)} dia(s).</p>}
-            {fim && cicloForm && fim > cicloForm.fim && <p className="mt-1 font-medium text-destructive">O término informado ultrapassa o limite do ciclo aquisitivo: {dataBR(cicloForm.fim)}.</p>}
+            {admissaoForm && cicloForm ? <>
+              <div className="font-medium">Saldo deste período aquisitivo: {saldoAntesLancamento} de 30 dias disponíveis</div>
+              {diasGozoForm > 0 && saldoDepoisLancamento > 0 && <p className="mt-1 text-amber-800 dark:text-amber-300">Após este gozo, ainda restarão {saldoDepoisLancamento} dia(s) de férias. Esse saldo deverá ser usufruído até {dataBR(cicloForm.fim)}, antes do encerramento do período aquisitivo.</p>}
+              {diasGozoForm > 0 && saldoDepoisLancamento === 0 && <p className="mt-1 text-emerald-700 dark:text-emerald-300">Este lançamento utilizará todo o saldo de 30 dias do período aquisitivo.</p>}
+              {diasGozoForm > 0 && saldoDepoisLancamento < 0 && <p className="mt-1 text-destructive">O período informado ultrapassa o saldo disponível em {Math.abs(saldoDepoisLancamento)} dia(s).</p>}
+              {fim && fim > cicloForm.fim && <p className="mt-1 font-medium text-destructive">O término informado ultrapassa o limite do ciclo aquisitivo: {dataBR(cicloForm.fim)}.</p>}
+            </> : <p className="text-amber-800 dark:text-amber-300">Cadastre a data de entrada na Prefeitura no cadastro do servidor para calcular o saldo e o prazo do período aquisitivo.</p>}
           </div>
           <div className="space-y-1"><Label>Situação</Label><select className="h-10 w-full rounded-md border bg-background px-3 text-sm" value={status} onChange={(e) => setStatus(e.target.value as "Em análise" | "Aprovada")}>{STATUS.map((v) => <option key={v}>{v}</option>)}</select></div>
           <div className="space-y-1"><Label>Dias de abono pecuniário</Label><Input type="number" min="0" max={regraServidor?.dias_abono_maximo ?? 10} value={abonoDias} onChange={(e) => setAbonoDias(e.target.value)} disabled={!regraServidor?.permitir_abono_pecuniario} /><p className="text-xs text-muted-foreground">{regraServidor?.permitir_abono_pecuniario ? "Limite configurado: " + regraServidor.dias_abono_maximo + " dia(s)." : "Abono não habilitado nas regras do regime."}</p></div>
