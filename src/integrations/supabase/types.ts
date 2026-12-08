@@ -935,14 +935,14 @@ export type Database = {
         }
         Relationships: [
           {
-            foreignKeyName: "servidores_ferias_condutor_id_fkey"
+            foreignKeyName: "gestao_ferias_servidores_condutor_id_fkey"
             columns: ["condutor_id"]
             isOneToOne: true
             referencedRelation: "escala_motoristas_condutores"
             referencedColumns: ["id"]
           },
           {
-            foreignKeyName: "servidores_ferias_setor_id_fkey"
+            foreignKeyName: "gestao_ferias_servidores_setor_id_fkey"
             columns: ["setor_id"]
             isOneToOne: false
             referencedRelation: "setores"
@@ -1008,7 +1008,7 @@ export type Database = {
         }
         Relationships: [
           {
-            foreignKeyName: "ferias_servidores_servidor_id_fkey"
+            foreignKeyName: "gestao_ferias_registros_servidor_id_fkey"
             columns: ["servidor_id"]
             isOneToOne: false
             referencedRelation: "servidores_ferias"
