@@ -36,6 +36,8 @@ export type FolgaEscalaPdf = {
   tipo: "solicitada" | "abonada";
   inicio: string;
   fim: string;
+  periodo?: "integral" | "meio_periodo";
+  turno_folga?: "M" | "T" | null;
   substituto_nome: string;
   veiculo_motorista: string;
   veiculo_substituto: string;
@@ -810,7 +812,9 @@ export async function gerarPdfEscalaMotoristas(data: DadosEscalaMotoristasPdf): 
     if (!folga.coberturas.length) {
       return [{
         data: dataBR(folga.inicio) + " a " + dataBR(folga.fim),
-        turno: "—",
+        turno: (folga.periodo ?? "integral") === "meio_periodo"
+          ? (folga.turno_folga ?? "M") === "M" ? "MANHÃ" : "TARDE"
+          : "DIA TODO",
         tipo: folga.tipo === "solicitada" ? "SOLICITADA" : "ABONADA",
         motorista: folga.motorista_nome,
         substituto: folga.substituto_nome,
