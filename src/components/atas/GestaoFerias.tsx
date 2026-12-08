@@ -199,7 +199,7 @@ export function GestaoFerias({ userId, onVoltar }: { userId: string; onVoltar: (
     const faltam = Math.round((dataIsoBR(ciclo.fim).getTime() - dataIsoBR(hoje).getTime()) / 86400000);
     if (faltam < 0 || faltam > regra.dias_alerta_vencimento) return [];
     const usados = ferias
-      .filter((f) => f.servidor_id === servidor.id && f.periodo_aquisitivo_inicio === ciclo.inicio && f.status !== "Cancelada")
+      .filter((f) => f.servidor_id === servidor.id && f.periodo_aquisitivo_inicio === ciclo.inicio)
       .reduce((total, f) => total + Number(f.dias_gozo || 0) + Number(f.dias_abono_pecuniario || 0), 0);
     const saldo = Math.max(0, 30 - usados);
     if (saldo === 0) return [];
@@ -260,7 +260,6 @@ export function GestaoFerias({ userId, onVoltar }: { userId: string; onVoltar: (
     const anterior = ferias.find((item) =>
       item.servidor_id === servidorSelecionado.id &&
       item.id !== feriasEditando?.id &&
-      true &&
       mesmoPeriodoAnoAnterior(intervaloAlvoInicio, intervaloAlvoFim, item.inicio, item.fim)
     );
     return anterior ? "Atenção: " + servidorSelecionado.nome + " já usufruiu férias em período coincidente no ano anterior (" + dataBR(anterior.inicio) + " a " + dataBR(anterior.fim) + ")." : null;
@@ -523,7 +522,7 @@ export function GestaoFerias({ userId, onVoltar }: { userId: string; onVoltar: (
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="space-y-1 sm:col-span-2"><Label>Servidor</Label><select className="h-10 w-full rounded-md border bg-background px-3 text-sm" value={servidorId} onChange={(e) => { setServidorId(e.target.value); setAdiantamento13o(false); setAbonoDias("0"); setConfirmarConflitos(false); }}>{servidores.map((s) => <option key={s.id} value={s.id}>{s.nome}</option>)}</select></div>
           <div className="space-y-1"><Label>Data de entrada na Prefeitura</Label><div className="flex h-10 items-center rounded-md border bg-muted/40 px-3 text-sm text-muted-foreground">{dataBR(servidorSelecionado?.data_admissao ?? servidorSelecionado?.periodo_aquisitivo_inicio ?? null)}</div></div>
-          <div className="rounded-md bg-muted/40 p-3 text-sm sm:col-span-2"><div className="font-medium">Regime: {servidorSelecionado?.regime_juridico ?? "Não informado"}</div><div className="text-xs text-muted-foreground">{regraServidor ? "Direito padrão: " + regraServidor.dias_direito_padrao + " dias · Parcelamento: " + (regraServidor.permitir_parcelamento ? "permitido até " + regraServidor.maximo_parcelas + " períodos" : "não permitido") + " · Abono: " + (regraServidor.permitir_abono_pecuniario ? "até " + regraServidor.dias_abono_maximo + " dias" : "não habilitado") : "As regras deste regime ainda não foram configuradas no painel do administrador."}</div></div>
+          <div className="rounded-md bg-muted/40 p-3 text-sm sm:col-span-2"><div className="font-medium">Regime: {servidorSelecionado?.regime_juridico ?? "Não informado"} · Direito anual: 30 dias</div><div className="text-xs text-muted-foreground">{regraServidor ? "Parcelamento: " + (regraServidor.permitir_parcelamento ? "permitido até " + regraServidor.maximo_parcelas + " períodos" : "não permitido") + " · Abono: " + (regraServidor.permitir_abono_pecuniario ? "até " + regraServidor.dias_abono_maximo + " dias" : "não habilitado") : "As regras deste regime ainda não foram configuradas no painel do administrador."}</div></div>
           
           <div className="space-y-1"><Label>Período de gozo - início *</Label><Input type="date" value={inicio} onChange={(e) => { setInicio(e.target.value); setConfirmarConflitos(false); }} /></div>
           <div className="space-y-1"><Label>Período de gozo - término *</Label><Input type="date" value={fim} onChange={(e) => { setFim(e.target.value); setConfirmarConflitos(false); }} /></div>
