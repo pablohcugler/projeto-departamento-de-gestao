@@ -27,7 +27,11 @@ ALTER TABLE public.gestao_ferias_registros
   ADD CONSTRAINT gestao_ferias_registros_dias_direito_check
   CHECK (dias_direito = 30);
 
--- Mantém apenas Em análise e Aprovada.
+-- Mantém apenas Em análise e Aprovada. Remove primeiro a restrição antiga,
+-- pois ela não conhece o novo rótulo "Em análise".
+ALTER TABLE public.gestao_ferias_registros
+  DROP CONSTRAINT IF EXISTS gestao_ferias_registros_status_check;
+
 UPDATE public.gestao_ferias_registros
 SET status = CASE
   WHEN status = 'Aprovada' THEN 'Aprovada'
@@ -36,7 +40,7 @@ END
 WHERE status NOT IN ('Em análise', 'Aprovada');
 
 ALTER TABLE public.gestao_ferias_registros
-  DROP CONSTRAINT IF EXISTS gestao_ferias_registros_status_check;
+  ALTER COLUMN status SET DEFAULT 'Em análise';
 ALTER TABLE public.gestao_ferias_registros
   ADD CONSTRAINT gestao_ferias_registros_status_check
   CHECK (status IN ('Em análise', 'Aprovada'));
