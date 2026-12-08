@@ -154,7 +154,7 @@ export function GestaoFerias({ userId, onVoltar }: { userId: string; onVoltar: (
   const regrasQ = useQuery({
     queryKey: ["ferias-regras-regime"],
     queryFn: async () => {
-      const { data, error } = await supabase.from("ferias_regras_regime").select("*");
+      const { data, error } = await supabase.from("gestao_ferias_regras_regime").select("*");
       if (error) throw error;
       return data as RegraRegime[];
     },
