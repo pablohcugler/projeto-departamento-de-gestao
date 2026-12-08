@@ -138,7 +138,7 @@ export function GestaoFerias({ userId, onVoltar }: { userId: string; onVoltar: (
   const servidoresQ = useQuery({
     queryKey: ["ferias-servidores"],
     queryFn: async () => {
-      const { data, error } = await supabase.from("servidores_ferias").select("*").eq("ativo", true).order("nome");
+      const { data, error } = await supabase.from("gestao_ferias_servidores").select("*").eq("ativo", true).order("nome");
       if (error) throw error;
       return data as Servidor[];
     },
@@ -146,7 +146,7 @@ export function GestaoFerias({ userId, onVoltar }: { userId: string; onVoltar: (
   const feriasQ = useQuery({
     queryKey: ["ferias-registros"],
     queryFn: async () => {
-      const { data, error } = await supabase.from("ferias_servidores").select("*").order("inicio", { ascending: false });
+      const { data, error } = await supabase.from("gestao_ferias_registros").select("*").order("inicio", { ascending: false });
       if (error) throw error;
       return data as Ferias[];
     },
@@ -279,8 +279,8 @@ export function GestaoFerias({ userId, onVoltar }: { userId: string; onVoltar: (
         observacoes: observacoesServidor.trim() || null,
       };
       const { error } = servidorEditando
-        ? await supabase.from("servidores_ferias").update(payload).eq("id", servidorEditando.id)
-        : await supabase.from("servidores_ferias").insert(payload);
+        ? await supabase.from("gestao_ferias_servidores").update(payload).eq("id", servidorEditando.id)
+        : await supabase.from("gestao_ferias_servidores").insert(payload);
       if (error) throw error;
       toast.success(servidorEditando ? "Cadastro atualizado." : "Servidor cadastrado.");
       setServidorDialog(false);
@@ -336,11 +336,11 @@ export function GestaoFerias({ userId, onVoltar }: { userId: string; onVoltar: (
         observacoes: observacoes.trim() || null,
       };
       const { error } = feriasEditando
-        ? await supabase.from("ferias_servidores").update(payload).eq("id", feriasEditando.id)
-        : await supabase.from("ferias_servidores").insert(payload);
+        ? await supabase.from("gestao_ferias_registros").update(payload).eq("id", feriasEditando.id)
+        : await supabase.from("gestao_ferias_registros").insert(payload);
       if (error) throw error;
       if (aquisitivoInicio && aquisitivoInicio !== servidorSelecionado.periodo_aquisitivo_inicio) {
-        await supabase.from("servidores_ferias").update({ periodo_aquisitivo_inicio: aquisitivoInicio }).eq("id", servidorSelecionado.id);
+        await supabase.from("gestao_ferias_servidores").update({ periodo_aquisitivo_inicio: aquisitivoInicio }).eq("id", servidorSelecionado.id);
       }
       toast.success(feriasEditando ? "Programação atualizada." : "Férias programadas.");
       setFeriasDialog(false);
@@ -354,7 +354,7 @@ export function GestaoFerias({ userId, onVoltar }: { userId: string; onVoltar: (
 
   async function excluirFerias(item: Ferias) {
     if (!window.confirm("Excluir esta programação de férias?")) return;
-    const { error } = await supabase.from("ferias_servidores").delete().eq("id", item.id);
+    const { error } = await supabase.from("gestao_ferias_registros").delete().eq("id", item.id);
     if (error) return toast.error(error.message);
     await qc.invalidateQueries({ queryKey: ["ferias-registros"] });
     await qc.invalidateQueries({ queryKey: ["ferias-servidores"] });
