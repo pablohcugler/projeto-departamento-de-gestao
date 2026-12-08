@@ -877,6 +877,11 @@ export type Database = {
       }
       servidores_ferias: {
         Row: {
+          cbo: string | null
+          periodo_aquisitivo_inicio: string | null
+          regime_juridico: string | null
+          ultimo_gozo_fim: string | null
+          ultimo_gozo_inicio: string | null
           ativo: boolean
           cargo: string | null
           condutor_id: string | null
@@ -891,6 +896,11 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          cbo?: string | null
+          periodo_aquisitivo_inicio?: string | null
+          regime_juridico?: string | null
+          ultimo_gozo_fim?: string | null
+          ultimo_gozo_inicio?: string | null
           ativo?: boolean
           cargo?: string | null
           condutor_id?: string | null
@@ -905,6 +915,11 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          cbo?: string | null
+          periodo_aquisitivo_inicio?: string | null
+          regime_juridico?: string | null
+          ultimo_gozo_fim?: string | null
+          ultimo_gozo_inicio?: string | null
           ativo?: boolean
           cargo?: string | null
           condutor_id?: string | null
@@ -937,6 +952,10 @@ export type Database = {
       }
       ferias_servidores: {
         Row: {
+          adiantamento_13o: boolean
+          dias_abono_pecuniario: number
+          periodo_desejado_fim: string | null
+          periodo_desejado_inicio: string | null
           created_at: string
           created_by: string | null
           dias_direito: number
@@ -952,6 +971,10 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          adiantamento_13o?: boolean
+          dias_abono_pecuniario?: number
+          periodo_desejado_fim?: string | null
+          periodo_desejado_inicio?: string | null
           created_at?: string
           created_by?: string | null
           dias_direito?: number
@@ -966,6 +989,10 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          adiantamento_13o?: boolean
+          dias_abono_pecuniario?: number
+          periodo_desejado_fim?: string | null
+          periodo_desejado_inicio?: string | null
           created_at?: string
           created_by?: string | null
           dias_direito?: number
@@ -988,6 +1015,54 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      ferias_regras_regime: {
+        Row: {
+          dias_alerta_vencimento: number
+          dias_abono_maximo: number
+          dias_direito_padrao: number
+          maximo_parcelas: number
+          meses_periodo_aquisitivo: number
+          minimo_dias_parcela: number
+          permitir_abono_pecuniario: boolean
+          permitir_adiantamento_13o: boolean
+          permitir_parcelamento: boolean
+          regime_juridico: string
+          regras_adicionais: string | null
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          dias_alerta_vencimento?: number
+          dias_abono_maximo?: number
+          dias_direito_padrao?: number
+          maximo_parcelas?: number
+          meses_periodo_aquisitivo?: number
+          minimo_dias_parcela?: number
+          permitir_abono_pecuniario?: boolean
+          permitir_adiantamento_13o?: boolean
+          permitir_parcelamento?: boolean
+          regime_juridico: string
+          regras_adicionais?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          dias_alerta_vencimento?: number
+          dias_abono_maximo?: number
+          dias_direito_padrao?: number
+          maximo_parcelas?: number
+          meses_periodo_aquisitivo?: number
+          minimo_dias_parcela?: number
+          permitir_abono_pecuniario?: boolean
+          permitir_adiantamento_13o?: boolean
+          permitir_parcelamento?: boolean
+          regime_juridico?: string
+          regras_adicionais?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
       }
       setor_permissoes_modulos: {
         Row: {
