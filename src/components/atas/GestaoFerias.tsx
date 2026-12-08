@@ -8,7 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
-import { ArrowLeft, CalendarDays, Plus, Search, Users, Clock3, CheckCircle2, AlertTriangle, Pencil, Trash2 } from "lucide-react";
+import { ArrowLeft, CalendarDays, Plus, Search, Users, Pencil, Trash2 } from "lucide-react";
 
 type Servidor = {
   id: string; nome: string; matricula: string | null; cargo: string | null;
