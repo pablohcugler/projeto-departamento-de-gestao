@@ -213,6 +213,11 @@ export function GestaoFerias({ userId, onVoltar }: { userId: string; onVoltar: (
 
   const avisoAnoAnterior = useMemo(() => {
     if (!servidorSelecionado || !intervaloAlvoInicio || !intervaloAlvoFim) return null;
+    const inicioUltimoGozo = servidorSelecionado.ultimo_gozo_inicio;
+    const fimUltimoGozo = servidorSelecionado.ultimo_gozo_fim;
+    if (inicioUltimoGozo && fimUltimoGozo && mesmoPeriodoAnoAnterior(intervaloAlvoInicio, intervaloAlvoFim, inicioUltimoGozo, fimUltimoGozo)) {
+      return "Atenção: " + servidorSelecionado.nome + " já usufruiu férias em período coincidente no ano anterior (" + dataBR(inicioUltimoGozo) + " a " + dataBR(fimUltimoGozo) + ").";
+    }
     const anterior = ferias.find((item) =>
       item.servidor_id === servidorSelecionado.id &&
       item.id !== feriasEditando?.id &&
