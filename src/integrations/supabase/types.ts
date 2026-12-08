@@ -954,8 +954,8 @@ export type Database = {
         Row: {
           adiantamento_13o: boolean
           dias_abono_pecuniario: number
-          periodo_desejado_fim: string | null
-          periodo_desejado_inicio: string | null
+          periodo_desejado_fim: string
+          periodo_desejado_inicio: string
           created_at: string
           created_by: string | null
           dias_direito: number
@@ -973,8 +973,8 @@ export type Database = {
         Insert: {
           adiantamento_13o?: boolean
           dias_abono_pecuniario?: number
-          periodo_desejado_fim?: string | null
-          periodo_desejado_inicio?: string | null
+          periodo_desejado_fim: string
+          periodo_desejado_inicio: string
           created_at?: string
           created_by?: string | null
           dias_direito?: number
@@ -1011,7 +1011,7 @@ export type Database = {
             foreignKeyName: "gestao_ferias_registros_servidor_id_fkey"
             columns: ["servidor_id"]
             isOneToOne: false
-            referencedRelation: "servidores_ferias"
+            referencedRelation: "gestao_ferias_servidores"
             referencedColumns: ["id"]
           },
         ]
