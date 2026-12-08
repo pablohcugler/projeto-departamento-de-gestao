@@ -994,7 +994,6 @@ export type Database = {
           id?: string
           inicio?: string
           observacoes?: string | null
-          periodo_aquisitivo_fim?: string | null
           periodo_aquisitivo_inicio?: string | null
           servidor_id?: string
           status?: string
