@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
 import { AlertTriangle, CheckCircle2, Clock3, FileText, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -45,6 +46,8 @@ function erroTexto(error: unknown) {
 }
 
 export function IntercorrenciaPublica() {
+  const buscarServidorFn = useServerFn(buscarServidorIntercorrenciaPublica);
+  const registrarIntercorrenciaFn = useServerFn(registrarIntercorrenciaPublica);
   const turnstileRef = useRef<HTMLDivElement>(null);
   const widgetIdRef = useRef<string | null>(null);
   const [turnstileToken, setTurnstileToken] = useState("");
@@ -111,7 +114,7 @@ export function IntercorrenciaPublica() {
     if (!turnstileToken) return setErro("Conclua a verificação de segurança.");
     setConsultando(true);
     try {
-      const resposta = await buscarServidorIntercorrenciaPublica({ data: { cpf, turnstileToken } });
+      const resposta = await buscarServidorFn({ data: { cpf, turnstileToken } });
       setServidorId(resposta.servidor_id);
       setNomeServidor(resposta.nome_completo);
       renovarVerificacao();
@@ -152,7 +155,7 @@ export function IntercorrenciaPublica() {
 
     setEnviando(true);
     try {
-      const resposta = await registrarIntercorrenciaPublica({
+      const resposta = await registrarIntercorrenciaFn({
         data: {
           cpf,
           servidor_id: servidorId,
@@ -200,6 +203,8 @@ export function IntercorrenciaPublica() {
             <p className="mt-1 text-sm leading-relaxed text-slate-600">No intuito de simplificar o sistema para registro de intercorrência, criamos esta ferramenta para melhor gestão e agilidade para todos.</p>
           </div>
         </div>
+
+        <div ref={turnstileRef} className="mt-5 min-h-[66px]" />
 
         <div ref={turnstileRef} className="mt-5 min-h-[66px]" />
 
