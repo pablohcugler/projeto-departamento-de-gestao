@@ -1,49 +1,11 @@
 import "./lib/error-capture";
 
-import { env as cloudflareEnv } from "cloudflare:workers";
 import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
 
 type ServerEntry = {
   fetch: (request: Request, env: unknown, ctx: unknown) => Promise<Response> | Response;
 };
-
-type WorkerEnvironment = Record<string, unknown>;
-
-const SERVER_BINDING_NAMES = [
-  "TURNSTILE_SITE_KEY",
-  "TURNSTILE_SECRET_KEY",
-  "RH_INTERCORRENCIA_PUBLIC_RATE_SECRET",
-  "SUPABASE_URL",
-  "SUPABASE_SECRET_KEY",
-  "SUPABASE_SERVICE_ROLE_KEY",
-] as const;
-
-// Cloudflare's supported env module is the source of truth for Worker bindings.
-// The fetch argument is retained as a fallback for adapters that pass env directly.
-// Copy only the required server-side values into process.env for generated server
-// integrations such as the Supabase admin client. Never serialize these values.
-function synchronizeWorkerBindings(rawEnv: unknown) {
-  if (typeof process === "undefined" || !process.env) return;
-
-  const importedEnv = cloudflareEnv as unknown as WorkerEnvironment;
-  const passedEnv =
-    rawEnv && typeof rawEnv === "object"
-      ? (rawEnv as WorkerEnvironment)
-      : {};
-
-  for (const name of SERVER_BINDING_NAMES) {
-    const importedValue = importedEnv[name];
-    const passedValue = passedEnv[name];
-    const value =
-      (typeof importedValue === "string" && importedValue.trim() ? importedValue : undefined) ??
-      (typeof passedValue === "string" && passedValue.trim() ? passedValue : undefined);
-
-    if (value) {
-      process.env[name] = value;
-    }
-  }
-}
 
 let serverEntryPromise: Promise<ServerEntry> | undefined;
 
@@ -88,7 +50,6 @@ function isH3SwallowedErrorBody(body: string): boolean {
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
-      synchronizeWorkerBindings(env);
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
       return await normalizeCatastrophicSsrResponse(response);
