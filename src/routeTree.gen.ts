@@ -10,11 +10,17 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as IntercorrenciaPublicaRouteImport } from './routes/intercorrencia-publica'
 import { Route as TvRouteImport } from './routes/tv'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const IntercorrenciaPublicaRoute = IntercorrenciaPublicaRouteImport.update({
+  id: '/intercorrencia-publica',
+  path: '/intercorrencia-publica',
   getParentRoute: () => rootRouteImport,
 } as any)
 const TvRoute = TvRouteImport.update({
@@ -25,27 +31,31 @@ const TvRoute = TvRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/intercorrencia-publica': typeof IntercorrenciaPublicaRoute
   '/tv': typeof TvRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/intercorrencia-publica': typeof IntercorrenciaPublicaRoute
   '/tv': typeof TvRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/intercorrencia-publica': typeof IntercorrenciaPublicaRoute
   '/tv': typeof TvRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/tv'
+  fullPaths: '/' | '/intercorrencia-publica' | '/tv'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/tv'
-  id: '__root__' | '/' | '/tv'
+  to: '/' | '/intercorrencia-publica' | '/tv'
+  id: '__root__' | '/' | '/intercorrencia-publica' | '/tv'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  IntercorrenciaPublicaRoute: typeof IntercorrenciaPublicaRoute
   TvRoute: typeof TvRoute
 }
 
@@ -56,6 +66,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/intercorrencia-publica': {
+      id: '/intercorrencia-publica'
+      path: '/intercorrencia-publica'
+      fullPath: '/intercorrencia-publica'
+      preLoaderRoute: typeof IntercorrenciaPublicaRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/tv': {
@@ -70,6 +87,7 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  IntercorrenciaPublicaRoute: IntercorrenciaPublicaRoute,
   TvRoute: TvRoute,
 }
 export const routeTree = rootRouteImport
