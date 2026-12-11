@@ -280,7 +280,7 @@ ALTER TABLE public.gestao_rh_publica_rate_limit ENABLE ROW LEVEL SECURITY;
 
 GRANT SELECT ON public.gestao_rh_servidores TO authenticated;
 GRANT INSERT, UPDATE ON public.gestao_rh_servidores TO authenticated;
-GRANT SELECT, UPDATE ON public.gestao_rh_intercorrencias_externas TO authenticated;
+GRANT SELECT ON public.gestao_rh_intercorrencias_externas TO authenticated;
 GRANT SELECT ON public.gestao_rh_competencias TO authenticated;
 GRANT SELECT ON public.gestao_rh_intercorrencias_log TO authenticated;
 GRANT ALL ON public.gestao_rh_servidores, public.gestao_rh_intercorrencias_externas,
