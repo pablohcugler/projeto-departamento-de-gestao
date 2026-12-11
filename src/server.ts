@@ -27,6 +27,13 @@ function getRequestCloudflareEnv(request: Request): unknown {
   return runtimeEnv && typeof runtimeEnv === "object" ? runtimeEnv : undefined;
 }
 
+function getRelevantBindingNames(value: unknown): string[] {
+  if (!value || typeof value !== "object") return [];
+  return Object.keys(value).filter((name) =>
+    /TURNSTILE|SUPABASE|RH_INTERCORRENCIA/i.test(name),
+  ).sort();
+}
+
 let serverEntryPromise: Promise<ServerEntry> | undefined;
 
 async function getServerEntry(): Promise<ServerEntry> {
@@ -80,6 +87,10 @@ export default {
           ...getRhPublicWorkerHealth(runtimeEnv),
           requestCloudflareRuntimeAvailable: Boolean((request as RequestWithCloudflareRuntime).runtime?.cloudflare),
           requestCloudflareEnvAvailable: requestEnv !== undefined,
+          runtimeBindingNames: getRelevantBindingNames(runtimeEnv),
+          processEnvBindingNames: getRelevantBindingNames(
+            typeof process !== "undefined" ? process.env : undefined,
+          ),
         };
         return new Response(JSON.stringify(status), {
           status: 200,
