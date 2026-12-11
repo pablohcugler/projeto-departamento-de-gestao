@@ -1,4 +1,4 @@
-export const VERSAO_SISTEMA = "1.0.62";
+export const VERSAO_SISTEMA = "1.0.63";
 
 export type NotaVersao = {
   versao: string;
@@ -9,6 +9,17 @@ export type NotaVersao = {
 };
 
 export const HISTORICO_ATUALIZACOES: NotaVersao[] = [
+  {
+    versao: "1.0.63",
+    data: "11/12/2026",
+    titulo: "Correção da publicação com Secrets de runtime",
+    descricao: "Remove a checagem de secrets.required que estava bloqueando o deploy do Workers Builds, mantendo os segredos como bindings privados do Worker.",
+    itens: [
+      "Permite que o Workers Builds publique o código sem exigir que os valores das Secrets sejam passados como variáveis de build.",
+      "Mantém as Secrets fora do Git e do bundle do navegador.",
+      "Conta com a preservação dos Secrets já existentes no Worker quando eles não são substituídos por novos valores no deploy."
+    ]
+  },
   {
     versao: "1.0.62",
     data: "11/12/2026",
