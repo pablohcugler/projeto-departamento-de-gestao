@@ -3,6 +3,15 @@ import { getRequest } from "@tanstack/react-start/server";
 
 type TipoIntercorrencia = "Esquecimento" | "Reposição" | "Horas a compensar";
 
+export const obterConfiguracaoTurnstilePublica = createServerFn({ method: "GET" })
+  .handler(async () => {
+    const siteKey = process.env["TURNSTILE_SITE_KEY"] || process.env["VITE_TURNSTILE_SITE_KEY"] || "";
+    return {
+      siteKey,
+      configurado: Boolean(siteKey && process.env["TURNSTILE_SECRET_KEY"]),
+    };
+  });
+
 function digits(value: string) {
   return String(value ?? "").replace(/\D/g, "");
 }
