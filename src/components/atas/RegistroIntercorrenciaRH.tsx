@@ -109,6 +109,7 @@ export function RegistroIntercorrenciaRH({ userId, onVoltar }: { userId: string;
   const setores = setoresQ.data ?? [];
   const setorAtual = setores.find((s) => s.id === perfilQ.data?.setor_id);
   const isRh = !!adminQ.data || setorAtual?.nome === "RH - Recursos Humanos";
+  const raizAtencao = setores.find((s) => s.nome === "Atenção Primária");
   const unidades = setores
     .filter((s) => s.parent_id === raizAtencao?.id)
     .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
