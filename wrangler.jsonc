@@ -1,9 +1,11 @@
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "projeto-departamento-de-gestao",
   "compatibility_date": "2026-12-10",
   "compatibility_flags": [
     "nodejs_compat",
     "nodejs_compat_populate_process_env"
   ],
+  "keep_vars": true,
   "previews": {}
 }
