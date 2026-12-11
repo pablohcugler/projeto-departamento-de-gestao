@@ -41,8 +41,8 @@ const tempo = (minutos: number) => {
 
 const movimentoTitulo = (movimento: MovimentoBanco) => {
   switch (movimento.tipo_movimento) {
-    case "lancamento_manual_divida": return "Lançamento manual de horas devedoras";
-    case "lancamento_manual_compensacao": return "Crédito manual para compensação";
+    case "lancamento_manual_divida": return "Registro do saldo inicial devedoras";
+    case "lancamento_manual_compensacao": return "Saldo inicial de horas disponíveis";
     case "reposicao": return "Reposição aceita";
     case "horas_a_compensar": return "Horas a compensar aceitas";
   }
@@ -191,7 +191,7 @@ export function BancoHorasRH({
           <h2 className="text-2xl font-semibold tracking-tight">Banco de horas · {setorNome}</h2>
           <p className="text-sm text-muted-foreground">Consulte saldos, registre créditos manuais e acompanhe o extrato individual de cada servidor.</p>
         </div>
-        <Button onClick={abrirLancamento} disabled={servidores.length === 0}><Plus className="h-4 w-4"/> Lançar horas manualmente</Button>
+        <Button onClick={abrirLancamento} disabled={servidores.length === 0}><Plus className="h-4 w-4"/> Registrar saldo inicial</Button>
       </div>
 
       {carregando ? (
@@ -230,7 +230,7 @@ export function BancoHorasRH({
               <div className="px-6 py-14 text-center">
                 <WalletCards className="mx-auto h-8 w-8 text-muted-foreground/60"/>
                 <p className="mt-3 text-sm font-medium">Nenhum servidor com saldo registrado</p>
-                <p className="mt-1 text-xs text-muted-foreground">Use “Lançar horas manualmente” para cadastrar o saldo inicial ou um crédito.</p>
+                <p className="mt-1 text-xs text-muted-foreground">Use “Lançar horas manualmente” para informar o saldo inicial do servidor.</p>
               </div>
             ) : (
               <div className="divide-y divide-border/60">
@@ -270,24 +270,42 @@ export function BancoHorasRH({
                 {servidores.map((servidor) => <option key={servidor.id} value={servidor.id}>{servidor.nome_completo}</option>)}
               </select>
             </div>
-            <div className="space-y-1.5">
-              <Label>Tipo de saldo *</Label>
-              <select className="h-11 w-full rounded-md border border-input bg-background px-3 text-sm" value={categoria} onChange={(event) => setCategoria(event.target.value as "devedoras" | "compensacao")}>
-                <option value="devedoras">Horas devedoras — saldo que precisa ser reposto</option>
-                <option value="compensacao">Horas a compensar — crédito para folga futura</option>
-              </select>
-              <p className="text-xs text-muted-foreground">{categoria === "devedoras" ? "Este lançamento aumenta o saldo de horas que o servidor precisa repor." : "Este lançamento aumenta o crédito disponível para futura compensação/folga."}</p>
+            <div className="space-y-2">
+              <Label>Situação do saldo inicial *</Label>
+              <div className="grid gap-2 sm:grid-cols-2">
+                <Button
+                  type="button"
+                  variant={categoria === "devedoras" ? "default" : "outline"}
+                  className={categoria === "devedoras" ? "h-auto min-h-11 whitespace-normal py-2" : "h-auto min-h-11 whitespace-normal py-2"}
+                  onClick={() => setCategoria("devedoras")}
+                  aria-pressed={categoria === "devedoras"}
+                >
+                  <Clock3 className="h-4 w-4 shrink-0"/> Tem horas devendo
+                </Button>
+                <Button
+                  type="button"
+                  variant={categoria === "compensacao" ? "default" : "outline"}
+                  className="h-auto min-h-11 whitespace-normal py-2"
+                  onClick={() => setCategoria("compensacao")}
+                  aria-pressed={categoria === "compensacao"}
+                >
+                  <Wallet className="h-4 w-4 shrink-0"/> Tem horas sobrando
+                </Button>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Informe o saldo que o servidor já possui no início do controle: horas que ainda precisa repor ou horas disponíveis para compensação futura.
+              </p>
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="space-y-1.5"><Label>Horas *</Label><Input type="number" min="0" step="1" value={horas} onChange={(event) => setHoras(event.target.value)}/></div>
               <div className="space-y-1.5"><Label>Minutos *</Label><Input type="number" min="0" max="59" step="1" value={minutos} onChange={(event) => setMinutos(event.target.value)}/></div>
             </div>
-            <p className="text-xs text-muted-foreground">Exemplo: 01 hora e 25 minutos. O lançamento será registrado no extrato e não poderá ser apagado pela tela.</p>
-            <div className="space-y-1.5"><Label>Observação / justificativa *</Label><Textarea rows={3} maxLength={1000} value={observacao} onChange={(event) => setObservacao(event.target.value)} placeholder="Informe a origem ou o motivo do lançamento..."/></div>
+            <p className="text-xs text-muted-foreground">Exemplo: 01 hora e 25 minutos. Este saldo será registrado como ponto de partida no extrato individual e não poderá ser apagado pela tela.</p>
+            <div className="space-y-1.5"><Label>Observação / justificativa *</Label><Textarea rows={3} maxLength={1000} value={observacao} onChange={(event) => setObservacao(event.target.value)} placeholder="Informe a origem do saldo inicial ou a referência do levantamento..."/></div>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setDialogLancamento(false)} disabled={salvando}>Cancelar</Button>
-            <Button onClick={() => void salvarLancamento()} disabled={salvando}>{salvando ? "Registrando..." : "Registrar no extrato"}</Button>
+            <Button onClick={() => void salvarLancamento()} disabled={salvando}>{salvando ? "Registrando..." : "Salvar saldo inicial"}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
