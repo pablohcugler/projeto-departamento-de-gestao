@@ -1057,6 +1057,101 @@ export type Database = {
         }
         Relationships: []
       }
+      rh_intercorrencias: {
+        Row: {
+          cargo: string | null
+          created_at: string
+          created_by: string | null
+          data_ocorrencia: string
+          horario: string | null
+          id: string
+          local: string | null
+          lotacao: string | null
+          matricula: string | null
+          providencias: string | null
+          relato: string
+          servidor_nome: string
+          status: string
+          tipo: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          cargo?: string | null
+          created_at?: string
+          created_by?: string | null
+          data_ocorrencia: string
+          horario?: string | null
+          id?: string
+          local?: string | null
+          lotacao?: string | null
+          matricula?: string | null
+          providencias?: string | null
+          relato: string
+          servidor_nome: string
+          status?: string
+          tipo: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          cargo?: string | null
+          created_at?: string
+          created_by?: string | null
+          data_ocorrencia?: string
+          horario?: string | null
+          id?: string
+          local?: string | null
+          lotacao?: string | null
+          matricula?: string | null
+          providencias?: string | null
+          relato?: string
+          servidor_nome?: string
+          status?: string
+          tipo?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
+      rh_intercorrencias_historico: {
+        Row: {
+          acao: string
+          ator: string | null
+          created_at: string
+          dados_anteriores: Json | null
+          dados_novos: Json | null
+          id: string
+          intercorrencia_id: string
+        }
+        Insert: {
+          acao: string
+          ator?: string | null
+          created_at?: string
+          dados_anteriores?: Json | null
+          dados_novos?: Json | null
+          id?: string
+          intercorrencia_id: string
+        }
+        Update: {
+          acao?: string
+          ator?: string | null
+          created_at?: string
+          dados_anteriores?: Json | null
+          dados_novos?: Json | null
+          id?: string
+          intercorrencia_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "rh_intercorrencias_historico_intercorrencia_id_fkey"
+            columns: ["intercorrencia_id"]
+            isOneToOne: false
+            referencedRelation: "rh_intercorrencias"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       setor_permissoes_modulos: {
         Row: {
           id: string
