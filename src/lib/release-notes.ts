@@ -1,4 +1,4 @@
-export const VERSAO_SISTEMA = "1.0.72";
+export const VERSAO_SISTEMA = "1.0.73";
 
 export type NotaVersao = {
   versao: string;
@@ -9,6 +9,16 @@ export type NotaVersao = {
 };
 
 export const HISTORICO_ATUALIZACOES: NotaVersao[] = [
+  {
+    versao: "1.0.73",
+    data: "11/12/2026",
+    titulo: "Cadastro simplificado do saldo inicial do banco de horas",
+    descricao: "O lançamento inicial passa a perguntar diretamente se o servidor tem horas devendo ou horas sobrando, sem o seletor genérico de tipo de saldo.",
+    itens: [
+      "Apresenta duas opções visuais para caracterizar o saldo inicial.",
+      "Identifica o lançamento no extrato como saldo inicial do servidor e mantém a entrada em horas e minutos.",
+    ],
+  },
   {
     versao: "1.0.72",
     data: "11/12/2026",
