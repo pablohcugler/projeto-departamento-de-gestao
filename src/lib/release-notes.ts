@@ -1,4 +1,4 @@
-export const VERSAO_SISTEMA = "1.0.60";
+export const VERSAO_SISTEMA = "1.0.61";
 
 export type NotaVersao = {
   versao: string;
@@ -9,6 +9,17 @@ export type NotaVersao = {
 };
 
 export const HISTORICO_ATUALIZACOES: NotaVersao[] = [
+  {
+    versao: "1.0.61",
+    data: "11/12/2026",
+    titulo: "Validação obrigatória das Secrets no deploy",
+    descricao: "Impede publicar o Worker sem as credenciais privadas obrigatórias do formulário público.",
+    itens: [
+      "Exige TURNSTILE_SECRET_KEY e SUPABASE_SECRET_KEY durante a publicação do Worker.",
+      "Preserva variáveis de ambiente configuradas no painel com keep_vars.",
+      "Faz o processo de implantação falhar antecipadamente quando uma Secret obrigatória não estiver vinculada à versão de produção."
+    ]
+  },
   {
     versao: "1.0.60",
     data: "11/12/2026",
