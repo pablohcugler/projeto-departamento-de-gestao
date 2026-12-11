@@ -104,7 +104,7 @@ export function RegistroIntercorrenciaRH({ userId, onVoltar }: { userId: string;
   const registrosQ = useQuery({
     queryKey: ["rh-intercorrencias"],
     queryFn: async () => {
-      const { data, error } = await supabase.from("rh_intercorrencias").select("*").order("data_ocorrencia", { ascending: false }).order("created_at", { ascending: false });
+      const { data, error } = await supabase.from("gestao_rh_intercorrencias").select("*").order("data_ocorrencia", { ascending: false }).order("created_at", { ascending: false });
       if (error) throw error;
       return data as Intercorrencia[];
     },
@@ -114,7 +114,7 @@ export function RegistroIntercorrenciaRH({ userId, onVoltar }: { userId: string;
     queryKey: ["rh-intercorrencias-historico", historicoId],
     queryFn: async () => {
       if (!historicoId) return [];
-      const { data, error } = await supabase.from("rh_intercorrencias_historico").select("id,intercorrencia_id,acao,ator,created_at").eq("intercorrencia_id", historicoId).order("created_at", { ascending: false });
+      const { data, error } = await supabase.from("gestao_rh_intercorrencias_historico").select("id,intercorrencia_id,acao,ator,created_at").eq("intercorrencia_id", historicoId).order("created_at", { ascending: false });
       if (error) throw error;
       return data as Historico[];
     },
@@ -187,8 +187,8 @@ export function RegistroIntercorrenciaRH({ userId, onVoltar }: { userId: string;
         updated_at: new Date().toISOString(),
       };
       const { error } = registroEditando
-        ? await supabase.from("rh_intercorrencias").update(payload).eq("id", registroEditando.id)
-        : await supabase.from("rh_intercorrencias").insert({ ...payload, created_by: userId });
+        ? await supabase.from("gestao_rh_intercorrencias").update(payload).eq("id", registroEditando.id)
+        : await supabase.from("gestao_rh_intercorrencias").insert({ ...payload, created_by: userId });
       if (error) throw error;
       toast.success(registroEditando ? "Registro atualizado." : "Intercorrência registrada.");
       setDialogAberto(false);
