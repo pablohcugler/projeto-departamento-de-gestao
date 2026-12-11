@@ -1,4 +1,4 @@
-export const VERSAO_SISTEMA = "1.0.52";
+export const VERSAO_SISTEMA = "1.0.53";
 
 export type NotaVersao = {
   versao: string;
@@ -9,6 +9,17 @@ export type NotaVersao = {
 };
 
 export const HISTORICO_ATUALIZACOES: NotaVersao[] = [
+  {
+    versao: "1.0.53",
+    data: "11/12/2026",
+    titulo: "Acesso direto aos bindings do Cloudflare",
+    descricao: "Utiliza o módulo oficial cloudflare:workers como fonte das variáveis e Secrets de produção.",
+    itens: [
+      "Lê os bindings diretamente de cloudflare:workers no entrypoint do Worker.",
+      "Sincroniza somente as credenciais necessárias no servidor para o cliente administrativo do Supabase.",
+      "Mantém o argumento env do fetch como fallback de compatibilidade."
+    ]
+  },
   {
     versao: "1.0.52",
     data: "11/12/2026",
