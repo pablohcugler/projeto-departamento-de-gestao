@@ -1152,6 +1152,234 @@ export type Database = {
           },
         ]
       }
+      gestao_rh_servidores: {
+        Row: {
+          ativo: boolean
+          cpf: string
+          created_at: string
+          created_by: string | null
+          data_admissao: string
+          funcao: string
+          id: string
+          matricula: string | null
+          nome_completo: string
+          setor_id: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          ativo?: boolean
+          cpf: string
+          created_at?: string
+          created_by?: string | null
+          data_admissao: string
+          funcao: string
+          id?: string
+          matricula?: string | null
+          nome_completo: string
+          setor_id: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          ativo?: boolean
+          cpf?: string
+          created_at?: string
+          created_by?: string | null
+          data_admissao?: string
+          funcao?: string
+          id?: string
+          matricula?: string | null
+          nome_completo?: string
+          setor_id?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "gestao_rh_servidores_setor_id_fkey"
+            columns: ["setor_id"]
+            isOneToOne: false
+            referencedRelation: "setores"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      gestao_rh_intercorrencias_externas: {
+        Row: {
+          competencia: string
+          conferido_em: string | null
+          conferido_por: string | null
+          created_at: string
+          data_referencia: string
+          hora_entrada: string | null
+          hora_saida: string | null
+          horario: string | null
+          id: string
+          justificativa: string
+          justificativa_nao_aceite: string | null
+          minutos_calculados: number
+          natureza_horas: string
+          servidor_comunicado: boolean
+          servidor_comunicado_em: string | null
+          servidor_id: string
+          setor_id: string
+          status_conferencia: string
+          tipo: string
+          updated_at: string
+        }
+        Insert: {
+          competencia: string
+          conferido_em?: string | null
+          conferido_por?: string | null
+          created_at?: string
+          data_referencia: string
+          hora_entrada?: string | null
+          hora_saida?: string | null
+          horario?: string | null
+          id?: string
+          justificativa: string
+          justificativa_nao_aceite?: string | null
+          minutos_calculados?: number
+          natureza_horas: string
+          servidor_comunicado?: boolean
+          servidor_comunicado_em?: string | null
+          servidor_id: string
+          setor_id: string
+          status_conferencia?: string
+          tipo: string
+          updated_at?: string
+        }
+        Update: {
+          competencia?: string
+          conferido_em?: string | null
+          conferido_por?: string | null
+          created_at?: string
+          data_referencia?: string
+          hora_entrada?: string | null
+          hora_saida?: string | null
+          horario?: string | null
+          id?: string
+          justificativa?: string
+          justificativa_nao_aceite?: string | null
+          minutos_calculados?: number
+          natureza_horas?: string
+          servidor_comunicado?: boolean
+          servidor_comunicado_em?: string | null
+          servidor_id?: string
+          setor_id?: string
+          status_conferencia?: string
+          tipo?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "gestao_rh_intercorrencias_externas_servidor_id_fkey"
+            columns: ["servidor_id"]
+            isOneToOne: false
+            referencedRelation: "gestao_rh_servidores"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "gestao_rh_intercorrencias_externas_setor_id_fkey"
+            columns: ["setor_id"]
+            isOneToOne: false
+            referencedRelation: "setores"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      gestao_rh_competencias: {
+        Row: {
+          competencia: string
+          encerrada: boolean
+          encerrada_em: string | null
+          encerrada_por: string | null
+          setor_id: string
+        }
+        Insert: {
+          competencia: string
+          encerrada?: boolean
+          encerrada_em?: string | null
+          encerrada_por?: string | null
+          setor_id: string
+        }
+        Update: {
+          competencia?: string
+          encerrada?: boolean
+          encerrada_em?: string | null
+          encerrada_por?: string | null
+          setor_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "gestao_rh_competencias_setor_id_fkey"
+            columns: ["setor_id"]
+            isOneToOne: false
+            referencedRelation: "setores"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      gestao_rh_intercorrencias_log: {
+        Row: {
+          acao: string
+          ator: string | null
+          created_at: string
+          dados_anteriores: Json | null
+          dados_novos: Json | null
+          id: string
+          registro_id: string
+        }
+        Insert: {
+          acao: string
+          ator?: string | null
+          created_at?: string
+          dados_anteriores?: Json | null
+          dados_novos?: Json | null
+          id?: string
+          registro_id: string
+        }
+        Update: {
+          acao?: string
+          ator?: string | null
+          created_at?: string
+          dados_anteriores?: Json | null
+          dados_novos?: Json | null
+          id?: string
+          registro_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "gestao_rh_intercorrencias_log_registro_id_fkey"
+            columns: ["registro_id"]
+            isOneToOne: false
+            referencedRelation: "gestao_rh_intercorrencias_externas"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      gestao_rh_publica_rate_limit: {
+        Row: {
+          chave_hash: string
+          tentativas: number
+          updated_at: string
+          janela_inicio: string
+        }
+        Insert: {
+          chave_hash: string
+          tentativas?: number
+          updated_at?: string
+          janela_inicio?: string
+        }
+        Update: {
+          chave_hash?: string
+          tentativas?: number
+          updated_at?: string
+          janela_inicio?: string
+        }
+        Relationships: []
+      }
       setor_permissoes_modulos: {
         Row: {
           id: string
