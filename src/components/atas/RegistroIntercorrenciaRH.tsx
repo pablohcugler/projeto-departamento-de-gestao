@@ -87,6 +87,7 @@ export function RegistroIntercorrenciaRH({ userId, onVoltar }: { userId: string;
   const [dialogAberto, setDialogAberto] = useState(false);
   const [registroEditando, setRegistroEditando] = useState<Intercorrencia | null>(null);
   const [historicoId, setHistoricoId] = useState<string | null>(null);
+  const [historicoDialogAberto, setHistoricoDialogAberto] = useState(false);
   const [servidorNome, setServidorNome] = useState("");
   const [matricula, setMatricula] = useState("");
   const [cargo, setCargo] = useState("");
@@ -117,7 +118,7 @@ export function RegistroIntercorrenciaRH({ userId, onVoltar }: { userId: string;
       if (error) throw error;
       return data as Historico[];
     },
-    enabled: !!historicoId,
+    enabled: !!historicoId && historicoDialogAberto,
   });
 
   const registros = registrosQ.data ?? [];
@@ -143,6 +144,7 @@ export function RegistroIntercorrenciaRH({ userId, onVoltar }: { userId: string;
     setProvidencias("");
     setStatus("Registrada");
     setHistoricoId(null);
+    setHistoricoDialogAberto(false);
     setDialogAberto(true);
   }
 
@@ -159,7 +161,8 @@ export function RegistroIntercorrenciaRH({ userId, onVoltar }: { userId: string;
     setRelato(registro.relato);
     setProvidencias(registro.providencias ?? "");
     setStatus(registro.status);
-    setHistoricoId(registro.id);
+    setHistoricoId(null);
+    setHistoricoDialogAberto(false);
     setDialogAberto(true);
   }
 
@@ -181,6 +184,7 @@ export function RegistroIntercorrenciaRH({ userId, onVoltar }: { userId: string;
         providencias: providencias.trim() || null,
         status,
         updated_by: userId,
+        updated_at: new Date().toISOString(),
       };
       const { error } = registroEditando
         ? await supabase.from("rh_intercorrencias").update(payload).eq("id", registroEditando.id)
@@ -252,7 +256,7 @@ export function RegistroIntercorrenciaRH({ userId, onVoltar }: { userId: string;
           <td className="p-3">{r.tipo}</td>
           <td className="max-w-[360px] p-3"><p className="line-clamp-2">{r.relato}</p></td>
           <td className="p-3"><Badge variant={r.status === "Concluída" ? "secondary" : r.status === "Arquivada" ? "outline" : r.status === "Em apuração" ? "destructive" : "default"}>{r.status}</Badge></td>
-          <td className="p-3"><div className="flex justify-end gap-1"><Button size="icon" variant="ghost" onClick={() => setHistoricoId(r.id)} title="Ver histórico"><History className="h-4 w-4" /></Button><Button size="icon" variant="ghost" onClick={() => abrirEdicao(r)} title="Editar registro"><Pencil className="h-4 w-4" /></Button></div></td>
+          <td className="p-3"><div className="flex justify-end gap-1"><Button size="icon" variant="ghost" onClick={() => { setHistoricoId(r.id); setHistoricoDialogAberto(true); }} title="Ver histórico"><History className="h-4 w-4" /></Button><Button size="icon" variant="ghost" onClick={() => abrirEdicao(r)} title="Editar registro"><Pencil className="h-4 w-4" /></Button></div></td>
         </tr>)}</tbody>
       </table></div>}
     </section>
@@ -277,7 +281,7 @@ export function RegistroIntercorrenciaRH({ userId, onVoltar }: { userId: string;
       </DialogContent>
     </Dialog>
 
-    <Dialog open={!!historicoId} onOpenChange={(open) => !open && setHistoricoId(null)}>
+    <Dialog open={historicoDialogAberto} onOpenChange={(open) => { setHistoricoDialogAberto(open); if (!open) setHistoricoId(null); }}>
       <DialogContent className="max-h-[80vh] overflow-y-auto">
         <DialogHeader><DialogTitle>Histórico de alterações</DialogTitle></DialogHeader>
         {historicoQ.isLoading ? <p className="text-sm text-muted-foreground">Carregando histórico...</p> : historicoQ.isError ? <p className="text-sm text-destructive">Não foi possível carregar o histórico.</p> : (historicoQ.data ?? []).length === 0 ? <p className="text-sm text-muted-foreground">Nenhuma alteração registrada.</p> : <div className="space-y-2">{historicoQ.data?.map((h) => <div key={h.id} className="rounded-lg border p-3"><div className="font-medium">{h.acao === "INSERT" ? "Registro criado" : "Registro atualizado"}</div><div className="text-xs text-muted-foreground">{dataHoraBR(h.created_at)} · Usuário: {h.ator ?? "Não identificado"}</div></div>)}</div>}
