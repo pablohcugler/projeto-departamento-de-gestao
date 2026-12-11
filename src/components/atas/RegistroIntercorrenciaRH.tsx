@@ -92,13 +92,6 @@ export function RegistroIntercorrenciaRH({ userId, onVoltar }: { userId: string;
       if (error) throw error; return data;
     },
   });
-  const adminQ = useQuery({
-    queryKey: ["rh-intercorrencias-admin", userId],
-    queryFn: async () => {
-      const { data, error } = await supabase.from("user_roles").select("role").eq("user_id", userId).eq("role", "admin").maybeSingle();
-      if (error) throw error; return !!data;
-    },
-  });
   const setoresQ = useQuery({
     queryKey: ["rh-intercorrencias-setores"],
     queryFn: async () => {
@@ -108,7 +101,7 @@ export function RegistroIntercorrenciaRH({ userId, onVoltar }: { userId: string;
   });
   const setores = setoresQ.data ?? [];
   const setorAtual = setores.find((s) => s.id === perfilQ.data?.setor_id);
-  const isRh = !!adminQ.data || setorAtual?.nome === "RH - Recursos Humanos";
+  const isRh = setorAtual?.nome === "RH - Recursos Humanos";
   const raizAtencao = setores.find((s) => s.nome === "Atenção Primária");
   const unidades = setores
     .filter((s) => s.parent_id === raizAtencao?.id)
@@ -126,7 +119,9 @@ export function RegistroIntercorrenciaRH({ userId, onVoltar }: { userId: string;
   const registrosQ = useQuery({
     queryKey: ["rh-intercorrencias-registros", competencia, isRh, setorAtual?.id],
     queryFn: async () => {
-      const { data, error } = await supabase.from("gestao_rh_intercorrencias_externas").select("*").eq("competencia", competencia).order("data_referencia").order("created_at");
+      let q = supabase.from("gestao_rh_intercorrencias_externas").select("*").eq("competencia", competencia);
+      if (!isRh && setorAtual?.id) q = q.eq("setor_id", setorAtual.id);
+      const { data, error } = await q.order("data_referencia").order("created_at");
       if (error) throw error; return data as Registro[];
     },
     enabled: !!setorAtual,
@@ -134,7 +129,9 @@ export function RegistroIntercorrenciaRH({ userId, onVoltar }: { userId: string;
   const fechamentosQ = useQuery({
     queryKey: ["rh-intercorrencias-fechamentos", competencia, isRh, setorAtual?.id],
     queryFn: async () => {
-      const { data, error } = await supabase.from("gestao_rh_competencias").select("*").eq("competencia", competencia);
+      let q = supabase.from("gestao_rh_competencias").select("*").eq("competencia", competencia);
+      if (!isRh && setorAtual?.id) q = q.eq("setor_id", setorAtual.id);
+      const { data, error } = await q;
       if (error) throw error; return data as Fechamento[];
     },
     enabled: !!setorAtual,
@@ -291,7 +288,7 @@ export function RegistroIntercorrenciaRH({ userId, onVoltar }: { userId: string;
   }
 
   const labelCompetencia = new Date(competencia + "T12:00:00").toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
-  const carregando = perfilQ.isLoading || adminQ.isLoading || setoresQ.isLoading || servidoresQ.isLoading || registrosQ.isLoading || fechamentosQ.isLoading;
+  const carregando = perfilQ.isLoading || setoresQ.isLoading || servidoresQ.isLoading || registrosQ.isLoading || fechamentosQ.isLoading;
   if (carregando) return <div className="p-8 text-sm text-muted-foreground">Carregando Registro de Intercorrência...</div>;
   if (perfilQ.isError || setoresQ.isError || servidoresQ.isError || registrosQ.isError || fechamentosQ.isError) {
     return <div className="rounded-xl border border-destructive/30 p-5 text-sm text-destructive">Não foi possível carregar o módulo. {String(perfilQ.error?.message ?? setoresQ.error?.message ?? servidoresQ.error?.message ?? registrosQ.error?.message ?? fechamentosQ.error?.message ?? "")}</div>;
