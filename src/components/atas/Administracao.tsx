@@ -726,6 +726,40 @@ export function Administracao() {
           )}
 
           <section className="space-y-4 rounded-xl border bg-card p-4 sm:p-5">
+            <div>
+              <h4 className="text-base font-semibold">Estrutura de setores e subsetores</h4>
+              <p className="text-sm text-muted-foreground">Visualização hierárquica das lotações cadastradas no sistema.</p>
+            </div>
+            <div className="grid gap-3 xl:grid-cols-2">
+              {setores.filter((setor) => !setor.parent_id).map((pai) => {
+                const filhos = setores.filter((setor) => setor.parent_id === pai.id);
+                return (
+                  <div key={pai.id} className="rounded-xl border p-3">
+                    <div className="flex items-center gap-2 font-semibold"><Building2 className="h-4 w-4 text-primary" />{pai.nome}</div>
+                    {filhos.length > 0 ? (
+                      <div className="mt-3 space-y-2 border-l-2 border-muted pl-4">
+                        {filhos.map((filho) => {
+                          const netos = setores.filter((setor) => setor.parent_id === filho.id);
+                          return (
+                            <div key={filho.id}>
+                              <div className="flex items-center gap-2 text-sm font-medium"><span className="text-muted-foreground">↳</span>{filho.nome}</div>
+                              {netos.length > 0 && (
+                                <div className="ml-4 mt-1 space-y-1 border-l border-muted pl-3">
+                                  {netos.map((neto) => <div key={neto.id} className="text-sm text-muted-foreground">↳ {neto.nome}</div>)}
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    ) : <p className="mt-2 text-xs text-muted-foreground">Nenhum subsetor vinculado.</p>}
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+
+          <section className="space-y-4 rounded-xl border bg-card p-4 sm:p-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="min-w-0">
                 <h4 className="text-base font-semibold">Permissões de módulos por setor/lotação</h4>
@@ -773,7 +807,7 @@ export function Administracao() {
                       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
                         <div>
                           <h5 className="font-semibold">{setor.nome}</h5>
-                          <p className="text-xs text-muted-foreground">{ativos} de {MODULOS_SETOR.length} módulos liberados</p>
+                          <p className="text-xs text-muted-foreground">{setor.parent_id ? "Lotação vinculada a " + (setores.find((pai) => pai.id === setor.parent_id)?.nome ?? "setor superior") + " · " : ""}{ativos} de {MODULOS_SETOR.length} módulos liberados</p>
                         </div>
                         {setor.acesso_global && <Badge variant="secondary">Setor de gestão</Badge>}
                       </div>
