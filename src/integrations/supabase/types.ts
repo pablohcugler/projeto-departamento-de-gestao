@@ -1057,7 +1057,7 @@ export type Database = {
         }
         Relationships: []
       }
-      rh_intercorrencias: {
+      gestao_rh_intercorrencias: {
         Row: {
           cargo: string | null
           created_at: string
@@ -1114,7 +1114,7 @@ export type Database = {
         }
         Relationships: []
       }
-      rh_intercorrencias_historico: {
+      gestao_gestao_rh_intercorrencias_historico: {
         Row: {
           acao: string
           ator: string | null
@@ -1144,10 +1144,10 @@ export type Database = {
         }
         Relationships: [
           {
-            foreignKeyName: "rh_intercorrencias_historico_intercorrencia_id_fkey"
+            foreignKeyName: "gestao_gestao_rh_intercorrencias_historico_intercorrencia_id_fkey"
             columns: ["intercorrencia_id"]
             isOneToOne: false
-            referencedRelation: "rh_intercorrencias"
+            referencedRelation: "gestao_rh_intercorrencias"
             referencedColumns: ["id"]
           },
         ]
