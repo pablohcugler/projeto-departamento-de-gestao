@@ -1,7 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ComponentType } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 
-type FormularioPublico = React.ComponentType;
+type FormularioPublico = ComponentType;
 
 function CarregadorIntercorrenciaPublica() {
   const [Formulario, setFormulario] = useState<FormularioPublico | null>(null);
