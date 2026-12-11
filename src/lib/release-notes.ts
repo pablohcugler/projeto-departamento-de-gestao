@@ -1,4 +1,4 @@
-export const VERSAO_SISTEMA = "1.0.64";
+export const VERSAO_SISTEMA = "1.0.65";
 
 export type NotaVersao = {
   versao: string;
@@ -9,6 +9,17 @@ export type NotaVersao = {
 };
 
 export const HISTORICO_ATUALIZACOES: NotaVersao[] = [
+  {
+    versao: "1.0.65",
+    data: "11/12/2026",
+    titulo: "Leitura de Secrets pelo contexto Cloudflare do Nitro",
+    descricao: "Corrige a origem dos bindings no endpoint público: o preset Cloudflare do Nitro expõe env em request.runtime.cloudflare.env, não como segundo argumento do fetch interno.",
+    itens: [
+      "Obtém TURNSTILE_SECRET_KEY e SUPABASE_SECRET_KEY do contexto runtime.cloudflare.env da requisição.",
+      "Mantém o argumento env explícito como alternativa para outros adaptadores.",
+      "Amplia o diagnóstico para indicar se o contexto Cloudflare e seu objeto env chegaram à requisição, sem expor segredos."
+    ]
+  },
   {
     versao: "1.0.64",
     data: "11/12/2026",
