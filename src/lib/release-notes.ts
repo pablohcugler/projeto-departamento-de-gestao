@@ -1,4 +1,4 @@
-export const VERSAO_SISTEMA = "1.0.63";
+export const VERSAO_SISTEMA = "1.0.64";
 
 export type NotaVersao = {
   versao: string;
@@ -9,6 +9,17 @@ export type NotaVersao = {
 };
 
 export const HISTORICO_ATUALIZACOES: NotaVersao[] = [
+  {
+    versao: "1.0.64",
+    data: "11/12/2026",
+    titulo: "Leitura das Secrets do Worker pelo runtime Node.js",
+    descricao: "Adiciona a leitura alternativa das Secrets via process.env e amplia o diagnóstico para identificar a origem do binding.",
+    itens: [
+      "Lê TURNSTILE_SECRET_KEY e SUPABASE_SECRET_KEY primeiro dos bindings do fetch e depois de process.env.",
+      "Usa a compatibilidade nodejs_compat_populate_process_env já habilitada no Wrangler.",
+      "O endpoint de diagnóstico informa apenas se cada Secret existe e sua fonte, sem retornar valores privados."
+    ]
+  },
   {
     versao: "1.0.63",
     data: "11/12/2026",
