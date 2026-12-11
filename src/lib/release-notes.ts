@@ -1,4 +1,4 @@
-export const VERSAO_SISTEMA = "1.0.56";
+export const VERSAO_SISTEMA = "1.0.57";
 
 export type NotaVersao = {
   versao: string;
@@ -9,6 +9,18 @@ export type NotaVersao = {
 };
 
 export const HISTORICO_ATUALIZACOES: NotaVersao[] = [
+  {
+    versao: "1.0.57",
+    data: "11/12/2026",
+    titulo: "Formulário público operado por Edge Function",
+    descricao: "Move a validação do Turnstile, consulta de CPF e registro de intercorrências para uma função protegida no Supabase.",
+    itens: [
+      "Valida o token do Turnstile no servidor Supabase antes de qualquer consulta ou gravação.",
+      "Usa service_role somente no runtime da Edge Function para acessar cadastro privado e registros externos.",
+      "Aplica limite de tentativas por IP e CPF usando a função SQL já existente e hashes dos identificadores.",
+      "Mantém a checagem de servidor ativo, lotação e competência encerrada antes de registrar."
+    ]
+  },
   {
     versao: "1.0.56",
     data: "11/12/2026",
