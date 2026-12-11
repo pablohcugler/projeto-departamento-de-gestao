@@ -99,8 +99,50 @@ function minutosEntre(inicio: string, fim: string): number {
 }
 
 function getEnvValue(env: WorkerEnv, name: keyof WorkerEnv): string {
-  const value = env[name];
-  return typeof value === "string" ? value.trim() : "";
+  const bindingValue = env[name];
+  if (typeof bindingValue === "string" && bindingValue.trim()) {
+    return bindingValue.trim();
+  }
+
+  // Workers Builds may expose runtime Secrets through Node.js process.env.
+  // The nodejs_compat_populate_process_env compatibility flag is enabled in wrangler.jsonc.
+  if (typeof process !== "undefined" && process.env) {
+    const processValue = process.env[name];
+    if (typeof processValue === "string" && processValue.trim()) {
+      return processValue.trim();
+    }
+  }
+
+  return "";
+}
+
+function getEnvSource(env: WorkerEnv, name: keyof WorkerEnv): "binding" | "process.env" | "missing" {
+  const bindingValue = env[name];
+  if (typeof bindingValue === "string" && bindingValue.trim()) return "binding";
+  if (typeof process !== "undefined" && process.env) {
+    const processValue = process.env[name];
+    if (typeof processValue === "string" && processValue.trim()) return "process.env";
+  }
+  return "missing";
+}
+
+export function getRhPublicWorkerHealth(rawEnv: unknown) {
+  const env = rawEnv && typeof rawEnv === "object" ? rawEnv as WorkerEnv : {};
+  const turnstileSource = getEnvSource(env, "TURNSTILE_SECRET_KEY");
+  const supabaseSecretSource = getEnvSource(env, "SUPABASE_SECRET_KEY") === "missing"
+    ? getEnvSource(env, "SUPABASE_SERVICE_ROLE_KEY")
+    : getEnvSource(env, "SUPABASE_SECRET_KEY");
+  const supabaseUrlSource = getEnvSource(env, "SUPABASE_URL");
+
+  return {
+    runtimeBindingsAvailable: Object.keys(env).length > 0,
+    turnstileSecretConfigured: turnstileSource !== "missing",
+    turnstileSecretSource: turnstileSource,
+    supabaseSecretConfigured: supabaseSecretSource !== "missing",
+    supabaseSecretSource,
+    supabaseUrlConfigured: supabaseUrlSource !== "missing" || Boolean(SUPABASE_URL_FALLBACK),
+    supabaseUrlSource: supabaseUrlSource === "missing" ? "project-fallback" : supabaseUrlSource,
+  };
 }
 
 function createAdminClient(env: WorkerEnv) {
