@@ -14,7 +14,7 @@ declare global {
         sitekey: string;
         callback: (token: string) => void;
         "expired-callback"?: () => void;
-        "error-callback"?: () => void;
+        "error-callback"?: (errorCode?: string | number) => void;
         theme?: "light" | "dark" | "auto";
       }) => string;
       reset: (widgetId?: string) => void;
@@ -26,7 +26,7 @@ declare global {
 type Tipo = "Esquecimento" | "Reposição" | "Horas a compensar";
 
 // Site Key do Turnstile: identificador público, destinado à configuração no navegador.
-const TURNSTILE_SITE_KEY_PUBLICA = "0x4AAAAAAGqLXt97amTHnw1c";
+const TURNSTILE_SITE_KEY_PUBLICA = "0x4AAAAAAAGqLXt97amTHnw1c";
 
 
 function formatarCpf(value: string) {
@@ -80,7 +80,11 @@ export function IntercorrenciaPublica() {
         theme: "auto",
         callback: (token) => setTurnstileToken(token),
         "expired-callback": () => setTurnstileToken(""),
-        "error-callback": () => setTurnstileToken(""),
+        "error-callback": (errorCode) => {
+          setTurnstileToken("");
+          const code = errorCode == null ? "não informado" : String(errorCode);
+          setErro(`A Cloudflare rejeitou a configuração do Turnstile (código ${code}). Confira a Site Key e os domínios autorizados do widget.`);
+        },
       });
     };
 
