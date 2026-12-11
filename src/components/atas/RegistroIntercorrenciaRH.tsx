@@ -9,7 +9,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
-import { ArrowLeft, Plus, Search, Pencil, Download, CheckCircle2, XCircle, Clock3, Users, LockKeyhole, Link2, Building2, ShieldAlert } from "lucide-react";
+import { BancoHorasRH } from "./BancoHorasRH";
+import { ArrowLeft, Plus, Search, Pencil, Download, CheckCircle2, XCircle, Clock3, Users, LockKeyhole, Link2, Building2, ShieldAlert, Wallet } from "lucide-react";
 
 type Setor = { id: string; nome: string; parent_id: string | null; acesso_global: boolean; ativo: boolean };
 type Servidor = { id: string; nome_completo: string; cpf: string; matricula: string | null; data_admissao: string; funcao: string; setor_id: string; ativo: boolean };
@@ -74,6 +75,7 @@ export function RegistroIntercorrenciaRH({ userId, onVoltar }: { userId: string;
   const [mostrarRecusa, setMostrarRecusa] = useState(false);
   const [unidadeAbertaRh, setUnidadeAbertaRh] = useState<string | null>(null);
   const [servidorHistoricoId, setServidorHistoricoId] = useState<string | null>(null);
+  const [abaBancoHoras, setAbaBancoHoras] = useState(false);
   const [dialogServidor, setDialogServidor] = useState(false);
   const [servidorEditando, setServidorEditando] = useState<Servidor | null>(null);
   const [nome, setNome] = useState("");
@@ -371,7 +373,7 @@ export function RegistroIntercorrenciaRH({ userId, onVoltar }: { userId: string;
         <div className="overflow-x-auto"><table className="w-full min-w-[950px] text-sm"><thead><tr className="border-b text-left text-muted-foreground"><th className="p-3">Nome completo</th><th className="p-3">CPF</th><th className="p-3">Matrícula</th><th className="p-3">Admissão</th><th className="p-3">Função</th><th className="p-3">Lotação</th><th className="p-3">Situação</th><th></th></tr></thead><tbody>{servidoresFiltrados.map((s) => <tr key={s.id} className="border-b last:border-0"><td className="p-3 font-medium">{s.nome_completo}</td><td className="p-3">{cpfBR(s.cpf)}</td><td className="p-3">{s.matricula ?? "—"}</td><td className="p-3">{dataBR(s.data_admissao)}</td><td className="p-3">{s.funcao}</td><td className="p-3">{setores.find((x) => x.id === s.setor_id)?.nome ?? "—"}</td><td className="p-3"><Badge variant={s.ativo ? "default" : "outline"}>{s.ativo ? "Ativo" : "Inativo"}</Badge></td><td className="p-3"><Button size="sm" variant="outline" onClick={() => abrirServidor(s)}><Pencil className="h-4 w-4"/> Editar</Button></td></tr>)}</tbody></table></div>
         {servidoresFiltrados.length === 0 && <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">Nenhum servidor cadastrado.</p>}
       </section>}
-    </> : <>
+    </> : abaBancoHoras ? <BancoHorasRH setorId={setorAtual.id} setorNome={setorAtual.nome} onVoltar={() => setAbaBancoHoras(false)} /> : <>
       <div className="grid gap-3 sm:grid-cols-3">
         <div className="rounded-xl border border-border/60 bg-card px-4 py-3"><div className="text-xs font-medium text-muted-foreground">Registros na competência</div><div className="mt-1 text-2xl font-semibold tracking-tight tabular-nums">{daUnidade.length}</div></div>
         <div className="rounded-xl border border-border/60 bg-card px-4 py-3"><div className="text-xs font-medium text-muted-foreground">Pendentes</div><div className="mt-1 text-2xl font-semibold tracking-tight tabular-nums">{pendentes}</div></div>
@@ -384,6 +386,7 @@ export function RegistroIntercorrenciaRH({ userId, onVoltar }: { userId: string;
             <p className="mt-0.5 text-xs text-muted-foreground">Selecione o nome do servidor para consultar todos os registros dele nesta competência.</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            <Button size="sm" variant="outline" className="h-9 rounded-lg px-3" onClick={() => setAbaBancoHoras(true)}><Wallet className="h-3.5 w-3.5"/> Banco de horas</Button>
             {fechamentoAtual && <Badge className="border-emerald-200 bg-emerald-50/80 text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200"><LockKeyhole className="mr-1 h-3 w-3"/> Competência encerrada</Badge>}
             <Button size="sm" className="h-9 rounded-lg px-3" onClick={() => void encerrarCompetencia()} disabled={fechamentoAtual || !podeEncerrar}><LockKeyhole className="h-3.5 w-3.5"/> Encerrar competência</Button>
           </div>
