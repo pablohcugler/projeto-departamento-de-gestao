@@ -1,4 +1,4 @@
-export const VERSAO_SISTEMA = "1.0.69";
+export const VERSAO_SISTEMA = "1.0.70";
 
 export type NotaVersao = {
   versao: string;
@@ -9,6 +9,16 @@ export type NotaVersao = {
 };
 
 export const HISTORICO_ATUALIZACOES: NotaVersao[] = [
+  {
+    versao: "1.0.70",
+    data: "11/12/2026",
+    titulo: "Ação simplificada na lista de intercorrências",
+    descricao: "Remove o botão Analisar e apresenta apenas a ação Conferir para registros pendentes; após a validação, permanece somente o status Conferido.",
+    itens: [
+      "A lista do responsável fica mais limpa e reduz ações redundantes.",
+      "Registros não aceitos continuam identificados pelo status correspondente.",
+    ],
+  },
   {
     versao: "1.0.69",
     data: "11/12/2026",
