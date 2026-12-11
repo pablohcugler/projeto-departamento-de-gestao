@@ -12,12 +12,12 @@ export const HISTORICO_ATUALIZACOES: NotaVersao[] = [
   {
     versao: "1.0.53",
     data: "11/12/2026",
-    titulo: "Acesso direto aos bindings do Cloudflare",
-    descricao: "Utiliza o módulo oficial cloudflare:workers como fonte das variáveis e Secrets de produção.",
+    titulo: "Site Key pública integrada ao formulário",
+    descricao: "Remove a dependência de uma chamada de servidor para carregar a chave pública do Turnstile.",
     itens: [
-      "Lê os bindings diretamente de cloudflare:workers no entrypoint do Worker.",
-      "Sincroniza somente as credenciais necessárias no servidor para o cliente administrativo do Supabase.",
-      "Mantém o argumento env do fetch como fallback de compatibilidade."
+      "O formulário carrega diretamente a Site Key pública no navegador.",
+      "A chave secreta do Turnstile continua validada exclusivamente no servidor.",
+      "A consulta de CPF deixa de ficar bloqueada por falha na leitura da variável pública."
     ]
   },
   {
