@@ -798,6 +798,63 @@ export type Database = {
         }
         Relationships: []
       }
+      ferias_servidores: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          dias_direito: number
+          dias_gozo: number | null
+          fim: string
+          id: string
+          inicio: string
+          observacoes: string | null
+          periodo_aquisitivo_fim: string | null
+          periodo_aquisitivo_inicio: string | null
+          servidor_id: string
+          status: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          dias_direito?: number
+          dias_gozo?: never
+          fim: string
+          id?: string
+          inicio: string
+          observacoes?: string | null
+          periodo_aquisitivo_fim?: string | null
+          periodo_aquisitivo_inicio?: string | null
+          servidor_id: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          dias_direito?: number
+          dias_gozo?: never
+          fim?: string
+          id?: string
+          inicio?: string
+          observacoes?: string | null
+          periodo_aquisitivo_fim?: string | null
+          periodo_aquisitivo_inicio?: string | null
+          servidor_id?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ferias_servidores_servidor_id_fkey"
+            columns: ["servidor_id"]
+            isOneToOne: false
+            referencedRelation: "servidores_ferias"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       login_cpf_rate_limits: {
         Row: {
           attempts: number
@@ -875,14 +932,8 @@ export type Database = {
           },
         ]
       }
-      gestao_ferias_servidores: {
+      servidores_ferias: {
         Row: {
-          cbo: string | null
-          data_admissao: string | null
-          periodo_aquisitivo_inicio: string | null
-          regime_juridico: string | null
-          ultimo_gozo_fim: string | null
-          ultimo_gozo_inicio: string | null
           ativo: boolean
           cargo: string | null
           condutor_id: string | null
@@ -896,13 +947,8 @@ export type Database = {
           setor_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
-          cbo?: string | null
-          data_admissao?: string | null
-          periodo_aquisitivo_inicio?: string | null
-          regime_juridico?: string | null
-          ultimo_gozo_fim?: string | null
-          ultimo_gozo_inicio?: string | null
           ativo?: boolean
           cargo?: string | null
           condutor_id?: string | null
@@ -917,11 +963,6 @@ export type Database = {
           updated_at?: string
         }
         Update: {
-          cbo?: string | null
-          periodo_aquisitivo_inicio?: string | null
-          regime_juridico?: string | null
-          ultimo_gozo_fim?: string | null
-          ultimo_gozo_inicio?: string | null
           ativo?: boolean
           cargo?: string | null
           condutor_id?: string | null
@@ -937,448 +978,20 @@ export type Database = {
         }
         Relationships: [
           {
-            foreignKeyName: "gestao_ferias_servidores_condutor_id_fkey"
+            foreignKeyName: "servidores_ferias_condutor_id_fkey"
             columns: ["condutor_id"]
             isOneToOne: true
             referencedRelation: "escala_motoristas_condutores"
             referencedColumns: ["id"]
           },
           {
-            foreignKeyName: "gestao_ferias_servidores_setor_id_fkey"
+            foreignKeyName: "servidores_ferias_setor_id_fkey"
             columns: ["setor_id"]
             isOneToOne: false
             referencedRelation: "setores"
             referencedColumns: ["id"]
           },
         ]
-      }
-      gestao_ferias_registros: {
-        Row: {
-          adiantamento_13o: boolean
-          dias_abono_pecuniario: number
-          created_at: string
-          created_by: string | null
-          dias_direito: number
-          dias_gozo: number
-          fim: string
-          id: string
-          inicio: string
-          observacoes: string | null
-          periodo_aquisitivo_inicio: string | null
-          servidor_id: string
-          status: string
-          updated_at: string
-        }
-        Insert: {
-          adiantamento_13o?: boolean
-          dias_abono_pecuniario?: number
-          created_at?: string
-          created_by?: string | null
-          dias_direito?: number
-          fim: string
-          id?: string
-          inicio: string
-          observacoes?: string | null
-          periodo_aquisitivo_inicio?: string | null
-          servidor_id: string
-          status?: string
-          updated_at?: string
-        }
-        Update: {
-          adiantamento_13o?: boolean
-          dias_abono_pecuniario?: number
-          created_at?: string
-          created_by?: string | null
-          dias_direito?: number
-          fim?: string
-          id?: string
-          inicio?: string
-          observacoes?: string | null
-          periodo_aquisitivo_inicio?: string | null
-          servidor_id?: string
-          status?: string
-          updated_at?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "gestao_ferias_registros_servidor_id_fkey"
-            columns: ["servidor_id"]
-            isOneToOne: false
-            referencedRelation: "gestao_ferias_servidores"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      gestao_ferias_regras_regime: {
-        Row: {
-          dias_alerta_vencimento: number
-          dias_abono_maximo: number
-          dias_direito_padrao: number
-          maximo_parcelas: number
-          meses_periodo_aquisitivo: number
-          minimo_dias_parcela: number
-          permitir_abono_pecuniario: boolean
-          permitir_adiantamento_13o: boolean
-          permitir_parcelamento: boolean
-          regime_juridico: string
-          regras_adicionais: string | null
-          updated_at: string
-          updated_by: string | null
-        }
-        Insert: {
-          dias_alerta_vencimento?: number
-          dias_abono_maximo?: number
-          dias_direito_padrao?: number
-          maximo_parcelas?: number
-          meses_periodo_aquisitivo?: number
-          minimo_dias_parcela?: number
-          permitir_abono_pecuniario?: boolean
-          permitir_adiantamento_13o?: boolean
-          permitir_parcelamento?: boolean
-          regime_juridico: string
-          regras_adicionais?: string | null
-          updated_at?: string
-          updated_by?: string | null
-        }
-        Update: {
-          dias_alerta_vencimento?: number
-          dias_abono_maximo?: number
-          dias_direito_padrao?: number
-          maximo_parcelas?: number
-          meses_periodo_aquisitivo?: number
-          minimo_dias_parcela?: number
-          permitir_abono_pecuniario?: boolean
-          permitir_adiantamento_13o?: boolean
-          permitir_parcelamento?: boolean
-          regime_juridico?: string
-          regras_adicionais?: string | null
-          updated_at?: string
-          updated_by?: string | null
-        }
-        Relationships: []
-      }
-      gestao_rh_intercorrencias: {
-        Row: {
-          cargo: string | null
-          created_at: string
-          created_by: string | null
-          data_ocorrencia: string
-          horario: string | null
-          id: string
-          local: string | null
-          lotacao: string | null
-          matricula: string | null
-          providencias: string | null
-          relato: string
-          servidor_nome: string
-          status: string
-          tipo: string
-          updated_at: string
-          updated_by: string | null
-        }
-        Insert: {
-          cargo?: string | null
-          created_at?: string
-          created_by?: string | null
-          data_ocorrencia: string
-          horario?: string | null
-          id?: string
-          local?: string | null
-          lotacao?: string | null
-          matricula?: string | null
-          providencias?: string | null
-          relato: string
-          servidor_nome: string
-          status?: string
-          tipo: string
-          updated_at?: string
-          updated_by?: string | null
-        }
-        Update: {
-          cargo?: string | null
-          created_at?: string
-          created_by?: string | null
-          data_ocorrencia?: string
-          horario?: string | null
-          id?: string
-          local?: string | null
-          lotacao?: string | null
-          matricula?: string | null
-          providencias?: string | null
-          relato?: string
-          servidor_nome?: string
-          status?: string
-          tipo?: string
-          updated_at?: string
-          updated_by?: string | null
-        }
-        Relationships: []
-      }
-      gestao_gestao_rh_intercorrencias_historico: {
-        Row: {
-          acao: string
-          ator: string | null
-          created_at: string
-          dados_anteriores: Json | null
-          dados_novos: Json | null
-          id: string
-          intercorrencia_id: string
-        }
-        Insert: {
-          acao: string
-          ator?: string | null
-          created_at?: string
-          dados_anteriores?: Json | null
-          dados_novos?: Json | null
-          id?: string
-          intercorrencia_id: string
-        }
-        Update: {
-          acao?: string
-          ator?: string | null
-          created_at?: string
-          dados_anteriores?: Json | null
-          dados_novos?: Json | null
-          id?: string
-          intercorrencia_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "gestao_gestao_rh_intercorrencias_historico_intercorrencia_id_fkey"
-            columns: ["intercorrencia_id"]
-            isOneToOne: false
-            referencedRelation: "gestao_rh_intercorrencias"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      gestao_rh_servidores: {
-        Row: {
-          ativo: boolean
-          cpf: string
-          created_at: string
-          created_by: string | null
-          data_admissao: string
-          funcao: string
-          id: string
-          matricula: string | null
-          nome_completo: string
-          setor_id: string
-          updated_at: string
-          updated_by: string | null
-        }
-        Insert: {
-          ativo?: boolean
-          cpf: string
-          created_at?: string
-          created_by?: string | null
-          data_admissao: string
-          funcao: string
-          id?: string
-          matricula?: string | null
-          nome_completo: string
-          setor_id: string
-          updated_at?: string
-          updated_by?: string | null
-        }
-        Update: {
-          ativo?: boolean
-          cpf?: string
-          created_at?: string
-          created_by?: string | null
-          data_admissao?: string
-          funcao?: string
-          id?: string
-          matricula?: string | null
-          nome_completo?: string
-          setor_id?: string
-          updated_at?: string
-          updated_by?: string | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "gestao_rh_servidores_setor_id_fkey"
-            columns: ["setor_id"]
-            isOneToOne: false
-            referencedRelation: "setores"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      gestao_rh_intercorrencias_externas: {
-        Row: {
-          competencia: string
-          conferido_em: string | null
-          conferido_por: string | null
-          created_at: string
-          data_referencia: string
-          hora_entrada: string | null
-          hora_saida: string | null
-          horario: string | null
-          id: string
-          justificativa: string
-          justificativa_nao_aceite: string | null
-          minutos_calculados: number
-          natureza_horas: string
-          servidor_comunicado: boolean
-          servidor_comunicado_em: string | null
-          servidor_id: string
-          setor_id: string
-          status_conferencia: string
-          tipo: string
-          updated_at: string
-        }
-        Insert: {
-          competencia: string
-          conferido_em?: string | null
-          conferido_por?: string | null
-          created_at?: string
-          data_referencia: string
-          hora_entrada?: string | null
-          hora_saida?: string | null
-          horario?: string | null
-          id?: string
-          justificativa: string
-          justificativa_nao_aceite?: string | null
-          minutos_calculados?: number
-          natureza_horas: string
-          servidor_comunicado?: boolean
-          servidor_comunicado_em?: string | null
-          servidor_id: string
-          setor_id: string
-          status_conferencia?: string
-          tipo: string
-          updated_at?: string
-        }
-        Update: {
-          competencia?: string
-          conferido_em?: string | null
-          conferido_por?: string | null
-          created_at?: string
-          data_referencia?: string
-          hora_entrada?: string | null
-          hora_saida?: string | null
-          horario?: string | null
-          id?: string
-          justificativa?: string
-          justificativa_nao_aceite?: string | null
-          minutos_calculados?: number
-          natureza_horas?: string
-          servidor_comunicado?: boolean
-          servidor_comunicado_em?: string | null
-          servidor_id?: string
-          setor_id?: string
-          status_conferencia?: string
-          tipo?: string
-          updated_at?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "gestao_rh_intercorrencias_externas_servidor_id_fkey"
-            columns: ["servidor_id"]
-            isOneToOne: false
-            referencedRelation: "gestao_rh_servidores"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "gestao_rh_intercorrencias_externas_setor_id_fkey"
-            columns: ["setor_id"]
-            isOneToOne: false
-            referencedRelation: "setores"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      gestao_rh_competencias: {
-        Row: {
-          competencia: string
-          encerrada: boolean
-          encerrada_em: string | null
-          encerrada_por: string | null
-          setor_id: string
-        }
-        Insert: {
-          competencia: string
-          encerrada?: boolean
-          encerrada_em?: string | null
-          encerrada_por?: string | null
-          setor_id: string
-        }
-        Update: {
-          competencia?: string
-          encerrada?: boolean
-          encerrada_em?: string | null
-          encerrada_por?: string | null
-          setor_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "gestao_rh_competencias_setor_id_fkey"
-            columns: ["setor_id"]
-            isOneToOne: false
-            referencedRelation: "setores"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      gestao_rh_intercorrencias_log: {
-        Row: {
-          acao: string
-          ator: string | null
-          created_at: string
-          dados_anteriores: Json | null
-          dados_novos: Json | null
-          id: string
-          registro_id: string
-        }
-        Insert: {
-          acao: string
-          ator?: string | null
-          created_at?: string
-          dados_anteriores?: Json | null
-          dados_novos?: Json | null
-          id?: string
-          registro_id: string
-        }
-        Update: {
-          acao?: string
-          ator?: string | null
-          created_at?: string
-          dados_anteriores?: Json | null
-          dados_novos?: Json | null
-          id?: string
-          registro_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "gestao_rh_intercorrencias_log_registro_id_fkey"
-            columns: ["registro_id"]
-            isOneToOne: false
-            referencedRelation: "gestao_rh_intercorrencias_externas"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      gestao_rh_publica_rate_limit: {
-        Row: {
-          chave_hash: string
-          tentativas: number
-          updated_at: string
-          janela_inicio: string
-        }
-        Insert: {
-          chave_hash: string
-          tentativas?: number
-          updated_at?: string
-          janela_inicio?: string
-        }
-        Update: {
-          chave_hash?: string
-          tentativas?: number
-          updated_at?: string
-          janela_inicio?: string
-        }
-        Relationships: []
       }
       setor_permissoes_modulos: {
         Row: {
@@ -1533,26 +1146,6 @@ export type Database = {
           _role: Database["public"]["Enums"]["app_role"]
           _user_id: string
         }
-        Returns: boolean
-      }
-      gestao_rh_conferir_intercorrencia: {
-        Args: { p_aceita: boolean; p_justificativa?: string | null; p_registro_id: string }
-        Returns: undefined
-      }
-      gestao_rh_encerrar_competencia: {
-        Args: { p_competencia: string }
-        Returns: undefined
-      }
-      gestao_rh_marcar_servidor_comunicado: {
-        Args: { p_registro_id: string }
-        Returns: undefined
-      }
-      gestao_rh_publica_limitar_tentativas: {
-        Args: { p_chaves: string[]; p_janela_segundos?: number; p_limite?: number }
-        Returns: boolean
-      }
-      gestao_rh_usuario_eh_rh: {
-        Args: Record<PropertyKey, never>
         Returns: boolean
       }
       is_team_member: { Args: { _user_id: string }; Returns: boolean }
