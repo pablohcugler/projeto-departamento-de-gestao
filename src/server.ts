@@ -88,6 +88,8 @@ export default {
           requestCloudflareRuntimeAvailable: Boolean((request as RequestWithCloudflareRuntime).runtime?.cloudflare),
           requestCloudflareEnvAvailable: requestEnv !== undefined,
           runtimeBindingNames: getRelevantBindingNames(runtimeEnv),
+          requestRuntimeBindingNames: getRelevantBindingNames(requestEnv),
+          fetchArgumentBindingNames: getRelevantBindingNames(env),
           processEnvBindingNames: getRelevantBindingNames(
             typeof process !== "undefined" ? process.env : undefined,
           ),
