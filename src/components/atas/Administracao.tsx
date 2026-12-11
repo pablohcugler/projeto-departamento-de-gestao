@@ -10,7 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import {
   Search, ShieldCheck, UserRound, Users, KeyRound, Ban, CheckCircle2, RefreshCw,
-  Database, Download, FileArchive, FileText, Trash2, AlertTriangle, Cable, Settings2, ChevronDown,
+  Database, Download, FileArchive, FileText, Trash2, AlertTriangle, Cable, Settings2, ChevronDown, Building2,
 } from "lucide-react";
 import { ImportacaoLoteAtas } from "@/components/atas/ImportacaoLoteAtas";
 import { VERSAO_SISTEMA } from "@/lib/release-notes";
