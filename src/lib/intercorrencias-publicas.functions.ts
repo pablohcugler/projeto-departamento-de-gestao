@@ -3,12 +3,56 @@ import { getRequest } from "@tanstack/react-start/server";
 
 type TipoIntercorrencia = "Esquecimento" | "Reposição" | "Horas a compensar";
 
+type CloudflareRequest = Request & {
+  runtime?: {
+    cloudflare?: {
+      env?: Record<string, unknown>;
+    };
+  };
+};
+
+// No adapter Nitro/Cloudflare, os bindings estão associados à Request ativa.
+// Lê-os por requisição e mantém process.env como fallback para outros ambientes.
+function variavelServidor(nome: string): string {
+  let binding: unknown;
+  try {
+    const request = getRequest() as CloudflareRequest;
+    binding = request.runtime?.cloudflare?.env?.[nome];
+  } catch {
+    binding = undefined;
+  }
+
+  if (typeof binding === "string" && binding.trim()) return binding.trim();
+  if (typeof process !== "undefined") return process.env?.[nome]?.trim() ?? "";
+  return "";
+}
+
+// O cliente Supabase administrativo gerado pelo projeto lê as credenciais em
+// process.env. Sincroniza somente dentro do handler, nunca no módulo/navegador.
+function sincronizarBindingsServidor() {
+  if (typeof process === "undefined") return;
+  const nomes = [
+    "TURNSTILE_SITE_KEY",
+    "TURNSTILE_SECRET_KEY",
+    "RH_INTERCORRENCIA_PUBLIC_RATE_SECRET",
+    "SUPABASE_URL",
+    "SUPABASE_SECRET_KEY",
+    "SUPABASE_SERVICE_ROLE_KEY",
+  ];
+  for (const nome of nomes) {
+    const valor = variavelServidor(nome);
+    if (valor) process.env[nome] = valor;
+  }
+}
+
 export const obterConfiguracaoTurnstilePublica = createServerFn({ method: "GET" })
   .handler(async () => {
-    const siteKey = process.env["TURNSTILE_SITE_KEY"] || process.env["VITE_TURNSTILE_SITE_KEY"] || "";
+    sincronizarBindingsServidor();
+    const siteKey = variavelServidor("TURNSTILE_SITE_KEY")
+      || variavelServidor("VITE_TURNSTILE_SITE_KEY");
     return {
       siteKey,
-      secretConfigurado: Boolean(process.env["TURNSTILE_SECRET_KEY"]),
+      secretConfigurado: Boolean(variavelServidor("TURNSTILE_SECRET_KEY")),
     };
   });
 
@@ -52,7 +96,7 @@ async function hashIdentificador(salt: string, value: string) {
 }
 
 async function verificarTurnstile(token: string, ip: string) {
-  const secret = process.env["TURNSTILE_SECRET_KEY"];
+  const secret = variavelServidor("TURNSTILE_SECRET_KEY");
   if (!secret) {
     throw new Error("O formulário público ainda não foi ativado pelo administrador. Entre em contato com o RH.");
   }
@@ -72,8 +116,8 @@ async function verificarTurnstile(token: string, ip: string) {
 }
 
 async function protegerTentativas(cpf: string, ip: string) {
-  const secret = process.env["RH_INTERCORRENCIA_PUBLIC_RATE_SECRET"]
-    || process.env["TURNSTILE_SECRET_KEY"];
+  const secret = variavelServidor("RH_INTERCORRENCIA_PUBLIC_RATE_SECRET")
+    || variavelServidor("TURNSTILE_SECRET_KEY");
   if (!secret) throw new Error("Serviço público temporariamente indisponível.");
   const keys = [
     await hashIdentificador(secret, "ip:" + ip),
@@ -109,6 +153,7 @@ export const buscarServidorIntercorrenciaPublica = createServerFn({ method: "POS
     return { cpf, turnstileToken };
   })
   .handler(async ({ data }) => {
+    sincronizarBindingsServidor();
     const { ip } = contextoPublico();
     await verificarTurnstile(data.turnstileToken, ip);
     await protegerTentativas(data.cpf, ip);
@@ -183,6 +228,7 @@ export const registrarIntercorrenciaPublica = createServerFn({ method: "POST" })
     };
   })
   .handler(async ({ data }) => {
+    sincronizarBindingsServidor();
     const { ip } = contextoPublico();
     await verificarTurnstile(data.turnstileToken, ip);
     await protegerTentativas(data.cpf, ip);
