@@ -434,16 +434,19 @@ export function RegistroIntercorrenciaRH({ userId, onVoltar }: { userId: string;
                     </p>
                   </div>
                   <div className="flex items-center justify-between gap-2 sm:justify-end">
-                    <Badge className={statusCss(r.status_conferencia)}>{r.status_conferencia}</Badge>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="ghost"
-                      className="h-7 rounded-md px-2 text-[11px] text-muted-foreground hover:text-foreground"
-                      onClick={() => { setRegistro(r); setRecusa(""); setMostrarRecusa(false); }}
-                    >
-                      Analisar
-                    </Button>
+                    {r.status_conferencia === "Pendente de conferência" ? (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        className="h-7 rounded-md px-2.5 text-[11px] font-semibold text-amber-800 hover:bg-amber-100 hover:text-amber-900 dark:text-amber-300 dark:hover:bg-amber-950/50"
+                        onClick={() => { setRegistro(r); setRecusa(""); setMostrarRecusa(false); }}
+                      >
+                        Conferir
+                      </Button>
+                    ) : (
+                      <Badge className={statusCss(r.status_conferencia)}>{r.status_conferencia}</Badge>
+                    )}
                   </div>
                 </div>
               );
