@@ -86,17 +86,20 @@ END
 $$;
 
 -- Ativa o módulo para a lotação RH e para as unidades da Atenção Primária.
+-- Permissão para as unidades listadas da Atenção Primária e para RH.
 INSERT INTO public.setor_permissoes_modulos (setor_id, modulo, permitido)
 SELECT s.id, 'rh_intercorrencias', true
 FROM public.setores s
-WHERE (
-  s.nome = 'RH - Recursos Humanos'
-  OR (
-    s.ativo = true
-    AND s.nome NOT IN ('Gestão', 'Atenção Primária')
-    AND NOT EXISTS (SELECT 1 FROM public.setores filho WHERE filho.parent_id = s.id AND filho.ativo = true)
-  )
-)
+WHERE s.nome = 'RH - Recursos Humanos'
+   OR s.parent_id = (SELECT id FROM public.setores WHERE nome = 'Atenção Primária')
+ON CONFLICT (setor_id, modulo)
+DO UPDATE SET permitido = true, updated_at = now();
+
+-- O RH também conserva acesso ao módulo de Gestão de Férias.
+INSERT INTO public.setor_permissoes_modulos (setor_id, modulo, permitido)
+SELECT id, 'gestao_ferias', true
+FROM public.setores
+WHERE nome = 'RH - Recursos Humanos'
 ON CONFLICT (setor_id, modulo)
 DO UPDATE SET permitido = true, updated_at = now();
 
@@ -489,9 +492,12 @@ BEGIN
     SELECT 1 FROM public.gestao_rh_intercorrencias_externas r
     WHERE r.setor_id = v_setor_id
       AND r.competencia = p_competencia
-      AND r.status_conferencia = 'Pendente de conferência'
+      AND (
+        r.status_conferencia = 'Pendente de conferência'
+        OR (r.status_conferencia = 'Não aceito' AND r.servidor_comunicado = false)
+      )
   ) THEN
-    RAISE EXCEPTION 'Existem registros pendentes de conferência nesta competência.';
+    RAISE EXCEPTION 'Existem registros pendentes de conferência ou servidores que ainda precisam ser comunicados sobre o não aceite.';
   END IF;
 
   INSERT INTO public.gestao_rh_competencias (setor_id, competencia, encerrada, encerrada_por, encerrada_em)
