@@ -51,6 +51,18 @@ type RhCompetencia = {
   setor_id: string; competencia: string; encerrada: boolean;
   encerrada_por: string | null; encerrada_em: string | null;
 };
+type RhBancoHorasMovimento = {
+  id: string;
+  servidor_id: string;
+  setor_id: string;
+  categoria: "devedoras" | "compensacao";
+  tipo_movimento: "lancamento_manual_divida" | "lancamento_manual_compensacao" | "reposicao" | "horas_a_compensar";
+  minutos: number;
+  observacao: string;
+  intercorrencia_id: string | null;
+  created_by: string | null;
+  created_at: string;
+};
 type PeopleDatabase = Omit<Database, "public"> & {
   public: Omit<Database["public"], "Tables" | "Functions"> & {
     Tables: Database["public"]["Tables"] & {
@@ -60,6 +72,7 @@ type PeopleDatabase = Omit<Database, "public"> & {
       gestao_rh_servidores: Table<RhServidor, "nome_completo" | "cpf" | "data_admissao" | "funcao" | "setor_id">;
       gestao_rh_intercorrencias_externas: Table<RhRegistro>;
       gestao_rh_competencias: Table<RhCompetencia, "setor_id" | "competencia">;
+      gestao_rh_banco_horas_movimentos: Table<RhBancoHorasMovimento, "servidor_id" | "setor_id" | "categoria" | "tipo_movimento" | "minutos" | "observacao">;
     };
     Functions: Database["public"]["Functions"] & {
       gestao_rh_conferir_intercorrencia: {
@@ -68,6 +81,10 @@ type PeopleDatabase = Omit<Database, "public"> & {
       };
       gestao_rh_marcar_servidor_comunicado: { Args: { p_registro_id: string }; Returns: undefined };
       gestao_rh_encerrar_competencia: { Args: { p_competencia: string }; Returns: undefined };
+      gestao_rh_banco_horas_lancar_manual: {
+        Args: { p_servidor_id: string; p_categoria: "devedoras" | "compensacao"; p_horas: number; p_minutos: number; p_observacao: string };
+        Returns: string;
+      };
     };
   };
 };
