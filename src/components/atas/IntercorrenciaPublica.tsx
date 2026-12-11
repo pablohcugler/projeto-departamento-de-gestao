@@ -244,8 +244,8 @@ export function IntercorrenciaPublica() {
             <Button className="h-11 w-full" onClick={() => void consultarCpf()} disabled={configCarregando || !siteKey || !secretConfigurado || consultando || !turnstileToken || cpf.replace(/\D/g, "").length !== 11}>{consultando ? "Consultando cadastro..." : "Consultar CPF"}</Button>
           </div> : <div className="mt-6 space-y-5">
             <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4">
-              <div className="font-semibold text-emerald-950">Olá, {nomeServidor}!</div>
-              <p className="mt-1 text-sm text-emerald-900">Seu cadastro foi localizado. Selecione abaixo a ocorrência que deseja informar.</p>
+              <div className="font-semibold text-emerald-950">Cadastro localizado</div>
+              <p className="mt-1 text-sm text-emerald-900">Selecione abaixo a ocorrência que deseja informar.</p>
             </div>
 
             <div className="space-y-1.5">
