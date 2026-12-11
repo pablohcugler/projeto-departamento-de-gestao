@@ -1,4 +1,4 @@
-export const VERSAO_SISTEMA = "1.0.54";
+export const VERSAO_SISTEMA = "1.0.55";
 
 export type NotaVersao = {
   versao: string;
@@ -9,6 +9,17 @@ export type NotaVersao = {
 };
 
 export const HISTORICO_ATUALIZACOES: NotaVersao[] = [
+  {
+    versao: "1.0.55",
+    data: "11/12/2026",
+    titulo: "Diagnóstico do erro do widget Turnstile",
+    descricao: "Restaura a Site Key conforme a captura do painel e apresenta o código retornado pelo widget quando a Cloudflare rejeita a configuração.",
+    itens: [
+      "Restaura a sequência exata de sete letras A que aparece no painel do Worker.",
+      "Exibe o código numérico do erro Turnstile para distinguir chave inválida, hostname não autorizado ou widget desativado.",
+      "Mantém a validação da chave secreta exclusivamente no servidor."
+    ]
+  },
   {
     versao: "1.0.54",
     data: "11/12/2026",
