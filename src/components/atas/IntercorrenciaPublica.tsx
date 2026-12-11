@@ -26,7 +26,7 @@ declare global {
 type Tipo = "Esquecimento" | "Reposição" | "Horas a compensar";
 
 // Site Key do Turnstile: identificador público, destinado à configuração no navegador.
-const TURNSTILE_SITE_KEY_PUBLICA = "0x4AAAAAAAGqLXt97amTHnw1c";
+const TURNSTILE_SITE_KEY_PUBLICA = "0x4AAAAAAGqLXt97amTHnw1c";
 
 
 function formatarCpf(value: string) {
