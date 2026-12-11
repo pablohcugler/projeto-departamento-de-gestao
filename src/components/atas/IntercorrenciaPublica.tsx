@@ -233,8 +233,6 @@ export function IntercorrenciaPublica() {
 
         <div ref={turnstileRef} className="mt-5 min-h-[66px]" />
 
-        <div ref={turnstileRef} className="mt-5 min-h-[66px]" />
-
         {sucesso && <div className="mt-5 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900"><div className="flex items-center gap-2 font-semibold"><CheckCircle2 className="h-5 w-5"/> Registro recebido</div><p className="mt-1">{sucesso}</p><p className="mt-2 text-xs">Guarde o protocolo para eventual consulta junto ao RH.</p><button className="mt-3 font-semibold underline" onClick={limparFormulario}>Registrar outra ocorrência</button></div>}
 
         {!sucesso && <>
