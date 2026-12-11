@@ -1,4 +1,4 @@
-export const VERSAO_SISTEMA = "1.0.51";
+export const VERSAO_SISTEMA = "1.0.52";
 
 export type NotaVersao = {
   versao: string;
@@ -9,6 +9,17 @@ export type NotaVersao = {
 };
 
 export const HISTORICO_ATUALIZACOES: NotaVersao[] = [
+  {
+    versao: "1.0.52",
+    data: "11/12/2026",
+    titulo: "Encaminhamento dos bindings do Worker ao servidor",
+    descricao: "Encaminha as variáveis recebidas pelo entrypoint do Cloudflare para o contexto utilizado pelas funções de servidor.",
+    itens: [
+      "Disponibiliza os bindings na propriedade runtime.cloudflare.env da requisição processada pelo Nitro.",
+      "Encaminha, no servidor, as credenciais necessárias ao cliente administrativo do Supabase.",
+      "Mantém a aplicação compatível com ambientes de servidor que não utilizam bindings Cloudflare."
+    ]
+  },
   {
     versao: "1.0.51",
     data: "11/12/2026",
