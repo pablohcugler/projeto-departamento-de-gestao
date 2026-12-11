@@ -1,4 +1,4 @@
-export const VERSAO_SISTEMA = "1.0.71";
+export const VERSAO_SISTEMA = "1.0.72";
 
 export type NotaVersao = {
   versao: string;
@@ -9,6 +9,18 @@ export type NotaVersao = {
 };
 
 export const HISTORICO_ATUALIZACOES: NotaVersao[] = [
+  {
+    versao: "1.0.72",
+    data: "11/12/2026",
+    titulo: "Banco de horas com saldo e extrato individual",
+    descricao: "Adiciona tela por subsetor para consultar saldos de horas devedoras e de compensação, realizar lançamentos manuais e acompanhar o extrato de cada servidor.",
+    itens: [
+      "Permite lançamentos manuais em horas e minutos, com observação e identificação do responsável.",
+      "Reposições aceitas abatêm horas devedoras e ocorrências de horas a compensar aceitas creditam o saldo para folga futura.",
+      "Os lançamentos e a alteração do status da intercorrência são realizados na mesma transação do banco de dados.",
+      "Importa no extrato os créditos históricos de horas a compensar que já estavam conferidos.",
+    ],
+  },
   {
     versao: "1.0.71",
     data: "11/12/2026",
