@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { buscarServidorIntercorrenciaPublica, registrarIntercorrenciaPublica } from "@/lib/intercorrencias-publicas.functions";
+import { buscarServidorIntercorrenciaPublica, obterConfiguracaoTurnstilePublica, registrarIntercorrenciaPublica } from "@/lib/intercorrencias-publicas.functions";
 
 declare global {
   interface Window {
@@ -24,7 +24,7 @@ declare global {
 }
 
 type Tipo = "Esquecimento" | "Reposição" | "Horas a compensar";
-const SITE_KEY = (import.meta as ImportMeta & { env: Record<string, string | undefined> }).env["VITE_TURNSTILE_SITE_KEY"] ?? "";
+
 
 function formatarCpf(value: string) {
   const d = value.replace(/\D/g, "").slice(0, 11);
@@ -47,10 +47,14 @@ function erroTexto(error: unknown) {
 
 export function IntercorrenciaPublica() {
   const buscarServidorFn = useServerFn(buscarServidorIntercorrenciaPublica);
+  const obterTurnstileConfigFn = useServerFn(obterConfiguracaoTurnstilePublica);
   const registrarIntercorrenciaFn = useServerFn(registrarIntercorrenciaPublica);
   const turnstileRef = useRef<HTMLDivElement>(null);
   const widgetIdRef = useRef<string | null>(null);
   const [turnstileToken, setTurnstileToken] = useState("");
+  const [siteKey, setSiteKey] = useState("");
+  const [configCarregando, setConfigCarregando] = useState(true);
+  const [configErro, setConfigErro] = useState("");
   const [cpf, setCpf] = useState("");
   const [servidorId, setServidorId] = useState("");
   const [nomeServidor, setNomeServidor] = useState("");
@@ -66,14 +70,31 @@ export function IntercorrenciaPublica() {
   const [sucesso, setSucesso] = useState("");
 
   useEffect(() => {
-    if (!SITE_KEY || !turnstileRef.current) return;
+    let ativo = true;
+    void obterTurnstileConfigFn()
+      .then((config) => {
+        if (!ativo) return;
+        setSiteKey(config.siteKey);
+        setConfigErro(config.siteKey ? "" : "A variável TURNSTILE_SITE_KEY ainda não foi cadastrada no Worker.");
+      })
+      .catch((e: unknown) => {
+        if (ativo) setConfigErro(e instanceof Error ? e.message : "Não foi possível carregar a configuração de segurança.");
+      })
+      .finally(() => {
+        if (ativo) setConfigCarregando(false);
+      });
+    return () => { ativo = false; };
+  }, [obterTurnstileConfigFn]);
+
+  useEffect(() => {
+    if (!siteKey || !turnstileRef.current) return;
     let cancelled = false;
     let script = document.querySelector<HTMLScriptElement>('script[data-rh-turnstile="true"]');
 
     const renderWidget = () => {
       if (cancelled || !turnstileRef.current || !window.turnstile || widgetIdRef.current) return;
       widgetIdRef.current = window.turnstile.render(turnstileRef.current, {
-        sitekey: SITE_KEY,
+        sitekey: siteKey,
         theme: "auto",
         callback: (token) => setTurnstileToken(token),
         "expired-callback": () => setTurnstileToken(""),
@@ -100,7 +121,7 @@ export function IntercorrenciaPublica() {
         widgetIdRef.current = null;
       }
     };
-  }, []);
+  }, [siteKey]);
 
   function renovarVerificacao() {
     setTurnstileToken("");
@@ -213,8 +234,8 @@ export function IntercorrenciaPublica() {
         {!sucesso && <>
           {!servidorId ? <div className="mt-3 space-y-3">
             <div className="space-y-1.5"><Label>Informe seu CPF</Label><Input className="h-11 border-slate-300 bg-white text-slate-900" inputMode="numeric" autoComplete="off" placeholder="000.000.000-00" value={formatarCpf(cpf)} onChange={(e) => { setCpf(e.target.value.replace(/\D/g, "").slice(0, 11)); setErro(""); }}/></div>
-            {!SITE_KEY && <p className="text-xs text-amber-800">O formulário público está aguardando a configuração do verificador de segurança pelo administrador.</p>}
-            <Button className="h-11 w-full" onClick={() => void consultarCpf()} disabled={consultando || !SITE_KEY || !turnstileToken || cpf.replace(/\D/g, "").length !== 11}>{consultando ? "Consultando cadastro..." : "Consultar CPF"}</Button>
+            {!siteKey && <p className="text-xs text-amber-800">{configCarregando ? "Carregando configuração de segurança..." : (configErro || "O formulário público aguarda a configuração do Turnstile no Worker.")}</p>}
+            <Button className="h-11 w-full" onClick={() => void consultarCpf()} disabled={configCarregando || !siteKey || consultando || !turnstileToken || cpf.replace(/\D/g, "").length !== 11}>{consultando ? "Consultando cadastro..." : "Consultar CPF"}</Button>
           </div> : <div className="mt-6 space-y-5">
             <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4">
               <div className="text-xs font-semibold uppercase tracking-wide text-emerald-800">Servidor identificado</div>
