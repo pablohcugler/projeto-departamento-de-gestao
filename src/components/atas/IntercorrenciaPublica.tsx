@@ -54,6 +54,7 @@ export function IntercorrenciaPublica() {
   const [turnstileToken, setTurnstileToken] = useState("");
   const [siteKey, setSiteKey] = useState("");
   const [configCarregando, setConfigCarregando] = useState(true);
+  const [secretConfigurado, setSecretConfigurado] = useState(false);
   const [configErro, setConfigErro] = useState("");
   const [cpf, setCpf] = useState("");
   const [servidorId, setServidorId] = useState("");
@@ -75,7 +76,12 @@ export function IntercorrenciaPublica() {
       .then((config) => {
         if (!ativo) return;
         setSiteKey(config.siteKey);
-        setConfigErro(config.siteKey ? "" : "A variável TURNSTILE_SITE_KEY ainda não foi cadastrada no Worker.");
+        setSecretConfigurado(config.secretConfigurado);
+        setConfigErro(!config.siteKey
+          ? "Cadastre TURNSTILE_SITE_KEY como variável de texto no Worker."
+          : !config.secretConfigurado
+            ? "Cadastre TURNSTILE_SECRET_KEY como Secret no ambiente do servidor."
+            : "");
       })
       .catch((e: unknown) => {
         if (ativo) setConfigErro(e instanceof Error ? e.message : "Não foi possível carregar a configuração de segurança.");
@@ -220,7 +226,7 @@ export function IntercorrenciaPublica() {
         <div className="flex items-start gap-3">
           <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-blue-50 text-blue-800"><FileText className="h-5 w-5"/></div>
           <div>
-            <h2 className="text-lg font-semibold">Olá!</h2>
+            <h2 className="text-lg font-semibold">{nomeServidor ? `Olá, ${nomeServidor}!` : "Olá!"}</h2>
             <p className="mt-1 text-sm leading-relaxed text-slate-600">No intuito de simplificar o sistema para registro de intercorrência, criamos esta ferramenta para melhor gestão e agilidade para todos.</p>
           </div>
         </div>
@@ -234,12 +240,12 @@ export function IntercorrenciaPublica() {
         {!sucesso && <>
           {!servidorId ? <div className="mt-3 space-y-3">
             <div className="space-y-1.5"><Label>Informe seu CPF</Label><Input className="h-11 border-slate-300 bg-white text-slate-900" inputMode="numeric" autoComplete="off" placeholder="000.000.000-00" value={formatarCpf(cpf)} onChange={(e) => { setCpf(e.target.value.replace(/\D/g, "").slice(0, 11)); setErro(""); }}/></div>
-            {!siteKey && <p className="text-xs text-amber-800">{configCarregando ? "Carregando configuração de segurança..." : (configErro || "O formulário público aguarda a configuração do Turnstile no Worker.")}</p>}
-            <Button className="h-11 w-full" onClick={() => void consultarCpf()} disabled={configCarregando || !siteKey || consultando || !turnstileToken || cpf.replace(/\D/g, "").length !== 11}>{consultando ? "Consultando cadastro..." : "Consultar CPF"}</Button>
+            {(!siteKey || !secretConfigurado) && <p className="text-xs text-amber-800">{configCarregando ? "Carregando configuração de segurança..." : (configErro || "O formulário público aguarda a configuração do Turnstile no servidor.")}</p>}
+            <Button className="h-11 w-full" onClick={() => void consultarCpf()} disabled={configCarregando || !siteKey || !secretConfigurado || consultando || !turnstileToken || cpf.replace(/\D/g, "").length !== 11}>{consultando ? "Consultando cadastro..." : "Consultar CPF"}</Button>
           </div> : <div className="mt-6 space-y-5">
             <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4">
-              <div className="text-xs font-semibold uppercase tracking-wide text-emerald-800">Servidor identificado</div>
-              <div className="mt-1 text-lg font-bold uppercase text-emerald-950">{nomeServidor}</div>
+              <div className="font-semibold text-emerald-950">Olá, {nomeServidor}!</div>
+              <p className="mt-1 text-sm text-emerald-900">Seu cadastro foi localizado. Selecione abaixo a ocorrência que deseja informar.</p>
             </div>
 
             <div className="space-y-1.5">
