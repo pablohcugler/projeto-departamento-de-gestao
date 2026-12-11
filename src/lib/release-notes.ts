@@ -1,4 +1,4 @@
-export const VERSAO_SISTEMA = "1.0.70";
+export const VERSAO_SISTEMA = "1.0.71";
 
 export type NotaVersao = {
   versao: string;
@@ -9,6 +9,16 @@ export type NotaVersao = {
 };
 
 export const HISTORICO_ATUALIZACOES: NotaVersao[] = [
+  {
+    versao: "1.0.71",
+    data: "11/12/2026",
+    titulo: "Orientações específicas para reposição e esquecimento",
+    descricao: "O formulário orienta que a reposição gera horas para compensação de horas devedoras e que, no esquecimento, seja informado apenas o horário esquecido.",
+    itens: [
+      "Diferencia o texto explicativo do total calculado para Reposição.",
+      "Acrescenta uma observação diretamente abaixo do campo de horário em Esquecimento.",
+    ],
+  },
   {
     versao: "1.0.70",
     data: "11/12/2026",
