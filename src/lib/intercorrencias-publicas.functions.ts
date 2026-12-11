@@ -1,5 +1,4 @@
-const API_URL =
-  "https://projeto-departamento-de-gestao.pablohrogerio.workers.dev/api/public/rh-intercorrencia";
+const API_URL = "/api/public/rh-intercorrencia";
 
 type BuscarServidorInput = {
   cpf: string;
