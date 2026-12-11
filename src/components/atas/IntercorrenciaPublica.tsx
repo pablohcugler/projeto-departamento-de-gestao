@@ -1,5 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { AlertTriangle, CheckCircle2, Clock3, FileText, ShieldCheck } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { buscarServidorIntercorrenciaPublica, registrarIntercorrenciaPublica } from "@/lib/intercorrencias-publicas.functions";
 
 declare global {
@@ -200,9 +204,9 @@ export function IntercorrenciaPublica() {
         {sucesso && <div className="mt-5 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900"><div className="flex items-center gap-2 font-semibold"><CheckCircle2 className="h-5 w-5"/> Registro recebido</div><p className="mt-1">{sucesso}</p><p className="mt-2 text-xs">Guarde o protocolo para eventual consulta junto ao RH.</p><button className="mt-3 font-semibold underline" onClick={limparFormulario}>Registrar outra ocorrência</button></div>}
 
         {!sucesso && <>
-          {!servidorId ? <div className="mt-6 space-y-3">
+          <div ref={turnstileRef} className="mt-5 min-h-[66px]" />
+          {!servidorId ? <div className="mt-3 space-y-3">
             <div className="space-y-1.5"><Label>Informe seu CPF</Label><Input className="h-11 border-slate-300 bg-white text-slate-900" inputMode="numeric" autoComplete="off" placeholder="000.000.000-00" value={formatarCpf(cpf)} onChange={(e) => { setCpf(e.target.value.replace(/\D/g, "").slice(0, 11)); setErro(""); }}/></div>
-            <div ref={turnstileRef} className="min-h-[66px]" />
             {!SITE_KEY && <p className="text-xs text-amber-800">O formulário público está aguardando a configuração do verificador de segurança pelo administrador.</p>}
             <Button className="h-11 w-full" onClick={() => void consultarCpf()} disabled={consultando || !SITE_KEY || !turnstileToken || cpf.replace(/\D/g, "").length !== 11}>{consultando ? "Consultando cadastro..." : "Consultar CPF"}</Button>
           </div> : <div className="mt-6 space-y-5">
@@ -238,7 +242,6 @@ export function IntercorrenciaPublica() {
 
               <div className="space-y-1.5"><Label>Justificativa *</Label><Textarea rows={5} maxLength={2000} className="border-slate-300 bg-white text-slate-900" placeholder="Descreva o motivo da ocorrência..." value={justificativa} onChange={(e) => setJustificativa(e.target.value)}/><p className="text-right text-xs text-slate-500">{justificativa.length}/2.000 caracteres</p></div>
 
-              <div ref={turnstileRef} className="min-h-[66px]" />
               <div className="flex flex-wrap gap-2"><Button className="h-11 flex-1" onClick={() => void enviar()} disabled={enviando || !turnstileToken}>{enviando ? "Enviando..." : "Enviar registro"}</Button><Button className="h-11" variant="outline" onClick={limparFormulario}>Cancelar</Button></div>
             </>}
           </div>}
