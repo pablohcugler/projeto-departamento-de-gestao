@@ -38,6 +38,33 @@ CREATE UNIQUE INDEX IF NOT EXISTS gestao_rh_banco_horas_intercorrencia_unique
   ON public.gestao_rh_banco_horas_movimentos (intercorrencia_id)
   WHERE intercorrencia_id IS NOT NULL;
 
+-- Importa automaticamente créditos de horas a compensar já aceitos antes da implantação.
+-- Reposições antigas não são abatidas aqui: o saldo inicial devedor deve ser lançado
+-- manualmente já considerando as reposições anteriores, para não duplicar abatimentos.
+INSERT INTO public.gestao_rh_banco_horas_movimentos (
+  servidor_id, setor_id, categoria, tipo_movimento, minutos,
+  observacao, intercorrencia_id, created_by, created_at
+)
+SELECT
+  r.servidor_id,
+  r.setor_id,
+  'compensacao',
+  'horas_a_compensar',
+  r.minutos_calculados,
+  'Importação do histórico: horas a compensar aceitas em ' || to_char(r.data_referencia, 'DD/MM/YYYY'),
+  r.id,
+  r.conferido_por,
+  coalesce(r.conferido_em, r.updated_at, r.created_at)
+FROM public.gestao_rh_intercorrencias_externas r
+WHERE r.status_conferencia = 'Conferido'
+  AND r.natureza_horas = 'credito'
+  AND r.minutos_calculados > 0
+  AND NOT EXISTS (
+    SELECT 1
+    FROM public.gestao_rh_banco_horas_movimentos m
+    WHERE m.intercorrencia_id = r.id
+  );
+
 ALTER TABLE public.gestao_rh_banco_horas_movimentos ENABLE ROW LEVEL SECURITY;
 
 GRANT SELECT ON public.gestao_rh_banco_horas_movimentos TO authenticated;
@@ -80,7 +107,7 @@ BEGIN
     RAISE EXCEPTION 'Usuário sem autorização para movimentar o banco de horas.';
   END IF;
 
-  IF p_categoria NOT IN ('devedoras', 'compensacao') THEN
+  IF p_categoria IS NULL OR p_categoria NOT IN ('devedoras', 'compensacao') THEN
     RAISE EXCEPTION 'Selecione uma categoria válida para o lançamento.';
   END IF;
 
