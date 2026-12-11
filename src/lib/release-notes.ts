@@ -1,4 +1,4 @@
-export const VERSAO_SISTEMA = "1.0.59";
+export const VERSAO_SISTEMA = "1.0.60";
 
 export type NotaVersao = {
   versao: string;
@@ -9,6 +9,17 @@ export type NotaVersao = {
 };
 
 export const HISTORICO_ATUALIZACOES: NotaVersao[] = [
+  {
+    versao: "1.0.60",
+    data: "11/12/2026",
+    titulo: "Preparação para implantação contínua no Cloudflare",
+    descricao: "Define explicitamente o nome do Worker existente e preserva as variáveis configuradas pelo painel durante novas implantações.",
+    itens: [
+      "Alinha o nome do Worker ao recurso projeto-departamento-de-gestao já existente no Cloudflare.",
+      "Preserva as variáveis de ambiente configuradas no painel por meio de keep_vars.",
+      "Prepara o projeto para conexão GitHub em Workers Builds e implantação automática da branch main."
+    ]
+  },
   {
     versao: "1.0.59",
     data: "11/12/2026",
