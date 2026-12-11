@@ -135,7 +135,9 @@ export function getRhPublicWorkerHealth(rawEnv: unknown) {
   const supabaseUrlSource = getEnvSource(env, "SUPABASE_URL");
 
   return {
-    runtimeBindingsAvailable: Object.keys(env).length > 0,
+    runtimeBindingsAvailable: turnstileSource !== "missing"
+      || supabaseSecretSource !== "missing"
+      || supabaseUrlSource !== "missing",
     turnstileSecretConfigured: turnstileSource !== "missing",
     turnstileSecretSource: turnstileSource,
     supabaseSecretConfigured: supabaseSecretSource !== "missing",
