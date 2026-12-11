@@ -73,6 +73,7 @@ export function RegistroIntercorrenciaRH({ userId, onVoltar }: { userId: string;
   const [recusa, setRecusa] = useState("");
   const [mostrarRecusa, setMostrarRecusa] = useState(false);
   const [unidadeAbertaRh, setUnidadeAbertaRh] = useState<string | null>(null);
+  const [servidorHistoricoId, setServidorHistoricoId] = useState<string | null>(null);
   const [dialogServidor, setDialogServidor] = useState(false);
   const [servidorEditando, setServidorEditando] = useState<Servidor | null>(null);
   const [nome, setNome] = useState("");
@@ -141,6 +142,10 @@ export function RegistroIntercorrenciaRH({ userId, onVoltar }: { userId: string;
   const registros = registrosQ.data ?? [];
   const fechamentos = fechamentosQ.data ?? [];
   const daUnidade = registros.filter((r) => r.setor_id === setorAtual?.id);
+  const servidorHistorico = servidores.find((s) => s.id === servidorHistoricoId) ?? null;
+  const registrosDoServidor = servidorHistoricoId
+    ? daUnidade.filter((r) => r.servidor_id === servidorHistoricoId)
+    : [];
   const fechamentoAtual = fechamentos.some((f) => f.setor_id === setorAtual?.id && f.encerrada);
   const pendentes = daUnidade.filter((r) => r.status_conferencia === "Pendente de conferência").length;
   const comunicar = daUnidade.filter((r) => r.status_conferencia === "Não aceito" && !r.servidor_comunicado).length;
@@ -368,26 +373,118 @@ export function RegistroIntercorrenciaRH({ userId, onVoltar }: { userId: string;
       </section>}
     </> : <>
       <div className="grid gap-3 sm:grid-cols-3">
-        <div className="rounded-xl border bg-card p-4"><div className="text-sm text-muted-foreground">Registros na competência</div><div className="mt-1 text-2xl font-bold">{daUnidade.length}</div></div>
-        <div className="rounded-xl border bg-card p-4"><div className="text-sm text-muted-foreground">Pendentes</div><div className="mt-1 text-2xl font-bold">{pendentes}</div></div>
-        <div className="rounded-xl border bg-card p-4"><div className="text-sm text-muted-foreground">Conferidos</div><div className="mt-1 text-2xl font-bold">{daUnidade.filter((r) => r.status_conferencia === "Conferido").length}</div></div>
+        <div className="rounded-xl border border-border/60 bg-card px-4 py-3"><div className="text-xs font-medium text-muted-foreground">Registros na competência</div><div className="mt-1 text-2xl font-semibold tracking-tight tabular-nums">{daUnidade.length}</div></div>
+        <div className="rounded-xl border border-border/60 bg-card px-4 py-3"><div className="text-xs font-medium text-muted-foreground">Pendentes</div><div className="mt-1 text-2xl font-semibold tracking-tight tabular-nums">{pendentes}</div></div>
+        <div className="rounded-xl border border-border/60 bg-card px-4 py-3"><div className="text-xs font-medium text-muted-foreground">Conferidos</div><div className="mt-1 text-2xl font-semibold tracking-tight tabular-nums">{daUnidade.filter((r) => r.status_conferencia === "Conferido").length}</div></div>
       </div>
-      <section className="space-y-3 rounded-xl border bg-card p-4">
-        <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-semibold">Registros externos da unidade</h2><p className="text-sm text-muted-foreground">Abra individualmente para validar ou justificar o não aceite.</p></div>
+      <section className="overflow-hidden rounded-2xl border border-border/60 bg-card shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/60 px-5 py-4">
+          <div>
+            <h2 className="text-sm font-semibold tracking-tight">Intercorrências da unidade</h2>
+            <p className="mt-0.5 text-xs text-muted-foreground">Selecione o nome do servidor para consultar todos os registros dele nesta competência.</p>
+          </div>
           <div className="flex flex-wrap items-center gap-2">
-            {fechamentoAtual && <Badge className="border-emerald-300 bg-emerald-50 text-emerald-800"><LockKeyhole className="mr-1 h-3 w-3"/> Competência encerrada</Badge>}
-            <Button onClick={() => void encerrarCompetencia()} disabled={fechamentoAtual || !podeEncerrar}><LockKeyhole className="h-4 w-4"/> Encerrar competência</Button>
+            {fechamentoAtual && <Badge className="border-emerald-200 bg-emerald-50/80 text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200"><LockKeyhole className="mr-1 h-3 w-3"/> Competência encerrada</Badge>}
+            <Button size="sm" className="h-9 rounded-lg px-3" onClick={() => void encerrarCompetencia()} disabled={fechamentoAtual || !podeEncerrar}><LockKeyhole className="h-3.5 w-3.5"/> Encerrar competência</Button>
           </div>
         </div>
-        {(!podeEncerrar || daUnidade.length === 0) && !fechamentoAtual && <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950"><ShieldAlert className="mr-2 inline h-4 w-4"/> {daUnidade.length === 0 ? "Não há registros nesta competência. A unidade poderá encerrar quando confirmar que não existem lançamentos pendentes." : "Confira todos os registros e comunique os eventuais não aceites antes de encerrar a competência."}</div>}
-        {daUnidade.length === 0 ? <div className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">Nenhum registro externo recebido nesta competência.</div> : <div className="space-y-2">{daUnidade.map((r) => {
-          const servidor = servidores.find((s) => s.id === r.servidor_id);
-          return <button key={r.id} type="button" onClick={() => { setRegistro(r); setRecusa(""); setMostrarRecusa(false); }} className="flex w-full flex-wrap items-center justify-between gap-3 rounded-lg border p-3 text-left hover:bg-muted/40">
-            <div><div className="font-semibold">{servidor?.nome_completo ?? "Servidor não identificado"}</div><div className="text-xs text-muted-foreground">{r.tipo} · {dataBR(r.data_referencia)} · {r.tipo === "Esquecimento" ? "Horário " + (r.horario ?? "—") : (r.hora_entrada ?? "") + " às " + (r.hora_saida ?? "") + " · " + tempo(r.minutos_calculados)}</div></div>
-            <Badge className={statusCss(r.status_conferencia)}>{r.status_conferencia}</Badge>
-          </button>;
-        })}</div>}
+        {(!podeEncerrar || daUnidade.length === 0) && !fechamentoAtual && <div className="mx-4 mt-4 rounded-lg border border-amber-200/70 bg-amber-50/60 px-3 py-2.5 text-xs text-amber-950 dark:border-amber-900/70 dark:bg-amber-950/20 dark:text-amber-100"><ShieldAlert className="mr-2 inline h-3.5 w-3.5"/> {daUnidade.length === 0 ? "Não há registros nesta competência. A unidade poderá encerrar quando confirmar que não existem lançamentos pendentes." : "Confira todos os registros e comunique os eventuais não aceites antes de encerrar a competência."}</div>}
+        {daUnidade.length === 0 ? (
+          <div className="px-6 py-14 text-center">
+            <p className="text-sm font-medium">Nenhuma intercorrência registrada</p>
+            <p className="mt-1 text-xs text-muted-foreground">Não há lançamentos para esta unidade nesta competência.</p>
+          </div>
+        ) : (
+          <div className="divide-y divide-border/60">
+            {daUnidade.map((r) => {
+              const servidor = servidores.find((s) => s.id === r.servidor_id);
+              const horarioResumo = r.tipo === "Esquecimento"
+                ? "Horário " + (r.horario ?? "—")
+                : (r.hora_entrada ?? "") + " às " + (r.hora_saida ?? "") + " · " + tempo(r.minutos_calculados);
+              return (
+                <div key={r.id} className="grid grid-cols-1 items-center gap-3 px-4 py-3 transition-colors hover:bg-muted/20 sm:grid-cols-[minmax(0,1fr)_auto] sm:px-5">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                      <button
+                        type="button"
+                        onClick={() => setServidorHistoricoId(r.servidor_id)}
+                        className="max-w-full truncate text-left text-sm font-semibold tracking-tight text-foreground decoration-primary/50 underline-offset-4 hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                        title="Ver todas as intercorrências deste servidor na competência"
+                      >
+                        {servidor?.nome_completo ?? "Servidor não identificado"}
+                      </button>
+                      <span className="text-[11px] text-muted-foreground">· Registrado em {dataHoraBR(r.created_at)}</span>
+                    </div>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      <span className="font-medium text-foreground/80">{r.tipo}</span>
+                      <span className="mx-1.5 text-border">·</span>
+                      {dataBR(r.data_referencia)}
+                      <span className="mx-1.5 text-border">·</span>
+                      {horarioResumo}
+                    </p>
+                  </div>
+                  <div className="flex items-center justify-between gap-3 sm:justify-end">
+                    <Badge className={statusCss(r.status_conferencia)}>{r.status_conferencia}</Badge>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      className="h-8 rounded-md px-2.5 text-xs text-muted-foreground hover:text-foreground"
+                      onClick={() => { setRegistro(r); setRecusa(""); setMostrarRecusa(false); }}
+                    >
+                      Analisar
+                    </Button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
       </section>
+
+      <Dialog open={!!servidorHistoricoId} onOpenChange={(open) => !open && setServidorHistoricoId(null)}>
+        <DialogContent className="max-h-[88vh] overflow-y-auto rounded-2xl sm:max-w-2xl">
+          <DialogHeader>
+            <DialogTitle className="text-base tracking-tight">Histórico de intercorrências</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-1">
+            <p className="text-sm font-semibold">{servidorHistorico?.nome_completo ?? "Servidor"}</p>
+            <p className="text-xs text-muted-foreground">
+              {registrosDoServidor.length} registro(s) na competência de {labelCompetencia}.
+            </p>
+          </div>
+          <div className="mt-2 divide-y divide-border/60 rounded-xl border border-border/60">
+            {registrosDoServidor.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                className="flex w-full flex-col gap-2 px-4 py-3 text-left transition-colors hover:bg-muted/30 sm:flex-row sm:items-center sm:justify-between"
+                onClick={() => {
+                  setServidorHistoricoId(null);
+                  setRegistro(item);
+                  setRecusa("");
+                  setMostrarRecusa(false);
+                }}
+              >
+                <div className="min-w-0">
+                  <p className="text-sm font-medium">{item.tipo} <span className="font-normal text-muted-foreground">· {dataBR(item.data_referencia)}</span></p>
+                  <p className="mt-0.5 text-xs text-muted-foreground">
+                    {item.tipo === "Esquecimento" ? "Horário " + (item.horario ?? "—") : (item.hora_entrada ?? "") + " às " + (item.hora_saida ?? "") + " · " + tempo(item.minutos_calculados)}
+                    <span className="mx-1.5 text-border">·</span>
+                    Registrado em {dataHoraBR(item.created_at)}
+                  </p>
+                  <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">{item.justificativa}</p>
+                </div>
+                <div className="flex shrink-0 items-center justify-between gap-3 sm:justify-end">
+                  <Badge className={statusCss(item.status_conferencia)}>{item.status_conferencia}</Badge>
+                  <span className="text-xs font-medium text-primary">Ver detalhes →</span>
+                </div>
+              </button>
+            ))}
+            {registrosDoServidor.length === 0 && <p className="px-4 py-8 text-center text-xs text-muted-foreground">Nenhum registro encontrado nesta competência.</p>}
+          </div>
+        </DialogContent>
+      </Dialog>
     </>}
 
     <div className="flex items-start gap-2 rounded-xl border bg-muted/30 p-3 text-xs text-muted-foreground"><ShieldAlert className="mt-0.5 h-4 w-4 shrink-0"/> Os registros externos chegam como pendentes. Registros não aceitos exigem justificativa e comunicação ao servidor antes do encerramento mensal.</div>
