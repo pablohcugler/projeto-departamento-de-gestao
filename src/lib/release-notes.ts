@@ -1,4 +1,4 @@
-export const VERSAO_SISTEMA = "1.0.66";
+export const VERSAO_SISTEMA = "1.0.67";
 
 export type NotaVersao = {
   versao: string;
@@ -9,6 +9,17 @@ export type NotaVersao = {
 };
 
 export const HISTORICO_ATUALIZACOES: NotaVersao[] = [
+  {
+    versao: "1.0.67",
+    data: "11/12/2026",
+    titulo: "Separação das telas de RH e responsáveis por subsetor",
+    descricao: "O painel completo de conferência e cadastro fica restrito à lotação de Recursos Humanos; responsáveis de subsetor visualizam a lista de registros da própria lotação e competência.",
+    itens: [
+      "A identificação do painel considera a lotação RH, sem converter automaticamente todo administrador do sistema em usuário de RH.",
+      "As consultas de registros e encerramentos dos responsáveis são filtradas pelo subsetor vinculado ao perfil.",
+    ],
+  },
+
   {
     versao: "1.0.66",
     data: "11/12/2026",
