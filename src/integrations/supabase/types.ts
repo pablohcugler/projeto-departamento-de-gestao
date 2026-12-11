@@ -1535,6 +1535,26 @@ export type Database = {
         }
         Returns: boolean
       }
+      gestao_rh_conferir_intercorrencia: {
+        Args: { p_aceita: boolean; p_justificativa?: string | null; p_registro_id: string }
+        Returns: undefined
+      }
+      gestao_rh_encerrar_competencia: {
+        Args: { p_competencia: string }
+        Returns: undefined
+      }
+      gestao_rh_marcar_servidor_comunicado: {
+        Args: { p_registro_id: string }
+        Returns: undefined
+      }
+      gestao_rh_publica_limitar_tentativas: {
+        Args: { p_chaves: string[]; p_janela_segundos?: number; p_limite?: number }
+        Returns: boolean
+      }
+      gestao_rh_usuario_eh_rh: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
       is_team_member: { Args: { _user_id: string }; Returns: boolean }
       login_cpf_rate_limit: {
         Args: { p_keys: string[]; p_mode?: string }
