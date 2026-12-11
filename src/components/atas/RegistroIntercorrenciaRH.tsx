@@ -358,7 +358,7 @@ export function RegistroIntercorrenciaRH({ userId, onVoltar }: { userId: string;
                   <div className="mt-1 text-xs text-muted-foreground">{r.tipo} · {dataBR(r.data_referencia)} · {r.tipo === "Esquecimento" ? r.horario : (r.hora_entrada ?? "") + " às " + (r.hora_saida ?? "") + " · " + tempo(r.minutos_calculados)}</div>
                   <p className="mt-2 whitespace-pre-wrap">{r.justificativa}</p>
                   {r.justificativa_nao_aceite && <p className="mt-2 rounded bg-red-50 p-2 text-red-900">Não aceito: {r.justificativa_nao_aceite}</p>}
-                  {r.status_conferencia === "Não aceito" && <p className="mt-1 text-xs text-muted-foreground">Servidor comunicado: {r.servidor_comunicado ? "Sim" : "Pendente"}</p>}
+                  {r.status_conferencia === "Não aceito" && <p className="mt-0.5 text-[11px] leading-4 text-muted-foreground">Servidor comunicado: {r.servidor_comunicado ? "Sim" : "Pendente"}</p>}
                 </div>;
               })}
               {registros.filter((r) => r.setor_id === unidadeAbertaRh).length === 0 && <p className="text-sm text-muted-foreground">A unidade encerrou a competência sem registros externos.</p>}
@@ -402,13 +402,23 @@ export function RegistroIntercorrenciaRH({ userId, onVoltar }: { userId: string;
                 ? "Horário " + (r.horario ?? "—")
                 : (r.hora_entrada ?? "") + " às " + (r.hora_saida ?? "") + " · " + tempo(r.minutos_calculados);
               return (
-                <div key={r.id} className="grid grid-cols-1 items-center gap-3 px-4 py-3 transition-colors hover:bg-muted/20 sm:grid-cols-[minmax(0,1fr)_auto] sm:px-5">
+                <div
+                  key={r.id}
+                  className={[
+                    "grid grid-cols-1 items-center gap-2 border-l-2 px-4 py-2 transition-colors sm:grid-cols-[minmax(0,1fr)_auto] sm:px-5",
+                    r.status_conferencia === "Conferido"
+                      ? "border-l-emerald-400 bg-emerald-50/70 hover:bg-emerald-50 dark:border-l-emerald-700 dark:bg-emerald-950/20 dark:hover:bg-emerald-950/30"
+                      : r.status_conferencia === "Pendente de conferência"
+                        ? "border-l-amber-400 bg-amber-50/70 hover:bg-amber-50 dark:border-l-amber-700 dark:bg-amber-950/20 dark:hover:bg-amber-950/30"
+                        : "border-l-rose-400 bg-rose-50/60 hover:bg-rose-50/90 dark:border-l-rose-800 dark:bg-rose-950/15 dark:hover:bg-rose-950/25",
+                  ].join(" ")}
+                >
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                       <button
                         type="button"
                         onClick={() => setServidorHistoricoId(r.servidor_id)}
-                        className="max-w-full truncate text-left text-sm font-semibold tracking-tight text-foreground decoration-primary/50 underline-offset-4 hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                        className="max-w-full truncate text-left text-[13px] font-semibold tracking-tight text-foreground decoration-primary/50 underline-offset-4 hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                         title="Ver todas as intercorrências deste servidor na competência"
                       >
                         {servidor?.nome_completo ?? "Servidor não identificado"}
@@ -423,13 +433,13 @@ export function RegistroIntercorrenciaRH({ userId, onVoltar }: { userId: string;
                       {horarioResumo}
                     </p>
                   </div>
-                  <div className="flex items-center justify-between gap-3 sm:justify-end">
+                  <div className="flex items-center justify-between gap-2 sm:justify-end">
                     <Badge className={statusCss(r.status_conferencia)}>{r.status_conferencia}</Badge>
                     <Button
                       type="button"
                       size="sm"
                       variant="ghost"
-                      className="h-8 rounded-md px-2.5 text-xs text-muted-foreground hover:text-foreground"
+                      className="h-7 rounded-md px-2 text-[11px] text-muted-foreground hover:text-foreground"
                       onClick={() => { setRegistro(r); setRecusa(""); setMostrarRecusa(false); }}
                     >
                       Analisar
