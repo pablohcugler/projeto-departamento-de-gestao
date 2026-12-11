@@ -1,4 +1,4 @@
-export const VERSAO_SISTEMA = "1.0.58";
+export const VERSAO_SISTEMA = "1.0.59";
 
 export type NotaVersao = {
   versao: string;
@@ -9,6 +9,17 @@ export type NotaVersao = {
 };
 
 export const HISTORICO_ATUALIZACOES: NotaVersao[] = [
+  {
+    versao: "1.0.59",
+    data: "11/12/2026",
+    titulo: "Diagnóstico seguro das variáveis do Worker",
+    descricao: "Adiciona uma verificação pública que informa somente se os bindings necessários estão disponíveis, sem expor valores secretos.",
+    itens: [
+      "Permite confirmar se o Worker está recebendo a TURNSTILE_SECRET_KEY e a SUPABASE_SECRET_KEY.",
+      "Não retorna valores, fragmentos, nomes de usuário ou conteúdo das chaves.",
+      "Facilita distinguir erro de configuração do painel de erro na lógica do formulário."
+    ]
+  },
   {
     versao: "1.0.58",
     data: "11/12/2026",
