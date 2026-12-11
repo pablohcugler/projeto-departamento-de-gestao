@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from "react";
-import { useServerFn } from "@tanstack/react-start";
 import { AlertTriangle, CheckCircle2, Clock3, FileText, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -49,8 +48,8 @@ function erroTexto(error: unknown) {
 }
 
 export function IntercorrenciaPublica() {
-  const buscarServidorFn = useServerFn(buscarServidorIntercorrenciaPublica);
-  const registrarIntercorrenciaFn = useServerFn(registrarIntercorrenciaPublica);
+  const buscarServidorFn = buscarServidorIntercorrenciaPublica;
+  const registrarIntercorrenciaFn = registrarIntercorrenciaPublica;
   const turnstileRef = useRef<HTMLDivElement>(null);
   const widgetIdRef = useRef<string | null>(null);
   const [turnstileToken, setTurnstileToken] = useState("");
