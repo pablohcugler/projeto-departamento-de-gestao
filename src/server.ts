@@ -52,6 +52,27 @@ export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
       const url = new URL(request.url);
+      if (url.pathname === "/api/public/rh-intercorrencia/health" && request.method === "GET") {
+        const bindings = env && typeof env === "object" ? env as Record<string, unknown> : {};
+        const status = {
+          runtimeBindingsAvailable: Object.keys(bindings).length > 0,
+          turnstileSecretConfigured: typeof bindings.TURNSTILE_SECRET_KEY === "string" && bindings.TURNSTILE_SECRET_KEY.length > 0,
+          supabaseSecretConfigured: (
+            typeof bindings.SUPABASE_SECRET_KEY === "string" && bindings.SUPABASE_SECRET_KEY.length > 0
+          ) || (
+            typeof bindings.SUPABASE_SERVICE_ROLE_KEY === "string" && bindings.SUPABASE_SERVICE_ROLE_KEY.length > 0
+          ),
+          supabaseUrlConfigured: typeof bindings.SUPABASE_URL === "string" && bindings.SUPABASE_URL.length > 0,
+        };
+        return new Response(JSON.stringify(status), {
+          status: 200,
+          headers: {
+            "Content-Type": "application/json; charset=utf-8",
+            "Cache-Control": "no-store",
+            "Access-Control-Allow-Origin": "*",
+          },
+        });
+      }
       if (url.pathname === "/api/public/rh-intercorrencia") {
         return await handleRhPublicWorkerRequest(request, env);
       }
