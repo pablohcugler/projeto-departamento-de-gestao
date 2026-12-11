@@ -1,4 +1,4 @@
-export const VERSAO_SISTEMA = "1.0.61";
+export const VERSAO_SISTEMA = "1.0.62";
 
 export type NotaVersao = {
   versao: string;
@@ -9,6 +9,16 @@ export type NotaVersao = {
 };
 
 export const HISTORICO_ATUALIZACOES: NotaVersao[] = [
+  {
+    versao: "1.0.62",
+    data: "11/12/2026",
+    titulo: "Disparo inicial do Cloudflare Workers Builds",
+    descricao: "Registra a versão de ativação da integração contínua do Worker com o repositório GitHub.",
+    itens: [
+      "Atualiza a versão do projeto para iniciar a primeira compilação automática da branch main no Cloudflare Workers Builds.",
+      "Não altera o fluxo funcional do formulário público de intercorrências."
+    ]
+  },
   {
     versao: "1.0.61",
     data: "11/12/2026",
