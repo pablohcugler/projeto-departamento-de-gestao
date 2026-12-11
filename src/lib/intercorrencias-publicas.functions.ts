@@ -8,7 +8,7 @@ export const obterConfiguracaoTurnstilePublica = createServerFn({ method: "GET" 
     const siteKey = process.env["TURNSTILE_SITE_KEY"] || process.env["VITE_TURNSTILE_SITE_KEY"] || "";
     return {
       siteKey,
-      configurado: Boolean(siteKey && process.env["TURNSTILE_SECRET_KEY"]),
+      secretConfigurado: Boolean(process.env["TURNSTILE_SECRET_KEY"]),
     };
   });
 
