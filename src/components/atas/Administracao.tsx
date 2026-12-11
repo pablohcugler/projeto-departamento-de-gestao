@@ -51,7 +51,7 @@ type AtaAdmin = {
   pedidos_vinculados: number;
 };
 type AbaAdmin = "usuarios" | "backup" | "atas" | "sistema" | "arquivos";
-type ModuloSetor = "pca" | "atas" | "contratos" | "oficios" | "adiantamentos" | "escala_motoristas" | "gestao_ferias";
+type ModuloSetor = "pca" | "atas" | "contratos" | "oficios" | "adiantamentos" | "escala_motoristas" | "gestao_ferias" | "rh_intercorrencias";
 type PermissaoModuloSetor = {
   id: string;
   setor_id: string;
@@ -68,6 +68,7 @@ const MODULOS_SETOR: Array<{ id: ModuloSetor; nome: string; descricao: string }>
   { id: "adiantamentos", nome: "Adiantamentos", descricao: "Cadastro e prestação de contas por setor" },
   { id: "escala_motoristas", nome: "Escala dos Motoristas", descricao: "Programação semanal e mensal de transporte da Atenção Básica" },
   { id: "gestao_ferias", nome: "Gestão de Férias", descricao: "Cadastro, períodos aquisitivos e programação de férias dos servidores" },
+  { id: "rh_intercorrencias", nome: "Registro de Intercorrência (RH)", descricao: "Registros internos de Recursos Humanos, providências e histórico de alterações" },
 ];
 
 
