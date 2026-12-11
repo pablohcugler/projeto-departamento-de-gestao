@@ -243,10 +243,11 @@ export function IntercorrenciaPublica() {
               {tipo === "Esquecimento" ? <div className="space-y-1.5">
                 <Label>Horário exato do esquecimento</Label>
                 <Input type="time" className="h-11 border-slate-300 bg-white text-slate-900" value={horario} onChange={(e) => setHorario(e.target.value)}/>
+                <p className="text-xs text-slate-500">Informar apenas o horário esquecido.</p>
               </div> : <div className="grid gap-3 sm:grid-cols-2">
                 <div className="space-y-1.5"><Label>Horário de entrada</Label><Input type="time" className="h-11 border-slate-300 bg-white text-slate-900" value={horaEntrada} onChange={(e) => setHoraEntrada(e.target.value)}/></div>
                 <div className="space-y-1.5"><Label>Horário de saída</Label><Input type="time" className="h-11 border-slate-300 bg-white text-slate-900" value={horaSaida} onChange={(e) => setHoraSaida(e.target.value)}/></div>
-                <div className="rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm text-blue-950 sm:col-span-2"><div className="flex items-center gap-2 font-medium"><Clock3 className="h-4 w-4"/> Total calculado</div><div className="mt-1 text-xl font-bold tabular-nums">{minutos > 0 ? horaCalculada : "Aguardando intervalo"}</div><p className="mt-1 text-xs">O total será armazenado para futura gestão do banco de horas.</p></div>
+                <div className="rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm text-blue-950 sm:col-span-2"><div className="flex items-center gap-2 font-medium"><Clock3 className="h-4 w-4"/> Total calculado</div><div className="mt-1 text-xl font-bold tabular-nums">{minutos > 0 ? horaCalculada : "Aguardando intervalo"}</div><p className="mt-1 text-xs">{tipo === "Reposição" ? "O total será armazenado para compensação das horas devedoras." : "O total será armazenado para futura gestão do banco de horas."}</p></div>
               </div>}
 
               <div className="space-y-1.5"><Label>Justificativa *</Label><Textarea rows={5} maxLength={2000} className="border-slate-300 bg-white text-slate-900" placeholder="Descreva o motivo da ocorrência..." value={justificativa} onChange={(e) => setJustificativa(e.target.value)}/><p className="text-right text-xs text-slate-500">{justificativa.length}/2.000 caracteres</p></div>
