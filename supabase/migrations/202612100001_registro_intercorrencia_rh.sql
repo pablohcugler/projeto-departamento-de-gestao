@@ -23,6 +23,16 @@ WHERE lower(trim(nome)) = lower('Recursos Humanos')
 ON CONFLICT (setor_id, modulo)
 DO UPDATE SET permitido = true, updated_at = now();
 
+-- Limita a nova lotação aos módulos diretamente ligados à gestão de pessoas.
+-- A permissão para Gestão de Férias é preservada; os demais módulos administrativos
+-- permanecem bloqueados para Recursos Humanos por padrão.
+UPDATE public.setor_permissoes_modulos p
+SET permitido = (p.modulo IN ('gestao_ferias', 'rh_intercorrencias')),
+    updated_at = now()
+FROM public.setores s
+WHERE p.setor_id = s.id
+  AND lower(trim(s.nome)) = lower('Recursos Humanos');
+
 CREATE TABLE IF NOT EXISTS public.rh_intercorrencias (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   servidor_nome text NOT NULL CHECK (btrim(servidor_nome) <> ''),
