@@ -77,7 +77,6 @@ BEGIN
 
   IF v_antigo_rh IS NOT NULL THEN
     UPDATE public.user_profiles SET setor_id = v_rh WHERE setor_id = v_antigo_rh;
-    UPDATE public.gestao_ferias_servidores SET setor_id = v_rh WHERE setor_id = v_antigo_rh;
     UPDATE public.setor_permissoes_modulos oldp
       SET permitido = false, updated_at = now()
       WHERE oldp.setor_id = v_antigo_rh;
@@ -90,8 +89,14 @@ $$;
 INSERT INTO public.setor_permissoes_modulos (setor_id, modulo, permitido)
 SELECT s.id, 'rh_intercorrencias', true
 FROM public.setores s
-WHERE s.nome = 'RH - Recursos Humanos'
-   OR s.parent_id = (SELECT id FROM public.setores WHERE nome = 'Atenção Primária')
+WHERE (
+  s.nome = 'RH - Recursos Humanos'
+  OR (
+    s.ativo = true
+    AND s.nome NOT IN ('Gestão', 'Atenção Primária')
+    AND NOT EXISTS (SELECT 1 FROM public.setores filho WHERE filho.parent_id = s.id AND filho.ativo = true)
+  )
+)
 ON CONFLICT (setor_id, modulo)
 DO UPDATE SET permitido = true, updated_at = now();
 
