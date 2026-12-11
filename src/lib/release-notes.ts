@@ -1,4 +1,4 @@
-export const VERSAO_SISTEMA = "1.0.50";
+export const VERSAO_SISTEMA = "1.0.51";
 
 export type NotaVersao = {
   versao: string;
@@ -9,6 +9,17 @@ export type NotaVersao = {
 };
 
 export const HISTORICO_ATUALIZACOES: NotaVersao[] = [
+  {
+    versao: "1.0.51",
+    data: "11/12/2026",
+    titulo: "Leitura correta das variáveis no Worker",
+    descricao: "Corrige a obtenção das variáveis e Secrets do Cloudflare no contexto da requisição Nitro.",
+    itens: [
+      "Lê as configurações do Turnstile diretamente dos bindings Cloudflare associados à requisição.",
+      "Disponibiliza as credenciais privadas do Supabase ao cliente administrativo apenas no servidor.",
+      "Mantém process.env como alternativa para ambientes fora do Cloudflare."
+    ]
+  },
   {
     versao: "1.0.50",
     data: "10/12/2026",
