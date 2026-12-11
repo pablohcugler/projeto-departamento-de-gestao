@@ -1,4 +1,4 @@
-export const VERSAO_SISTEMA = "1.0.67";
+export const VERSAO_SISTEMA = "1.0.68";
 
 export type NotaVersao = {
   versao: string;
@@ -9,6 +9,16 @@ export type NotaVersao = {
 };
 
 export const HISTORICO_ATUALIZACOES: NotaVersao[] = [
+  {
+    versao: "1.0.68",
+    data: "11/12/2026",
+    titulo: "Histórico por servidor e lista refinada de intercorrências",
+    descricao: "A lista da unidade utiliza linhas mais compactas, apresenta o momento do envio e permite consultar todas as intercorrências do servidor na competência selecionada.",
+    itens: [
+      "Adota divisórias discretas e hierarquia visual mais limpa na conferência por subsetor.",
+      "O nome do servidor abre o histórico da competência, com acesso aos detalhes de cada registro.",
+    ],
+  },
   {
     versao: "1.0.67",
     data: "11/12/2026",
