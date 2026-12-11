@@ -109,9 +109,8 @@ export function RegistroIntercorrenciaRH({ userId, onVoltar }: { userId: string;
   const setores = setoresQ.data ?? [];
   const setorAtual = setores.find((s) => s.id === perfilQ.data?.setor_id);
   const isRh = !!adminQ.data || setorAtual?.nome === "RH - Recursos Humanos";
-  const setoresAgrupadores = new Set(["Gestão", "Atenção Primária", "RH - Recursos Humanos"]);
   const unidades = setores
-    .filter((s) => !setoresAgrupadores.has(s.nome) && !setores.some((filho) => filho.parent_id === s.id))
+    .filter((s) => s.parent_id === raizAtencao?.id)
     .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
 
   const servidoresQ = useQuery({
@@ -175,7 +174,7 @@ export function RegistroIntercorrenciaRH({ userId, onVoltar }: { userId: string;
     if (!nome.trim() || !cpfValido(cpfLimpo) || !admissao || !funcao.trim() || !lotacao) {
       return toast.error("Informe nome, CPF válido, data de admissão, função e lotação.");
     }
-    if (!unidades.some((u) => u.id === lotacao)) return toast.error("Selecione uma lotação operacional válida.");
+    if (!unidades.some((u) => u.id === lotacao)) return toast.error("Selecione uma unidade da Atenção Primária.");
     setSalvando(true);
     try {
       const dados = {
@@ -297,7 +296,7 @@ export function RegistroIntercorrenciaRH({ userId, onVoltar }: { userId: string;
     return <div className="rounded-xl border border-destructive/30 p-5 text-sm text-destructive">Não foi possível carregar o módulo. {String(perfilQ.error?.message ?? setoresQ.error?.message ?? servidoresQ.error?.message ?? registrosQ.error?.message ?? fechamentosQ.error?.message ?? "")}</div>;
   }
   if (!setorAtual) return <div className="rounded-xl border p-6 text-sm">Não foi possível identificar a lotação do usuário.</div>;
-  if (!isRh && !unidades.some((u) => u.id === setorAtual.id)) return <div className="rounded-xl border p-6 text-sm">Este módulo está disponível para lotações operacionais e para RH - Recursos Humanos.</div>;
+  if (!isRh && !unidades.some((u) => u.id === setorAtual.id)) return <div className="rounded-xl border p-6 text-sm">Este módulo está disponível para as unidades da Atenção Primária e para RH - Recursos Humanos.</div>;
 
   return <div className="space-y-6">
     <div className="flex flex-wrap items-end justify-between gap-3">
