@@ -1,4 +1,4 @@
-export const VERSAO_SISTEMA = "1.0.49";
+export const VERSAO_SISTEMA = "1.0.50";
 
 export type NotaVersao = {
   versao: string;
@@ -9,6 +9,16 @@ export type NotaVersao = {
 };
 
 export const HISTORICO_ATUALIZACOES: NotaVersao[] = [
+  {
+    versao: "1.0.50",
+    data: "10/12/2026",
+    titulo: "Compatibilidade das variáveis no Cloudflare Worker",
+    descricao: "Ajusta o runtime do Worker para disponibilizar as variáveis e Secrets do painel em process.env.",
+    itens: [
+      "Habilita a compatibilidade Node.js e o preenchimento de process.env com bindings de ambiente.",
+      "Permite que a configuração do Turnstile e as credenciais privadas do Supabase sejam lidas pelas funções de servidor sem expô-las ao navegador."
+    ]
+  },
   {
     versao: "1.0.49",
     data: "07/12/2026",
