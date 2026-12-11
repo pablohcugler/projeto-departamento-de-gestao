@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { PDFDocument, StandardFonts, rgb, type PDFPage, type PDFFont } from "pdf-lib";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -8,283 +9,422 @@ import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
-import { ArrowLeft, ClipboardList, Plus, Search, Pencil, Download, History, ShieldAlert } from "lucide-react";
+import { ArrowLeft, Plus, Search, Pencil, Download, CheckCircle2, XCircle, Clock3, Users, LockKeyhole, Link2, Building2, ShieldAlert } from "lucide-react";
 
-type Status = "Registrada" | "Em apuração" | "Encaminhada" | "Concluída" | "Arquivada";
-type Tipo =
-  | "Ausência/Falta"
-  | "Atraso"
-  | "Saída antecipada"
-  | "Acidente/Incidente no trabalho"
-  | "Conflito/Desentendimento"
-  | "Descumprimento de procedimento"
-  | "Dano/Perda de patrimônio"
-  | "Outro";
-
-type Intercorrencia = {
-  id: string;
-  servidor_nome: string;
-  matricula: string | null;
-  cargo: string | null;
-  lotacao: string | null;
-  data_ocorrencia: string;
-  horario: string | null;
-  tipo: Tipo;
-  local: string | null;
-  relato: string;
-  providencias: string | null;
-  status: Status;
-  created_by: string | null;
-  created_at: string;
-  updated_by: string | null;
-  updated_at: string;
+type Setor = { id: string; nome: string; parent_id: string | null; acesso_global: boolean; ativo: boolean };
+type Servidor = { id: string; nome_completo: string; cpf: string; matricula: string | null; data_admissao: string; funcao: string; setor_id: string; ativo: boolean };
+type Registro = {
+  id: string; servidor_id: string; setor_id: string; competencia: string;
+  tipo: "Esquecimento" | "Reposição" | "Horas a compensar"; data_referencia: string;
+  horario: string | null; hora_entrada: string | null; hora_saida: string | null;
+  justificativa: string; minutos_calculados: number; natureza_horas: string;
+  status_conferencia: "Pendente de conferência" | "Conferido" | "Não aceito";
+  justificativa_nao_aceite: string | null; conferido_em: string | null;
+  servidor_comunicado: boolean; servidor_comunicado_em: string | null; created_at: string;
 };
+type Fechamento = { setor_id: string; competencia: string; encerrada: boolean; encerrada_por: string | null; encerrada_em: string | null };
 
-type Historico = {
-  id: string;
-  intercorrencia_id: string;
-  acao: string;
-  ator: string | null;
-  created_at: string;
-};
-
-const TIPOS: Tipo[] = [
-  "Ausência/Falta",
-  "Atraso",
-  "Saída antecipada",
-  "Acidente/Incidente no trabalho",
-  "Conflito/Desentendimento",
-  "Descumprimento de procedimento",
-  "Dano/Perda de patrimônio",
-  "Outro",
-];
-const STATUS: Status[] = ["Registrada", "Em apuração", "Encaminhada", "Concluída", "Arquivada"];
-const hoje = () => {
-  const d = new Date();
-  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
-};
+const mesAtual = () => { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-01"; };
 const dataBR = (v: string | null) => v ? new Date(v.slice(0, 10) + "T12:00:00").toLocaleDateString("pt-BR") : "—";
-const dataHoraBR = (v: string) => new Date(v).toLocaleString("pt-BR");
+const dataHoraBR = (v: string | null) => v ? new Date(v).toLocaleString("pt-BR") : "—";
+const digitos = (v: string) => v.replace(/\D/g, "");
+const cpfBR = (v: string) => digitos(v).length === 11 ? digitos(v).replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, "$1.$2.$3-$4") : v;
+const tempo = (m: number) => Math.floor(m / 60) + "h " + String(m % 60).padStart(2, "0") + "min";
+const statusCss = (status: Registro["status_conferencia"]) => status === "Conferido"
+  ? "border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200"
+  : status === "Não aceito"
+    ? "border-red-300 bg-red-50 text-red-800 dark:border-red-800 dark:bg-red-950/40 dark:text-red-200"
+    : "border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200";
 
-function baixarCsv(nome: string, linhas: string[][]) {
-  const csv = "\uFEFF" + linhas.map((linha) => linha.map((v) => '"' + String(v ?? "").replace(/"/g, '""') + '"').join(";")).join("\r\n");
-  const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = nome;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  URL.revokeObjectURL(url);
+function cpfValido(value: string) {
+  const cpf = digitos(value);
+  if (cpf.length !== 11 || /^(\d)\1{10}$/.test(cpf)) return false;
+  const calc = (base: string, peso: number) => {
+    let total = 0;
+    for (let i = 0; i < base.length; i++) total += Number(base[i]) * (peso - i);
+    const digito = (total * 10) % 11;
+    return digito === 10 ? 0 : digito;
+  };
+  return calc(cpf.slice(0, 9), 10) === Number(cpf[9]) && calc(cpf.slice(0, 10), 11) === Number(cpf[10]);
+}
+
+function pdfLinha(page: PDFPage, texto: string, x: number, y: number, maxWidth: number, font: PDFFont, size = 8) {
+  const words = String(texto ?? "—").replace(/\s+/g, " ").split(" ");
+  let line = "";
+  let cy = y;
+  for (const word of words) {
+    const candidate = line ? line + " " + word : word;
+    if (font.widthOfTextAtSize(candidate, size) > maxWidth && line) {
+      page.drawText(line, { x, y: cy, font, size, color: rgb(0.12, 0.16, 0.22) });
+      cy -= 12;
+      line = word;
+    } else line = candidate;
+  }
+  if (line) page.drawText(line, { x, y: cy, font, size, color: rgb(0.12, 0.16, 0.22) });
+  return cy - 14;
 }
 
 export function RegistroIntercorrenciaRH({ userId, onVoltar }: { userId: string; onVoltar: () => void }) {
   const qc = useQueryClient();
+  const [competencia, setCompetencia] = useState(mesAtual());
+  const [abaRh, setAbaRh] = useState<"unidades" | "servidores">("unidades");
   const [busca, setBusca] = useState("");
-  const [filtroStatus, setFiltroStatus] = useState("Todos");
-  const [filtroTipo, setFiltroTipo] = useState("Todos");
-  const [dialogAberto, setDialogAberto] = useState(false);
-  const [registroEditando, setRegistroEditando] = useState<Intercorrencia | null>(null);
-  const [historicoId, setHistoricoId] = useState<string | null>(null);
-  const [historicoDialogAberto, setHistoricoDialogAberto] = useState(false);
-  const [servidorNome, setServidorNome] = useState("");
+  const [registro, setRegistro] = useState<Registro | null>(null);
+  const [recusa, setRecusa] = useState("");
+  const [mostrarRecusa, setMostrarRecusa] = useState(false);
+  const [unidadeAbertaRh, setUnidadeAbertaRh] = useState<string | null>(null);
+  const [dialogServidor, setDialogServidor] = useState(false);
+  const [servidorEditando, setServidorEditando] = useState<Servidor | null>(null);
+  const [nome, setNome] = useState("");
+  const [cpf, setCpf] = useState("");
   const [matricula, setMatricula] = useState("");
-  const [cargo, setCargo] = useState("");
+  const [admissao, setAdmissao] = useState("");
+  const [funcao, setFuncao] = useState("");
   const [lotacao, setLotacao] = useState("");
-  const [dataOcorrencia, setDataOcorrencia] = useState(hoje());
-  const [horario, setHorario] = useState("");
-  const [tipo, setTipo] = useState<Tipo>("Outro");
-  const [local, setLocal] = useState("");
-  const [relato, setRelato] = useState("");
-  const [providencias, setProvidencias] = useState("");
-  const [status, setStatus] = useState<Status>("Registrada");
+  const [ativo, setAtivo] = useState(true);
   const [salvando, setSalvando] = useState(false);
+  const [gerandoPdf, setGerandoPdf] = useState(false);
 
+  const perfilQ = useQuery({
+    queryKey: ["rh-intercorrencias-perfil", userId],
+    queryFn: async () => {
+      const { data, error } = await supabase.from("user_profiles").select("setor_id").eq("user_id", userId).single();
+      if (error) throw error; return data;
+    },
+  });
+  const adminQ = useQuery({
+    queryKey: ["rh-intercorrencias-admin", userId],
+    queryFn: async () => {
+      const { data, error } = await supabase.from("user_roles").select("role").eq("user_id", userId).eq("role", "admin").maybeSingle();
+      if (error) throw error; return !!data;
+    },
+  });
+  const setoresQ = useQuery({
+    queryKey: ["rh-intercorrencias-setores"],
+    queryFn: async () => {
+      const { data, error } = await supabase.from("setores").select("id,nome,parent_id,acesso_global,ativo").eq("ativo", true).order("nome");
+      if (error) throw error; return data as Setor[];
+    },
+  });
+  const setores = setoresQ.data ?? [];
+  const setorAtual = setores.find((s) => s.id === perfilQ.data?.setor_id);
+  const isRh = !!adminQ.data || setorAtual?.nome === "RH - Recursos Humanos";
+  const raizAtencao = setores.find((s) => s.nome === "Atenção Primária");
+  const unidades = setores.filter((s) => s.parent_id === raizAtencao?.id).sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+
+  const servidoresQ = useQuery({
+    queryKey: ["rh-intercorrencias-servidores", isRh, setorAtual?.id],
+    queryFn: async () => {
+      let q = supabase.from("gestao_rh_servidores").select("*").order("nome_completo");
+      if (!isRh && setorAtual?.id) q = q.eq("setor_id", setorAtual.id);
+      const { data, error } = await q; if (error) throw error; return data as Servidor[];
+    },
+    enabled: !!setorAtual,
+  });
   const registrosQ = useQuery({
-    queryKey: ["rh-intercorrencias"],
+    queryKey: ["rh-intercorrencias-registros", competencia, isRh, setorAtual?.id],
     queryFn: async () => {
-      const { data, error } = await supabase.from("gestao_rh_intercorrencias").select("*").order("data_ocorrencia", { ascending: false }).order("created_at", { ascending: false });
-      if (error) throw error;
-      return data as Intercorrencia[];
+      const { data, error } = await supabase.from("gestao_rh_intercorrencias_externas").select("*").eq("competencia", competencia).order("data_referencia").order("created_at");
+      if (error) throw error; return data as Registro[];
     },
+    enabled: !!setorAtual,
+  });
+  const fechamentosQ = useQuery({
+    queryKey: ["rh-intercorrencias-fechamentos", competencia, isRh, setorAtual?.id],
+    queryFn: async () => {
+      const { data, error } = await supabase.from("gestao_rh_competencias").select("*").eq("competencia", competencia);
+      if (error) throw error; return data as Fechamento[];
+    },
+    enabled: !!setorAtual,
   });
 
-  const historicoQ = useQuery({
-    queryKey: ["rh-intercorrencias-historico", historicoId],
-    queryFn: async () => {
-      if (!historicoId) return [];
-      const { data, error } = await supabase.from("gestao_rh_intercorrencias_historico").select("id,intercorrencia_id,acao,ator,created_at").eq("intercorrencia_id", historicoId).order("created_at", { ascending: false });
-      if (error) throw error;
-      return data as Historico[];
-    },
-    enabled: !!historicoId && historicoDialogAberto,
-  });
-
+  const servidores = servidoresQ.data ?? [];
   const registros = registrosQ.data ?? [];
-  const filtrados = useMemo(() => registros.filter((r) => {
-    const termo = busca.trim().toLocaleLowerCase("pt-BR");
-    const buscaOk = !termo || [r.servidor_nome, r.matricula ?? "", r.cargo ?? "", r.lotacao ?? "", r.relato, r.tipo].some((v) => v.toLocaleLowerCase("pt-BR").includes(termo));
-    const statusOk = filtroStatus === "Todos" || r.status === filtroStatus;
-    const tipoOk = filtroTipo === "Todos" || r.tipo === filtroTipo;
-    return buscaOk && statusOk && tipoOk;
-  }), [registros, busca, filtroStatus, filtroTipo]);
+  const fechamentos = fechamentosQ.data ?? [];
+  const daUnidade = registros.filter((r) => r.setor_id === setorAtual?.id);
+  const fechamentoAtual = fechamentos.some((f) => f.setor_id === setorAtual?.id && f.encerrada);
+  const pendentes = daUnidade.filter((r) => r.status_conferencia === "Pendente de conferência").length;
+  const comunicar = daUnidade.filter((r) => r.status_conferencia === "Não aceito" && !r.servidor_comunicado).length;
+  const podeEncerrar = pendentes === 0 && comunicar === 0;
+  const porUnidade = useMemo(() => {
+    const map = new Map<string, Registro[]>();
+    registros.forEach((r) => map.set(r.setor_id, [...(map.get(r.setor_id) ?? []), r]));
+    return map;
+  }, [registros]);
+  const servidoresFiltrados = useMemo(() => {
+    const termoBusca = busca.trim().toLocaleLowerCase("pt-BR");
+    return servidores.filter((s) => !termoBusca || [s.nome_completo, s.cpf, s.matricula ?? "", s.funcao].some((v) => v.toLocaleLowerCase("pt-BR").includes(termoBusca)));
+  }, [servidores, busca]);
 
-  function abrirNovo() {
-    setRegistroEditando(null);
-    setServidorNome("");
-    setMatricula("");
-    setCargo("");
-    setLotacao("");
-    setDataOcorrencia(hoje());
-    setHorario("");
-    setTipo("Outro");
-    setLocal("");
-    setRelato("");
-    setProvidencias("");
-    setStatus("Registrada");
-    setHistoricoId(null);
-    setHistoricoDialogAberto(false);
-    setDialogAberto(true);
+  function abrirServidor(item?: Servidor) {
+    setServidorEditando(item ?? null);
+    setNome(item?.nome_completo ?? "");
+    setCpf(item?.cpf ?? "");
+    setMatricula(item?.matricula ?? "");
+    setAdmissao(item?.data_admissao ?? "");
+    setFuncao(item?.funcao ?? "");
+    setLotacao(item?.setor_id ?? unidades[0]?.id ?? "");
+    setAtivo(item?.ativo ?? true);
+    setDialogServidor(true);
   }
 
-  function abrirEdicao(registro: Intercorrencia) {
-    setRegistroEditando(registro);
-    setServidorNome(registro.servidor_nome);
-    setMatricula(registro.matricula ?? "");
-    setCargo(registro.cargo ?? "");
-    setLotacao(registro.lotacao ?? "");
-    setDataOcorrencia(registro.data_ocorrencia);
-    setHorario(registro.horario ?? "");
-    setTipo(registro.tipo);
-    setLocal(registro.local ?? "");
-    setRelato(registro.relato);
-    setProvidencias(registro.providencias ?? "");
-    setStatus(registro.status);
-    setHistoricoId(null);
-    setHistoricoDialogAberto(false);
-    setDialogAberto(true);
-  }
-
-  async function salvar() {
-    if (!servidorNome.trim()) return toast.error("Informe o nome do servidor envolvido.");
-    if (!dataOcorrencia || !relato.trim()) return toast.error("Informe a data e a descrição objetiva da intercorrência.");
+  async function salvarServidor() {
+    const cpfLimpo = digitos(cpf);
+    if (!nome.trim() || !cpfValido(cpfLimpo) || !admissao || !funcao.trim() || !lotacao) {
+      return toast.error("Informe nome, CPF válido, data de admissão, função e lotação.");
+    }
+    if (!unidades.some((u) => u.id === lotacao)) return toast.error("Selecione uma unidade da Atenção Primária.");
     setSalvando(true);
     try {
-      const payload = {
-        servidor_nome: servidorNome.trim(),
+      const dados = {
+        nome_completo: nome.trim().toLocaleUpperCase("pt-BR"),
+        cpf: cpfLimpo,
         matricula: matricula.trim() || null,
-        cargo: cargo.trim() || null,
-        lotacao: lotacao.trim() || null,
-        data_ocorrencia: dataOcorrencia,
-        horario: horario || null,
-        tipo,
-        local: local.trim() || null,
-        relato: relato.trim(),
-        providencias: providencias.trim() || null,
-        status,
+        data_admissao: admissao,
+        funcao: funcao.trim(),
+        setor_id: lotacao,
+        ativo,
         updated_by: userId,
         updated_at: new Date().toISOString(),
       };
-      const { error } = registroEditando
-        ? await supabase.from("gestao_rh_intercorrencias").update(payload).eq("id", registroEditando.id)
-        : await supabase.from("gestao_rh_intercorrencias").insert({ ...payload, created_by: userId });
+      const { error } = servidorEditando
+        ? await supabase.from("gestao_rh_servidores").update(dados).eq("id", servidorEditando.id)
+        : await supabase.from("gestao_rh_servidores").insert({ ...dados, created_by: userId });
       if (error) throw error;
-      toast.success(registroEditando ? "Registro atualizado." : "Intercorrência registrada.");
-      setDialogAberto(false);
-      await qc.invalidateQueries({ queryKey: ["rh-intercorrencias"] });
-      if (registroEditando) await qc.invalidateQueries({ queryKey: ["rh-intercorrencias-historico", registroEditando.id] });
+      toast.success(servidorEditando ? "Cadastro atualizado." : "Servidor cadastrado.");
+      setDialogServidor(false);
+      await qc.invalidateQueries({ queryKey: ["rh-intercorrencias-servidores"] });
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Não foi possível salvar o registro.");
-    } finally {
-      setSalvando(false);
+      toast.error(e instanceof Error ? e.message : "Não foi possível salvar o servidor.");
+    } finally { setSalvando(false); }
+  }
+
+  async function conferir(aceita: boolean) {
+    if (!registro) return;
+    if (!window.confirm(aceita
+      ? "Confirma que as informações deste registro estão corretas?"
+      : "Confirma o não aceite? Você deverá informar o servidor sobre esta decisão.")) return;
+    if (!aceita && recusa.trim().length < 10) return toast.error("Informe uma justificativa de pelo menos 10 caracteres.");
+    const { error } = await supabase.rpc("gestao_rh_conferir_intercorrencia", {
+      p_registro_id: registro.id, p_aceita: aceita, p_justificativa: aceita ? null : recusa.trim(),
+    });
+    if (error) return toast.error(error.message);
+    toast.success(aceita ? "Registro conferido." : "Não aceite registrado. Comunique o servidor.");
+    setRegistro(null); setRecusa(""); setMostrarRecusa(false);
+    await Promise.all([
+      qc.invalidateQueries({ queryKey: ["rh-intercorrencias-registros"] }),
+      qc.invalidateQueries({ queryKey: ["rh-intercorrencias-fechamentos"] }),
+    ]);
+  }
+
+  async function marcarComunicado(item: Registro) {
+    const { error } = await supabase.rpc("gestao_rh_marcar_servidor_comunicado", { p_registro_id: item.id });
+    if (error) return toast.error(error.message);
+    toast.success("Comunicação ao servidor registrada.");
+    setRegistro(null);
+    await qc.invalidateQueries({ queryKey: ["rh-intercorrencias-registros"] });
+  }
+
+  async function encerrarCompetencia() {
+    if (!setorAtual) return;
+    if (!window.confirm("Confirma o encerramento da competência " + new Date(competencia + "T12:00:00").toLocaleDateString("pt-BR", { month: "long", year: "numeric" }) + " da unidade " + setorAtual.nome + "? Novos registros dessa competência serão bloqueados.")) return;
+    const { error } = await supabase.rpc("gestao_rh_encerrar_competencia", { p_competencia: competencia });
+    if (error) return toast.error(error.message);
+    toast.success("Competência encerrada.");
+    await qc.invalidateQueries({ queryKey: ["rh-intercorrencias-fechamentos"] });
+  }
+
+  async function gerarPdf() {
+    if (!registros.length) return toast.error("Não existem registros nesta competência.");
+    const ids = [...new Set(registros.map((r) => r.setor_id))];
+    if (!ids.every((id) => fechamentos.some((f) => f.setor_id === id && f.encerrada))) {
+      return toast.error("Aguarde o encerramento das conferências de todas as unidades com registros.");
     }
+    setGerandoPdf(true);
+    try {
+      const pdf = await PDFDocument.create();
+      const regular = await pdf.embedFont(StandardFonts.Helvetica);
+      const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
+      let page = pdf.addPage([595, 842]);
+      let y = 800;
+      const cabecalho = () => {
+        page.drawRectangle({ x: 0, y: 782, width: 595, height: 60, color: rgb(0.09, 0.20, 0.37) });
+        page.drawText("PREFEITURA MUNICIPAL DE CAJATI · SECRETARIA MUNICIPAL DE SAÚDE", { x: 32, y: 817, size: 8.5, font: bold, color: rgb(1, 1, 1) });
+        page.drawText("RELATÓRIO DE INTERCORRÊNCIAS · " + new Date(competencia + "T12:00:00").toLocaleDateString("pt-BR", { month: "long", year: "numeric" }).toUpperCase(), { x: 32, y: 798, size: 10, font: bold, color: rgb(0.86, 0.92, 1) });
+        y = 755;
+      };
+      cabecalho();
+      const ordenados = registros.slice().sort((a, b) => a.setor_id.localeCompare(b.setor_id) || a.data_referencia.localeCompare(b.data_referencia));
+      for (const r of ordenados) {
+        if (y < 130) { page = pdf.addPage([595, 842]); cabecalho(); }
+        const servidor = servidores.find((s) => s.id === r.servidor_id);
+        const unidade = unidades.find((u) => u.id === r.setor_id)?.nome ?? "Unidade";
+        page.drawRectangle({ x: 28, y: y - 17, width: 539, height: 21, color: rgb(0.92, 0.95, 0.98) });
+        page.drawText(unidade.toUpperCase() + " · " + (servidor?.nome_completo ?? "SERVIDOR"), { x: 36, y: y - 10, size: 8, font: bold, color: rgb(0.1, 0.18, 0.29) });
+        y -= 34;
+        const horarios = r.tipo === "Esquecimento" ? "Horário: " + (r.horario ?? "—") : "Intervalo: " + (r.hora_entrada ?? "—") + " às " + (r.hora_saida ?? "—") + " · Total: " + tempo(r.minutos_calculados);
+        y = pdfLinha(page, "Data: " + dataBR(r.data_referencia) + " · Tipo: " + r.tipo + " · " + horarios, 36, y, 520, regular) - 2;
+        y = pdfLinha(page, "Justificativa: " + r.justificativa, 36, y, 520, regular) - 2;
+        y = pdfLinha(page, "Conferência: " + r.status_conferencia + (r.justificativa_nao_aceite ? " · Motivo: " + r.justificativa_nao_aceite : ""), 36, y, 520, regular) - 2;
+        if (r.status_conferencia === "Não aceito") {
+          y = pdfLinha(page, "Servidor comunicado: " + (r.servidor_comunicado ? "Sim · " + dataHoraBR(r.servidor_comunicado_em) : "Pendente"), 36, y, 520, bold);
+        }
+        y -= 12;
+      }
+      const bytes = await pdf.save();
+      const url = URL.createObjectURL(new Blob([bytes], { type: "application/pdf" }));
+      const a = document.createElement("a");
+      a.href = url; a.download = "Intercorrencias_RH_" + competencia + ".pdf";
+      document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+      toast.success("PDF único da competência gerado.");
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Não foi possível gerar o PDF.");
+    } finally { setGerandoPdf(false); }
   }
 
-  function exportar() {
-    const linhas = [
-      ["Data", "Horário", "Servidor", "Matrícula", "Cargo", "Lotação", "Tipo", "Local", "Relato", "Providências", "Situação"],
-      ...filtrados.map((r) => [dataBR(r.data_ocorrencia), r.horario ?? "", r.servidor_nome, r.matricula ?? "", r.cargo ?? "", r.lotacao ?? "", r.tipo, r.local ?? "", r.relato, r.providencias ?? "", r.status]),
-    ];
-    baixarCsv("Registro_Intercorrencias_RH_" + hoje() + ".csv", linhas);
-    toast.success("Relatório exportado em CSV, compatível com Excel.");
+  async function copiarLinkPublico() {
+    const url = window.location.origin + "/intercorrencia-publica";
+    try { await navigator.clipboard.writeText(url); toast.success("Link público copiado."); }
+    catch { toast.info(url); }
   }
 
-  const carregando = registrosQ.isLoading;
-  if (carregando) return <div className="p-8 text-sm text-muted-foreground">Carregando registros de intercorrência...</div>;
-  if (registrosQ.isError) return <div className="rounded-xl border border-destructive/30 p-5 text-sm text-destructive">Não foi possível carregar os registros. {registrosQ.error instanceof Error ? registrosQ.error.message : ""}</div>;
+  const labelCompetencia = new Date(competencia + "T12:00:00").toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
+  const carregando = perfilQ.isLoading || adminQ.isLoading || setoresQ.isLoading || servidoresQ.isLoading || registrosQ.isLoading || fechamentosQ.isLoading;
+  if (carregando) return <div className="p-8 text-sm text-muted-foreground">Carregando Registro de Intercorrência...</div>;
+  if (perfilQ.isError || setoresQ.isError || servidoresQ.isError || registrosQ.isError || fechamentosQ.isError) {
+    return <div className="rounded-xl border border-destructive/30 p-5 text-sm text-destructive">Não foi possível carregar o módulo. {String(perfilQ.error?.message ?? setoresQ.error?.message ?? servidoresQ.error?.message ?? registrosQ.error?.message ?? fechamentosQ.error?.message ?? "")}</div>;
+  }
+  if (!setorAtual) return <div className="rounded-xl border p-6 text-sm">Não foi possível identificar a lotação do usuário.</div>;
+  if (!isRh && setorAtual.parent_id !== raizAtencao?.id) return <div className="rounded-xl border p-6 text-sm">Este módulo está disponível para unidades da Atenção Primária e para RH - Recursos Humanos.</div>;
 
   return <div className="space-y-6">
-    <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="flex flex-wrap items-end justify-between gap-3">
       <div>
-        <Button variant="ghost" onClick={onVoltar} className="-ml-3 mb-2"><ArrowLeft className="h-4 w-4" /> Voltar ao painel</Button>
-        <h1 className="text-2xl font-bold tracking-tight">Registro de Intercorrência</h1>
-        <p className="text-sm text-muted-foreground">Recursos Humanos · registros internos e acompanhamento de providências</p>
+        <Button variant="ghost" onClick={onVoltar} className="-ml-3 mb-2"><ArrowLeft className="h-4 w-4"/> Voltar ao painel</Button>
+        <div className="app-eyebrow">RECURSOS HUMANOS · CONFERÊNCIA DE INTERCORRÊNCIAS</div>
+        <h1 className="text-2xl font-bold tracking-tight">{isRh ? "RH - Recursos Humanos" : setorAtual.nome}</h1>
+        <p className="text-sm text-muted-foreground">{isRh ? "Conferência mensal das unidades e cadastro mestre de servidores." : "Conferência dos registros externos enviados pelos servidores desta unidade."}</p>
       </div>
+      <div className="flex flex-wrap items-end gap-2">
+        <div className="space-y-1"><Label>Competência</Label><Input type="month" value={competencia.slice(0, 7)} onChange={(e) => e.target.value && setCompetencia(e.target.value + "-01")} className="w-48"/></div>
+        <Button variant="outline" onClick={copiarLinkPublico}><Link2 className="h-4 w-4"/> Link público</Button>
+      </div>
+    </div>
+
+    {isRh ? <>
       <div className="flex flex-wrap gap-2">
-        <Button variant="outline" onClick={exportar} disabled={!filtrados.length}><Download className="h-4 w-4" /> Exportar relatório</Button>
-        <Button onClick={abrirNovo}><Plus className="h-4 w-4" /> Nova intercorrência</Button>
+        <Button variant={abaRh === "unidades" ? "default" : "outline"} onClick={() => setAbaRh("unidades")}><Building2 className="h-4 w-4"/> Conferência por unidade</Button>
+        <Button variant={abaRh === "servidores" ? "default" : "outline"} onClick={() => setAbaRh("servidores")}><Users className="h-4 w-4"/> Cadastro de servidores</Button>
       </div>
-    </div>
-
-    <div className="flex items-start gap-3 rounded-xl border border-amber-300/60 bg-amber-50 p-3 text-sm text-amber-950 dark:bg-amber-950/20 dark:text-amber-100">
-      <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0" />
-      <p>Registros restritos ao setor de Recursos Humanos e à administração autorizada. Descreva fatos de maneira objetiva e inclua somente informações necessárias ao tratamento da ocorrência. Evite dados pessoais sensíveis que não sejam indispensáveis.</p>
-    </div>
-
-    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-      <div className="rounded-xl border bg-card p-4"><div className="text-sm text-muted-foreground">Registros exibidos</div><div className="mt-1 text-2xl font-bold">{registros.length}</div></div>
-      <div className="rounded-xl border bg-card p-4"><div className="text-sm text-muted-foreground">Em apuração</div><div className="mt-1 text-2xl font-bold">{registros.filter((r) => r.status === "Em apuração").length}</div></div>
-      <div className="rounded-xl border bg-card p-4"><div className="text-sm text-muted-foreground">Encaminhadas</div><div className="mt-1 text-2xl font-bold">{registros.filter((r) => r.status === "Encaminhada").length}</div></div>
-    </div>
-
-    <section className="space-y-3 rounded-xl border bg-card p-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="font-semibold">Histórico de intercorrências</h2>
-        <div className="flex flex-wrap gap-2">
-          <div className="relative"><Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" /><Input className="pl-9" placeholder="Buscar servidor, matrícula ou relato..." value={busca} onChange={(e) => setBusca(e.target.value)} /></div>
-          <select className="h-10 rounded-md border bg-background px-3 text-sm" value={filtroStatus} onChange={(e) => setFiltroStatus(e.target.value)}><option>Todos</option>{STATUS.map((x) => <option key={x}>{x}</option>)}</select>
-          <select className="h-10 max-w-[220px] rounded-md border bg-background px-3 text-sm" value={filtroTipo} onChange={(e) => setFiltroTipo(e.target.value)}><option>Todos</option>{TIPOS.map((x) => <option key={x}>{x}</option>)}</select>
+      {abaRh === "unidades" ? <>
+        <div className="grid gap-3 sm:grid-cols-3">
+          <div className="rounded-xl border bg-card p-4"><div className="text-sm text-muted-foreground">Unidades da Atenção Primária</div><div className="mt-1 text-2xl font-bold">{unidades.length}</div></div>
+          <div className="rounded-xl border bg-card p-4"><div className="text-sm text-muted-foreground">Registros na competência</div><div className="mt-1 text-2xl font-bold">{registros.length}</div></div>
+          <div className="rounded-xl border bg-card p-4"><div className="text-sm text-muted-foreground">Pendentes</div><div className="mt-1 text-2xl font-bold">{registros.filter((r) => r.status_conferencia === "Pendente de conferência").length}</div></div>
         </div>
+        <section className="space-y-3 rounded-xl border bg-card p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2"><div><h2 className="font-semibold">Conferência das unidades</h2><p className="text-sm text-muted-foreground">Competência: {labelCompetencia}</p></div>
+            <Button onClick={() => void gerarPdf()} disabled={gerandoPdf || !registros.length || ![...new Set(registros.map((r) => r.setor_id))].every((id) => fechamentos.some((f) => f.setor_id === id && f.encerrada))}><Download className="h-4 w-4"/>{gerandoPdf ? "Gerando PDF..." : "Gerar PDF da competência"}</Button>
+          </div>
+          <div className="space-y-2">
+            {unidades.map((u) => {
+              const lista = porUnidade.get(u.id) ?? [];
+              const fechada = fechamentos.some((f) => f.setor_id === u.id && f.encerrada);
+              const pend = lista.filter((r) => r.status_conferencia === "Pendente de conferência").length;
+              const rejeitados = lista.filter((r) => r.status_conferencia === "Não aceito").length;
+              return <div key={u.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3">
+                <div><div className="font-semibold">{u.nome}</div><div className="text-xs text-muted-foreground">{lista.length} registro(s) · {pend} pendente(s) · {rejeitados} não aceito(s)</div></div>
+                <div className="flex flex-wrap items-center gap-2">
+                  {fechada ? <Badge className="border-emerald-300 bg-emerald-50 text-emerald-800"><CheckCircle2 className="mr-1 h-3 w-3"/> Conferido</Badge> : <Badge className="border-amber-300 bg-amber-50 text-amber-900"><Clock3 className="mr-1 h-3 w-3"/> Pendente de conferência</Badge>}
+                  {rejeitados > 0 && <Badge variant="destructive">{rejeitados} não aceito(s)</Badge>}
+                  <Button size="sm" variant="outline" disabled={!fechada} onClick={() => setUnidadeAbertaRh(u.id)}>Abrir registros</Button>
+                </div>
+              </div>;
+            })}
+          </div>
+        </section>
+        <Dialog open={!!unidadeAbertaRh} onOpenChange={(open) => !open && setUnidadeAbertaRh(null)}>
+          <DialogContent className="max-h-[88vh] overflow-y-auto sm:max-w-3xl">
+            <DialogHeader><DialogTitle>{unidades.find((u) => u.id === unidadeAbertaRh)?.nome} · {labelCompetencia}</DialogTitle></DialogHeader>
+            <div className="space-y-3">
+              {registros.filter((r) => r.setor_id === unidadeAbertaRh).map((r) => {
+                const servidor = servidores.find((s) => s.id === r.servidor_id);
+                return <div key={r.id} className="rounded-lg border p-3 text-sm">
+                  <div className="flex flex-wrap items-center justify-between gap-2"><div className="font-semibold">{servidor?.nome_completo ?? "Servidor não identificado"}</div><Badge className={statusCss(r.status_conferencia)}>{r.status_conferencia}</Badge></div>
+                  <div className="mt-1 text-xs text-muted-foreground">{r.tipo} · {dataBR(r.data_referencia)} · {r.tipo === "Esquecimento" ? r.horario : (r.hora_entrada ?? "") + " às " + (r.hora_saida ?? "") + " · " + tempo(r.minutos_calculados)}</div>
+                  <p className="mt-2 whitespace-pre-wrap">{r.justificativa}</p>
+                  {r.justificativa_nao_aceite && <p className="mt-2 rounded bg-red-50 p-2 text-red-900">Não aceito: {r.justificativa_nao_aceite}</p>}
+                  {r.status_conferencia === "Não aceito" && <p className="mt-1 text-xs text-muted-foreground">Servidor comunicado: {r.servidor_comunicado ? "Sim" : "Pendente"}</p>}
+                </div>;
+              })}
+              {registros.filter((r) => r.setor_id === unidadeAbertaRh).length === 0 && <p className="text-sm text-muted-foreground">A unidade encerrou a competência sem registros externos.</p>}
+            </div>
+          </DialogContent>
+        </Dialog>
+      </> : <section className="space-y-3 rounded-xl border bg-card p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2"><div><h2 className="font-semibold">Cadastro mestre de servidores</h2><p className="text-sm text-muted-foreground">Nome em caixa alta, CPF, matrícula, admissão, função e lotação.</p></div><Button onClick={() => abrirServidor()}><Plus className="h-4 w-4"/> Novo servidor</Button></div>
+        <div className="relative max-w-md"><Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground"/><Input className="pl-9" placeholder="Buscar nome, CPF ou matrícula..." value={busca} onChange={(e) => setBusca(e.target.value)}/></div>
+        <div className="overflow-x-auto"><table className="w-full min-w-[950px] text-sm"><thead><tr className="border-b text-left text-muted-foreground"><th className="p-3">Nome completo</th><th className="p-3">CPF</th><th className="p-3">Matrícula</th><th className="p-3">Admissão</th><th className="p-3">Função</th><th className="p-3">Lotação</th><th className="p-3">Situação</th><th></th></tr></thead><tbody>{servidoresFiltrados.map((s) => <tr key={s.id} className="border-b last:border-0"><td className="p-3 font-medium">{s.nome_completo}</td><td className="p-3">{cpfBR(s.cpf)}</td><td className="p-3">{s.matricula ?? "—"}</td><td className="p-3">{dataBR(s.data_admissao)}</td><td className="p-3">{s.funcao}</td><td className="p-3">{setores.find((x) => x.id === s.setor_id)?.nome ?? "—"}</td><td className="p-3"><Badge variant={s.ativo ? "default" : "outline"}>{s.ativo ? "Ativo" : "Inativo"}</Badge></td><td className="p-3"><Button size="sm" variant="outline" onClick={() => abrirServidor(s)}><Pencil className="h-4 w-4"/> Editar</Button></td></tr>)}</tbody></table></div>
+        {servidoresFiltrados.length === 0 && <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">Nenhum servidor cadastrado.</p>}
+      </section>}
+    </> : <>
+      <div className="grid gap-3 sm:grid-cols-3">
+        <div className="rounded-xl border bg-card p-4"><div className="text-sm text-muted-foreground">Registros na competência</div><div className="mt-1 text-2xl font-bold">{daUnidade.length}</div></div>
+        <div className="rounded-xl border bg-card p-4"><div className="text-sm text-muted-foreground">Pendentes</div><div className="mt-1 text-2xl font-bold">{pendentes}</div></div>
+        <div className="rounded-xl border bg-card p-4"><div className="text-sm text-muted-foreground">Conferidos</div><div className="mt-1 text-2xl font-bold">{daUnidade.filter((r) => r.status_conferencia === "Conferido").length}</div></div>
       </div>
-
-      {filtrados.length === 0 ? <div className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">Nenhuma intercorrência encontrada para os filtros selecionados.</div> : <div className="overflow-x-auto"><table className="w-full min-w-[980px] text-sm">
-        <thead><tr className="border-b text-left text-muted-foreground"><th className="p-3">Data</th><th className="p-3">Servidor</th><th className="p-3">Tipo</th><th className="p-3">Relato</th><th className="p-3">Situação</th><th className="p-3 text-right">Ações</th></tr></thead>
-        <tbody>{filtrados.map((r) => <tr key={r.id} className="border-b last:border-0">
-          <td className="p-3 whitespace-nowrap">{dataBR(r.data_ocorrencia)}{r.horario && <div className="text-xs text-muted-foreground">{r.horario}</div>}</td>
-          <td className="p-3"><div className="font-medium">{r.servidor_nome}</div><div className="text-xs text-muted-foreground">{r.matricula ? "Matrícula " + r.matricula : ""}{r.lotacao ? (r.matricula ? " · " : "") + r.lotacao : ""}</div></td>
-          <td className="p-3">{r.tipo}</td>
-          <td className="max-w-[360px] p-3"><p className="line-clamp-2">{r.relato}</p></td>
-          <td className="p-3"><Badge variant={r.status === "Concluída" ? "secondary" : r.status === "Arquivada" ? "outline" : r.status === "Em apuração" ? "destructive" : "default"}>{r.status}</Badge></td>
-          <td className="p-3"><div className="flex justify-end gap-1"><Button size="icon" variant="ghost" onClick={() => { setHistoricoId(r.id); setHistoricoDialogAberto(true); }} title="Ver histórico"><History className="h-4 w-4" /></Button><Button size="icon" variant="ghost" onClick={() => abrirEdicao(r)} title="Editar registro"><Pencil className="h-4 w-4" /></Button></div></td>
-        </tr>)}</tbody>
-      </table></div>}
-    </section>
-
-    <Dialog open={dialogAberto} onOpenChange={setDialogAberto}>
-      <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-3xl">
-        <DialogHeader><DialogTitle>{registroEditando ? "Editar intercorrência" : "Registrar intercorrência"}</DialogTitle></DialogHeader>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div className="space-y-1 sm:col-span-2"><Label>Nome do servidor envolvido *</Label><Input value={servidorNome} onChange={(e) => setServidorNome(e.target.value)} /></div>
-          <div className="space-y-1"><Label>Matrícula</Label><Input value={matricula} onChange={(e) => setMatricula(e.target.value)} /></div>
-          <div className="space-y-1"><Label>Cargo / função</Label><Input value={cargo} onChange={(e) => setCargo(e.target.value)} /></div>
-          <div className="space-y-1"><Label>Lotação / setor</Label><Input value={lotacao} onChange={(e) => setLotacao(e.target.value)} /></div>
-          <div className="space-y-1"><Label>Tipo de intercorrência *</Label><select className="h-10 w-full rounded-md border bg-background px-3 text-sm" value={tipo} onChange={(e) => setTipo(e.target.value as Tipo)}>{TIPOS.map((x) => <option key={x}>{x}</option>)}</select></div>
-          <div className="space-y-1"><Label>Data da ocorrência *</Label><Input type="date" value={dataOcorrencia} onChange={(e) => setDataOcorrencia(e.target.value)} /></div>
-          <div className="space-y-1"><Label>Horário</Label><Input type="time" value={horario} onChange={(e) => setHorario(e.target.value)} /></div>
-          <div className="space-y-1 sm:col-span-2"><Label>Local da ocorrência</Label><Input value={local} onChange={(e) => setLocal(e.target.value)} /></div>
-          <div className="space-y-1 sm:col-span-2"><Label>Descrição objetiva dos fatos *</Label><Textarea rows={5} value={relato} onChange={(e) => setRelato(e.target.value)} placeholder="Registre o que ocorreu, com data, contexto e fatos observáveis." /></div>
-          <div className="space-y-1 sm:col-span-2"><Label>Providências / encaminhamentos</Label><Textarea rows={3} value={providencias} onChange={(e) => setProvidencias(e.target.value)} placeholder="Informe medidas adotadas ou encaminhamentos realizados." /></div>
-          <div className="space-y-1 sm:col-span-2"><Label>Situação</Label><select className="h-10 w-full rounded-md border bg-background px-3 text-sm" value={status} onChange={(e) => setStatus(e.target.value as Status)}>{STATUS.map((x) => <option key={x}>{x}</option>)}</select></div>
+      <section className="space-y-3 rounded-xl border bg-card p-4">
+        <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-semibold">Registros externos da unidade</h2><p className="text-sm text-muted-foreground">Abra individualmente para validar ou justificar o não aceite.</p></div>
+          <div className="flex flex-wrap items-center gap-2">
+            {fechamentoAtual && <Badge className="border-emerald-300 bg-emerald-50 text-emerald-800"><LockKeyhole className="mr-1 h-3 w-3"/> Competência encerrada</Badge>}
+            <Button onClick={() => void encerrarCompetencia()} disabled={fechamentoAtual || !podeEncerrar}><LockKeyhole className="h-4 w-4"/> Encerrar competência</Button>
+          </div>
         </div>
-        <DialogFooter><Button variant="outline" onClick={() => setDialogAberto(false)}>Cancelar</Button><Button onClick={() => void salvar()} disabled={salvando}>{salvando ? "Salvando..." : "Salvar registro"}</Button></DialogFooter>
+        {(!podeEncerrar || daUnidade.length === 0) && !fechamentoAtual && <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950"><ShieldAlert className="mr-2 inline h-4 w-4"/> {daUnidade.length === 0 ? "Não há registros nesta competência. A unidade poderá encerrar quando confirmar que não existem lançamentos pendentes." : "Confira todos os registros e comunique os eventuais não aceites antes de encerrar a competência."}</div>}
+        {daUnidade.length === 0 ? <div className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">Nenhum registro externo recebido nesta competência.</div> : <div className="space-y-2">{daUnidade.map((r) => {
+          const servidor = servidores.find((s) => s.id === r.servidor_id);
+          return <button key={r.id} type="button" onClick={() => { setRegistro(r); setRecusa(""); setMostrarRecusa(false); }} className="flex w-full flex-wrap items-center justify-between gap-3 rounded-lg border p-3 text-left hover:bg-muted/40">
+            <div><div className="font-semibold">{servidor?.nome_completo ?? "Servidor não identificado"}</div><div className="text-xs text-muted-foreground">{r.tipo} · {dataBR(r.data_referencia)} · {r.tipo === "Esquecimento" ? "Horário " + (r.horario ?? "—") : (r.hora_entrada ?? "") + " às " + (r.hora_saida ?? "") + " · " + tempo(r.minutos_calculados)}</div></div>
+            <Badge className={statusCss(r.status_conferencia)}>{r.status_conferencia}</Badge>
+          </button>;
+        })}</div>}
+      </section>
+    </>}
+
+    <div className="flex items-start gap-2 rounded-xl border bg-muted/30 p-3 text-xs text-muted-foreground"><ShieldAlert className="mt-0.5 h-4 w-4 shrink-0"/> Os registros externos chegam como pendentes. Registros não aceitos exigem justificativa e comunicação ao servidor antes do encerramento mensal.</div>
+
+    <Dialog open={!!registro} onOpenChange={(open) => { if (!open) { setRegistro(null); setMostrarRecusa(false); setRecusa(""); } }}>
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+        <DialogHeader><DialogTitle>Conferência do registro</DialogTitle></DialogHeader>
+        {registro && (() => {
+          const servidor = servidores.find((s) => s.id === registro.servidor_id);
+          return <div className="space-y-3 text-sm">
+            <div className="rounded-lg border bg-muted/30 p-3"><div className="text-xs text-muted-foreground">Servidor</div><div className="font-semibold">{servidor?.nome_completo ?? "Servidor não identificado"}</div><div className="text-xs text-muted-foreground">{servidor?.funcao ?? ""} · {servidor?.matricula ?? "Sem matrícula"}</div></div>
+            <div className="grid gap-3 sm:grid-cols-2"><div><div className="text-xs text-muted-foreground">Tipo</div><div className="font-medium">{registro.tipo}</div></div><div><div className="text-xs text-muted-foreground">Data</div><div className="font-medium">{dataBR(registro.data_referencia)}</div></div><div><div className="text-xs text-muted-foreground">{registro.tipo === "Esquecimento" ? "Horário exato" : "Entrada"}</div><div className="font-medium">{registro.tipo === "Esquecimento" ? registro.horario : registro.hora_entrada}</div></div>{registro.tipo !== "Esquecimento" && <div><div className="text-xs text-muted-foreground">Saída / total</div><div className="font-medium">{registro.hora_saida} · {tempo(registro.minutos_calculados)}</div></div>}</div>
+            <div><div className="text-xs text-muted-foreground">Justificativa informada</div><p className="mt-1 whitespace-pre-wrap rounded-lg border p-3">{registro.justificativa}</p></div>
+            <div className="flex items-center justify-between"><Badge className={statusCss(registro.status_conferencia)}>{registro.status_conferencia}</Badge><span className="text-xs text-muted-foreground">Recebido em {dataHoraBR(registro.created_at)}</span></div>
+            {registro.status_conferencia === "Não aceito" && <div className="space-y-2 rounded-lg border border-red-200 bg-red-50 p-3 text-red-950"><div className="font-semibold">Justificativa do não aceite</div><p className="whitespace-pre-wrap">{registro.justificativa_nao_aceite}</p>{registro.servidor_comunicado ? <Badge className="border-emerald-300 bg-emerald-50 text-emerald-800">Servidor comunicado</Badge> : <><p className="font-medium">Informe o servidor sobre o não aceite.</p><Button size="sm" variant="outline" onClick={() => void marcarComunicado(registro)}>Marcar servidor como comunicado</Button></>}</div>}
+            {registro.status_conferencia === "Pendente de conferência" && !fechamentoAtual && <>
+              {!mostrarRecusa ? <div className="flex flex-wrap gap-2 pt-2"><Button className="flex-1" onClick={() => void conferir(true)}><CheckCircle2 className="h-4 w-4"/> Validar informação</Button><Button className="flex-1" variant="destructive" onClick={() => setMostrarRecusa(true)}><XCircle className="h-4 w-4"/> Não aceitar</Button></div> : <div className="space-y-2 rounded-lg border border-red-200 bg-red-50 p-3"><Label>Justificativa do não aceite *</Label><Textarea rows={4} value={recusa} onChange={(e) => setRecusa(e.target.value)} placeholder="Explique por que o registro não será aceito..."/><p className="text-xs text-red-900">Após registrar, a unidade deverá comunicar o servidor.</p><div className="flex justify-end gap-2"><Button variant="outline" onClick={() => setMostrarRecusa(false)}>Voltar</Button><Button variant="destructive" onClick={() => void conferir(false)}>Confirmar não aceite</Button></div></div>}
+            </>}
+          </div>;
+        })()}
       </DialogContent>
     </Dialog>
 
-    <Dialog open={historicoDialogAberto} onOpenChange={(open) => { setHistoricoDialogAberto(open); if (!open) setHistoricoId(null); }}>
-      <DialogContent className="max-h-[80vh] overflow-y-auto">
-        <DialogHeader><DialogTitle>Histórico de alterações</DialogTitle></DialogHeader>
-        {historicoQ.isLoading ? <p className="text-sm text-muted-foreground">Carregando histórico...</p> : historicoQ.isError ? <p className="text-sm text-destructive">Não foi possível carregar o histórico.</p> : (historicoQ.data ?? []).length === 0 ? <p className="text-sm text-muted-foreground">Nenhuma alteração registrada.</p> : <div className="space-y-2">{historicoQ.data?.map((h) => <div key={h.id} className="rounded-lg border p-3"><div className="font-medium">{h.acao === "INSERT" ? "Registro criado" : "Registro atualizado"}</div><div className="text-xs text-muted-foreground">{dataHoraBR(h.created_at)} · Usuário: {h.ator ?? "Não identificado"}</div></div>)}</div>}
+    <Dialog open={dialogServidor} onOpenChange={setDialogServidor}>
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+        <DialogHeader><DialogTitle>{servidorEditando ? "Editar servidor" : "Cadastrar servidor"}</DialogTitle></DialogHeader>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div className="space-y-1 sm:col-span-2"><Label>Nome completo *</Label><Input value={nome} onChange={(e) => setNome(e.target.value.toLocaleUpperCase("pt-BR"))}/><p className="text-xs text-muted-foreground">Salvo automaticamente em CAIXA ALTA.</p></div>
+          <div className="space-y-1"><Label>CPF *</Label><Input inputMode="numeric" value={cpfBR(cpf)} onChange={(e) => setCpf(digitos(e.target.value).slice(0, 11))}/></div>
+          <div className="space-y-1"><Label>Matrícula</Label><Input value={matricula} onChange={(e) => setMatricula(e.target.value)}/></div>
+          <div className="space-y-1"><Label>Data de admissão *</Label><Input type="date" value={admissao} onChange={(e) => setAdmissao(e.target.value)}/></div>
+          <div className="space-y-1"><Label>Função *</Label><Input value={funcao} onChange={(e) => setFuncao(e.target.value)}/></div>
+          <div className="space-y-1 sm:col-span-2"><Label>Lotação / unidade *</Label><select className="h-10 w-full rounded-md border bg-background px-3 text-sm" value={lotacao} onChange={(e) => setLotacao(e.target.value)}>{unidades.map((s) => <option key={s.id} value={s.id}>{s.nome}</option>)}</select></div>
+          <label className="flex items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" checked={ativo} onChange={(e) => setAtivo(e.target.checked)}/> Servidor ativo e habilitado para registro</label>
+        </div>
+        <DialogFooter><Button variant="outline" onClick={() => setDialogServidor(false)}>Cancelar</Button><Button onClick={() => void salvarServidor()} disabled={salvando}>{salvando ? "Salvando..." : "Salvar servidor"}</Button></DialogFooter>
       </DialogContent>
     </Dialog>
   </div>;
