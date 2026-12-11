@@ -11,6 +11,22 @@ type ServerEntry = {
   fetch: (request: Request, env: unknown, ctx: unknown) => Promise<Response> | Response;
 };
 
+type RequestWithCloudflareRuntime = Request & {
+  runtime?: {
+    cloudflare?: {
+      env?: unknown;
+      [key: string]: unknown;
+    };
+    [key: string]: unknown;
+  };
+};
+
+function getRequestCloudflareEnv(request: Request): unknown {
+  const runtime = (request as RequestWithCloudflareRuntime).runtime;
+  const runtimeEnv = runtime?.cloudflare?.env;
+  return runtimeEnv && typeof runtimeEnv === "object" ? runtimeEnv : undefined;
+}
+
 let serverEntryPromise: Promise<ServerEntry> | undefined;
 
 async function getServerEntry(): Promise<ServerEntry> {
@@ -55,8 +71,16 @@ export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
       const url = new URL(request.url);
+      // Nitro's Cloudflare preset calls this server entry with the Request only.
+      // Cloudflare bindings are attached to request.runtime.cloudflare.env.
+      const requestEnv = getRequestCloudflareEnv(request);
+      const runtimeEnv = requestEnv ?? env;
       if (url.pathname === "/api/public/rh-intercorrencia/health" && request.method === "GET") {
-        const status = getRhPublicWorkerHealth(env);
+        const status = {
+          ...getRhPublicWorkerHealth(runtimeEnv),
+          requestCloudflareRuntimeAvailable: Boolean((request as RequestWithCloudflareRuntime).runtime?.cloudflare),
+          requestCloudflareEnvAvailable: requestEnv !== undefined,
+        };
         return new Response(JSON.stringify(status), {
           status: 200,
           headers: {
@@ -67,10 +91,10 @@ export default {
         });
       }
       if (url.pathname === "/api/public/rh-intercorrencia") {
-        return await handleRhPublicWorkerRequest(request, env);
+        return await handleRhPublicWorkerRequest(request, runtimeEnv);
       }
       const handler = await getServerEntry();
-      const response = await handler.fetch(request, env, ctx);
+      const response = await handler.fetch(request, runtimeEnv, ctx);
       return await normalizeCatastrophicSsrResponse(response);
     } catch (error) {
       console.error(error);
