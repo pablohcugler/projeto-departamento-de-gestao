@@ -1,4 +1,4 @@
-export const VERSAO_SISTEMA = "1.0.55";
+export const VERSAO_SISTEMA = "1.0.56";
 
 export type NotaVersao = {
   versao: string;
@@ -9,6 +9,16 @@ export type NotaVersao = {
 };
 
 export const HISTORICO_ATUALIZACOES: NotaVersao[] = [
+  {
+    versao: "1.0.56",
+    data: "11/12/2026",
+    titulo: "Ajuste da Site Key copiada do Cloudflare",
+    descricao: "Substitui a chave pública do Turnstile pelo valor copiado diretamente do painel do widget.",
+    itens: [
+      "Corrige um caractere excedente na Site Key integrada ao formulário público.",
+      "Mantém a chave secreta e a validação do token exclusivamente no servidor."
+    ]
+  },
   {
     versao: "1.0.55",
     data: "11/12/2026",
