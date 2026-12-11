@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { PDFDocument, StandardFonts, rgb, type PDFPage, type PDFFont } from "pdf-lib";
-import { supabase } from "@/integrations/supabase/client";
+import { peopleDatabase as supabase } from "@/lib/people-database";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -173,9 +173,9 @@ export function RegistroIntercorrenciaRH({ userId, onVoltar }: { userId: string;
   async function salvarServidor() {
     const cpfLimpo = digitos(cpf);
     if (!nome.trim() || !cpfValido(cpfLimpo) || !admissao || !funcao.trim() || !lotacao) {
-      return toast.error("Informe nome, CPF válido, data de admissão, função e lotação.");
+      return void toast.error("Informe nome, CPF válido, data de admissão, função e lotação.");
     }
-    if (!unidades.some((u) => u.id === lotacao)) return toast.error("Selecione uma unidade da Atenção Primária.");
+    if (!unidades.some((u) => u.id === lotacao)) return void toast.error("Selecione uma unidade da Atenção Primária.");
     setSalvando(true);
     try {
       const dados = {
@@ -206,11 +206,11 @@ export function RegistroIntercorrenciaRH({ userId, onVoltar }: { userId: string;
     if (!window.confirm(aceita
       ? "Confirma que as informações deste registro estão corretas?"
       : "Confirma o não aceite? Você deverá informar o servidor sobre esta decisão.")) return;
-    if (!aceita && recusa.trim().length < 10) return toast.error("Informe uma justificativa de pelo menos 10 caracteres.");
+    if (!aceita && recusa.trim().length < 10) return void toast.error("Informe uma justificativa de pelo menos 10 caracteres.");
     const { error } = await supabase.rpc("gestao_rh_conferir_intercorrencia", {
       p_registro_id: registro.id, p_aceita: aceita, p_justificativa: aceita ? null : recusa.trim(),
     });
-    if (error) return toast.error(error.message);
+    if (error) return void toast.error(error.message);
     toast.success(aceita ? "Registro conferido." : "Não aceite registrado. Comunique o servidor.");
     setRegistro(null); setRecusa(""); setMostrarRecusa(false);
     await Promise.all([
@@ -221,7 +221,7 @@ export function RegistroIntercorrenciaRH({ userId, onVoltar }: { userId: string;
 
   async function marcarComunicado(item: Registro) {
     const { error } = await supabase.rpc("gestao_rh_marcar_servidor_comunicado", { p_registro_id: item.id });
-    if (error) return toast.error(error.message);
+    if (error) return void toast.error(error.message);
     toast.success("Comunicação ao servidor registrada.");
     setRegistro(null);
     await qc.invalidateQueries({ queryKey: ["rh-intercorrencias-registros"] });
@@ -231,16 +231,16 @@ export function RegistroIntercorrenciaRH({ userId, onVoltar }: { userId: string;
     if (!setorAtual) return;
     if (!window.confirm("Confirma o encerramento da competência " + new Date(competencia + "T12:00:00").toLocaleDateString("pt-BR", { month: "long", year: "numeric" }) + " da unidade " + setorAtual.nome + "? Novos registros dessa competência serão bloqueados.")) return;
     const { error } = await supabase.rpc("gestao_rh_encerrar_competencia", { p_competencia: competencia });
-    if (error) return toast.error(error.message);
+    if (error) return void toast.error(error.message);
     toast.success("Competência encerrada.");
     await qc.invalidateQueries({ queryKey: ["rh-intercorrencias-fechamentos"] });
   }
 
   async function gerarPdf() {
-    if (!registros.length) return toast.error("Não existem registros nesta competência.");
+    if (!registros.length) return void toast.error("Não existem registros nesta competência.");
     const ids = [...new Set(registros.map((r) => r.setor_id))];
     if (!ids.every((id) => fechamentos.some((f) => f.setor_id === id && f.encerrada))) {
-      return toast.error("Aguarde o encerramento das conferências de todas as unidades com registros.");
+      return void toast.error("Aguarde o encerramento das conferências de todas as unidades com registros.");
     }
     setGerandoPdf(true);
     try {
@@ -274,7 +274,7 @@ export function RegistroIntercorrenciaRH({ userId, onVoltar }: { userId: string;
         y -= 12;
       }
       const bytes = await pdf.save();
-      const url = URL.createObjectURL(new Blob([bytes], { type: "application/pdf" }));
+      const url = URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type: "application/pdf" }));
       const a = document.createElement("a");
       a.href = url; a.download = "Intercorrencias_RH_" + competencia + ".pdf";
       document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);

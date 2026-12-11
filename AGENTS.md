@@ -35,6 +35,7 @@ use the editor.
 
 
 ## Versioning and changelog
+- Keep supplemental people-management database types in `src/lib/people-database.ts` and reuse the generated client's session; this supports checked-in migrations without editing generated files or assuming they are applied.
 - Every production implementation or bug fix must increment the patch version in package.json (for example 1.0.2 -> 1.0.3) and update src/lib/release-notes.ts in the same change.
 - Add one concise Portuguese changelog entry describing the delivered implementation, with the current date and version. Keep newest entries first.
 - The version shown in the user menu and administration panel is sourced from src/lib/release-notes.ts; keep it synchronized with package.json.

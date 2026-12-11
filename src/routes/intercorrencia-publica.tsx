@@ -50,6 +50,10 @@ export const Route = createFileRoute("/intercorrencia-publica")({
     meta: [
       { title: "Registro de Intercorrência | Prefeitura de Cajati" },
       { name: "description", content: "Formulário público para registro de intercorrências da Secretaria Municipal de Saúde." },
+      { property: "og:title", content: "Registro de Intercorrência | Prefeitura de Cajati" },
+      { property: "og:description", content: "Formulário público para registro de intercorrências da Secretaria Municipal de Saúde." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: CarregadorIntercorrenciaPublica,

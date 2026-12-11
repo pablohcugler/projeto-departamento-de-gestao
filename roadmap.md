@@ -1,4 +1,7 @@
 # Roadmap
+- [x] Conferir a migração de intercorrências: as cinco tabelas não existem no Lovable Cloud; não reaplicada.
+- [ ] Publicar rh-intercorrencia: bloqueado pela ausência do código em supabase/functions; o código atual usa um endpoint Cloudflare.
+- [x] Corrigir e validar os erros de carregamento anteriores à solicitação (validação automática sem erros, 30 testes aprovados; formulário público abre sem erros de execução).
 - [x] Publicar admin-users existente, corrigindo erros de validação sem reaplicar migrações
 - [x] Testar autorização, login CPF e gestão de conta temporária (cadastro, setor, suspensão, reativação e senha; conta temporária removida)
 - [x] Anexos (TR, ETP, Contrato) e campos 1Doc em atas/contratos

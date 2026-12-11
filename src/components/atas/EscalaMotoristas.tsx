@@ -723,7 +723,7 @@ export function EscalaMotoristas({ onVoltar }: { onVoltar: () => void }) {
       datas = datasSelecionadas;
       for (const data of datasSelecionadas) {
         const dia = new Date(data + "T12:00:00").getDay();
-        for (const turno of (turnoSelecionado ? [turnoSelecionado] : TURNOS)) {
+        for (const turno of TURNOS) {
           const key = chaveTurno(dia, turno);
           const tarefasOrigem = clonarCelula(origem.turnos[key]);
           if (!celulaTemAtividade(tarefasOrigem)) continue;

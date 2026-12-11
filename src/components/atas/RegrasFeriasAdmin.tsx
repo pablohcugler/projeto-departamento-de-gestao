@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
+import { peopleDatabase as supabase } from "@/lib/people-database";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -56,11 +56,11 @@ export function RegrasFeriasAdmin() {
 
   async function salvar(regime: Regime) {
     const regra = formularios[regime];
-    if (regra.meses_periodo_aquisitivo < 1 || regra.meses_periodo_aquisitivo > 36) return toast.error("Informe um prazo aquisitivo entre 1 e 36 meses.");
-    if (regra.maximo_parcelas < 1 || regra.maximo_parcelas > 12) return toast.error("Informe o limite de parcelas entre 1 e 12.");
-    if (regra.minimo_dias_parcela < 1 || regra.minimo_dias_parcela > 60) return toast.error("Informe o mínimo de dias por parcela entre 1 e 60.");
-    if (regra.dias_abono_maximo < 0 || regra.dias_abono_maximo > 10) return toast.error("O limite de abono deve estar entre 0 e 10 dias.");
-    if (regra.dias_alerta_vencimento < 1 || regra.dias_alerta_vencimento > 365) return toast.error("O alerta de vencimento deve estar entre 1 e 365 dias.");
+    if (regra.meses_periodo_aquisitivo < 1 || regra.meses_periodo_aquisitivo > 36) return void toast.error("Informe um prazo aquisitivo entre 1 e 36 meses.");
+    if (regra.maximo_parcelas < 1 || regra.maximo_parcelas > 12) return void toast.error("Informe o limite de parcelas entre 1 e 12.");
+    if (regra.minimo_dias_parcela < 1 || regra.minimo_dias_parcela > 60) return void toast.error("Informe o mínimo de dias por parcela entre 1 e 60.");
+    if (regra.dias_abono_maximo < 0 || regra.dias_abono_maximo > 10) return void toast.error("O limite de abono deve estar entre 0 e 10 dias.");
+    if (regra.dias_alerta_vencimento < 1 || regra.dias_alerta_vencimento > 365) return void toast.error("O alerta de vencimento deve estar entre 1 e 365 dias.");
     if (!regra.permitir_parcelamento && regra.maximo_parcelas !== 1) alterar(regime, "maximo_parcelas", 1);
     setSalvando(regime);
     try {

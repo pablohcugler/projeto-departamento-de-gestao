@@ -92,8 +92,8 @@ function horarioValido(value: string): boolean {
 }
 
 function minutosEntre(inicio: string, fim: string): number {
-  const [hi, mi] = inicio.split(":").map(Number);
-  const [hf, mf] = fim.split(":").map(Number);
+  const [hi = NaN, mi = NaN] = inicio.split(":").map(Number);
+  const [hf = NaN, mf = NaN] = fim.split(":").map(Number);
   const total = hf * 60 + mf - (hi * 60 + mi);
   return Number.isInteger(total) && total > 0 && total <= 16 * 60 ? total : -1;
 }

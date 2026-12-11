@@ -1,4 +1,4 @@
-export const VERSAO_SISTEMA = "1.0.65";
+export const VERSAO_SISTEMA = "1.0.66";
 
 export type NotaVersao = {
   versao: string;
@@ -9,6 +9,13 @@ export type NotaVersao = {
 };
 
 export const HISTORICO_ATUALIZACOES: NotaVersao[] = [
+  {
+    versao: "1.0.66",
+    data: "11/12/2026",
+    titulo: "Correções de carregamento em férias e intercorrências",
+    descricao: "Corrige definições de campos, leitura de datas e horários e geração de PDF sem alterar dados ou aplicar migrações.",
+    itens: ["Ajusta a validação do código nas telas de férias, RH e escala de motoristas."],
+  },
   {
     versao: "1.0.65",
     data: "11/12/2026",

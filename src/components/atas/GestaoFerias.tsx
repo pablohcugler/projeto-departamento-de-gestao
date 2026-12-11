@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
+import { peopleDatabase as supabase } from "@/lib/people-database";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -40,7 +40,7 @@ const hojeISO = () => {
 };
 const normalizar = (v: string | null | undefined) => (v ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("pt-BR").trim();
 function dataIsoBR(valor: string) {
-  const [ano, mes, dia] = valor.split("-").map(Number);
+  const [ano = NaN, mes = NaN, dia = NaN] = valor.split("-").map(Number);
   return new Date(Date.UTC(ano, mes - 1, dia));
 }
 function dataParaIso(data: Date) {
@@ -61,7 +61,7 @@ function somarDias(valor: string, dias: number) {
   return dataParaIso(d);
 }
 function aniversarioAdmissao(dataAdmissao: string, ano: number) {
-  const [, mes, dia] = dataAdmissao.split("-").map(Number);
+  const [, mes = NaN, dia = NaN] = dataAdmissao.split("-").map(Number);
   const ultimoDia = new Date(Date.UTC(ano, mes, 0)).getUTCDate();
   return ano + "-" + String(mes).padStart(2, "0") + "-" + String(Math.min(dia, ultimoDia)).padStart(2, "0");
 }
@@ -236,7 +236,7 @@ export function GestaoFerias({ userId, onVoltar }: { userId: string; onVoltar: (
   const intervaloAlvoFim = fim;
   const avisosConflito: AvisoConflito[] = useMemo(() => {
     if (!servidorSelecionado || !intervaloAlvoInicio || !intervaloAlvoFim || intervaloAlvoFim < intervaloAlvoInicio) return [];
-    return ferias.flatMap((registro) => {
+    return ferias.flatMap<AvisoConflito>((registro) => {
       if (registro.id === feriasEditando?.id) return [];
       const outro = servidores.find((s) => s.id === registro.servidor_id);
       if (!outro || outro.id === servidorSelecionado.id) return [];
@@ -299,9 +299,9 @@ export function GestaoFerias({ userId, onVoltar }: { userId: string; onVoltar: (
   }
 
   async function salvarServidor() {
-    if (!nome.trim() || !setorId || !regimeJuridico || !dataAdmissaoServidor) return toast.error("Informe nome, lotação, regime jurídico e data de entrada na Prefeitura.");
-    if (transporteSanitario && !motorista) return toast.error("A lotação Transporte Sanitário permite cadastrar somente motoristas.");
-    if (ultimoGozoInicio && ultimoGozoFim && ultimoGozoFim < ultimoGozoInicio) return toast.error("O intervalo do último gozo de férias é inválido.");
+    if (!nome.trim() || !setorId || !regimeJuridico || !dataAdmissaoServidor) return void toast.error("Informe nome, lotação, regime jurídico e data de entrada na Prefeitura.");
+    if (transporteSanitario && !motorista) return void toast.error("A lotação Transporte Sanitário permite cadastrar somente motoristas.");
+    if (ultimoGozoInicio && ultimoGozoFim && ultimoGozoFim < ultimoGozoInicio) return void toast.error("O intervalo do último gozo de férias é inválido.");
     setSalvando(true);
     try {
       const payload = {
@@ -323,18 +323,18 @@ export function GestaoFerias({ userId, onVoltar }: { userId: string; onVoltar: (
   }
 
   async function salvarFerias() {
-    if (!servidorSelecionado || !inicio || !fim || fim < inicio) return toast.error("Informe servidor e um período de gozo válido.");
+    if (!servidorSelecionado || !inicio || !fim || fim < inicio) return void toast.error("Informe servidor e um período de gozo válido.");
     const admissao = servidorSelecionado.data_admissao ?? servidorSelecionado.periodo_aquisitivo_inicio;
-    if (!admissao) return toast.error("Cadastre a data de entrada na Prefeitura no cadastro do servidor.");
-    if (!servidorSelecionado.regime_juridico || !regraServidor) return toast.error("Informe o regime jurídico do servidor e configure suas regras no painel do administrador.");
-    if (Number(diasDireito) !== 30) return toast.error("O direito anual de férias é fixo em 30 dias.");
-    if (avisosConflito.length && !confirmarConflitos) return toast.error("Confirme ciência das coincidências de férias antes de registrar.");
+    if (!admissao) return void toast.error("Cadastre a data de entrada na Prefeitura no cadastro do servidor.");
+    if (!servidorSelecionado.regime_juridico || !regraServidor) return void toast.error("Informe o regime jurídico do servidor e configure suas regras no painel do administrador.");
+    if (Number(diasDireito) !== 30) return void toast.error("O direito anual de férias é fixo em 30 dias.");
+    if (avisosConflito.length && !confirmarConflitos) return void toast.error("Confirme ciência das coincidências de férias antes de registrar.");
 
     const regra = regraServidor;
     const ciclo = calcularCicloAquisitivo(admissao, inicio, regra?.meses_periodo_aquisitivo ?? 12);
     const diasGozo = diasEntre(inicio, fim);
     const diasAbono = Number(abonoDias);
-    if (fim > ciclo.fim) return toast.error("O período de gozo deve terminar até " + dataBR(ciclo.fim) + ", antes do encerramento do ciclo aquisitivo.");
+    if (fim > ciclo.fim) return void toast.error("O período de gozo deve terminar até " + dataBR(ciclo.fim) + ", antes do encerramento do ciclo aquisitivo.");
     if (regra) {
       const existentesCiclo = ferias.filter((x) =>
         x.id !== feriasEditando?.id &&
@@ -342,15 +342,15 @@ export function GestaoFerias({ userId, onVoltar }: { userId: string; onVoltar: (
         x.periodo_aquisitivo_inicio === ciclo.inicio
       );
       if (!regra.permitir_parcelamento && existentesCiclo.length > 0) {
-        return toast.error("A regra atual do regime não permite parcelar as férias.");
+        return void toast.error("A regra atual do regime não permite parcelar as férias.");
       }
       if (existentesCiclo.length + 1 > regra.maximo_parcelas) {
-        return toast.error("O limite de parcelas configurado para este regime foi excedido.");
+        return void toast.error("O limite de parcelas configurado para este regime foi excedido.");
       }
-      if (diasGozo < regra.minimo_dias_parcela) return toast.error("O período de gozo é inferior ao mínimo de dias configurado para uma parcela.");
-      if (diasAbono > 0 && !regra.permitir_abono_pecuniario) return toast.error("O abono pecuniário não está habilitado para este regime nas regras do administrador.");
-      if (diasAbono > regra.dias_abono_maximo) return toast.error("A quantidade de dias de abono supera o limite configurado pelo administrador.");
-      if (adiantamento13o && !regra.permitir_adiantamento_13o) return toast.error("A antecipação proporcional do 13º não está habilitada para este regime.");
+      if (diasGozo < regra.minimo_dias_parcela) return void toast.error("O período de gozo é inferior ao mínimo de dias configurado para uma parcela.");
+      if (diasAbono > 0 && !regra.permitir_abono_pecuniario) return void toast.error("O abono pecuniário não está habilitado para este regime nas regras do administrador.");
+      if (diasAbono > regra.dias_abono_maximo) return void toast.error("A quantidade de dias de abono supera o limite configurado pelo administrador.");
+      if (adiantamento13o && !regra.permitir_adiantamento_13o) return void toast.error("A antecipação proporcional do 13º não está habilitada para este regime.");
     }
     const registrosCiclo = ferias.filter((x) =>
       x.id !== feriasEditando?.id &&
@@ -363,10 +363,10 @@ export function GestaoFerias({ userId, onVoltar }: { userId: string; onVoltar: (
     const diasUsados = registrosCiclo.reduce((total, x) => total + Number(x.dias_gozo || 0) + Number(x.dias_abono_pecuniario || 0), 0);
     const saldoAntes = Math.max(0, 30 - diasUsados);
     if (diasGozo + diasAbono > saldoAntes) {
-      return toast.error("O lançamento ultrapassa o saldo de " + saldoAntes + " dia(s) disponível(is) neste ciclo. O direito total é de 30 dias.");
+      return void toast.error("O lançamento ultrapassa o saldo de " + saldoAntes + " dia(s) disponível(is) neste ciclo. O direito total é de 30 dias.");
     }
     const conflitoMesmoServidor = ferias.some((x) => x.id !== feriasEditando?.id && x.servidor_id === servidorSelecionado.id && inicio <= x.fim && fim >= x.inicio);
-    if (conflitoMesmoServidor) return toast.error("O próprio servidor já possui férias aprovadas em datas coincidentes.");
+    if (conflitoMesmoServidor) return void toast.error("O próprio servidor já possui férias aprovadas em datas coincidentes.");
 
     setSalvando(true);
     try {
@@ -396,7 +396,7 @@ export function GestaoFerias({ userId, onVoltar }: { userId: string; onVoltar: (
   async function excluirFerias(item: Ferias) {
     if (!window.confirm("Excluir esta programação de férias?")) return;
     const { error } = await supabase.from("gestao_ferias_registros").delete().eq("id", item.id);
-    if (error) return toast.error(error.message);
+    if (error) return void toast.error(error.message);
     await qc.invalidateQueries({ queryKey: ["ferias-registros"] });
     await qc.invalidateQueries({ queryKey: ["ferias-servidores"] });
     toast.success("Programação excluída.");

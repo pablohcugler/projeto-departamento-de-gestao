@@ -34,8 +34,8 @@ function formatarCpf(value: string) {
 }
 function minutosEntre(inicio: string, fim: string) {
   if (!inicio || !fim) return 0;
-  const [hi, mi] = inicio.split(":").map(Number);
-  const [hf, mf] = fim.split(":").map(Number);
+  const [hi = NaN, mi = NaN] = inicio.split(":").map(Number);
+  const [hf = NaN, mf = NaN] = fim.split(":").map(Number);
   const value = hf * 60 + mf - (hi * 60 + mi);
   return value > 0 ? value : 0;
 }
@@ -92,7 +92,7 @@ export function IntercorrenciaPublica() {
       script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
       script.async = true;
       script.defer = true;
-      script.dataset.rhTurnstile = "true";
+      script.dataset["rhTurnstile"] = "true";
       document.head.appendChild(script);
     }
     script.addEventListener("load", renderWidget);
