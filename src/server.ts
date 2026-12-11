@@ -2,7 +2,10 @@ import "./lib/error-capture";
 
 import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
-import { handleRhPublicWorkerRequest } from "./lib/intercorrencias-publicas.worker";
+import {
+  getRhPublicWorkerHealth,
+  handleRhPublicWorkerRequest,
+} from "./lib/intercorrencias-publicas.worker";
 
 type ServerEntry = {
   fetch: (request: Request, env: unknown, ctx: unknown) => Promise<Response> | Response;
@@ -53,17 +56,7 @@ export default {
     try {
       const url = new URL(request.url);
       if (url.pathname === "/api/public/rh-intercorrencia/health" && request.method === "GET") {
-        const bindings = env && typeof env === "object" ? env as Record<string, unknown> : {};
-        const status = {
-          runtimeBindingsAvailable: Object.keys(bindings).length > 0,
-          turnstileSecretConfigured: typeof bindings.TURNSTILE_SECRET_KEY === "string" && bindings.TURNSTILE_SECRET_KEY.length > 0,
-          supabaseSecretConfigured: (
-            typeof bindings.SUPABASE_SECRET_KEY === "string" && bindings.SUPABASE_SECRET_KEY.length > 0
-          ) || (
-            typeof bindings.SUPABASE_SERVICE_ROLE_KEY === "string" && bindings.SUPABASE_SERVICE_ROLE_KEY.length > 0
-          ),
-          supabaseUrlConfigured: typeof bindings.SUPABASE_URL === "string" && bindings.SUPABASE_URL.length > 0,
-        };
+        const status = getRhPublicWorkerHealth(env);
         return new Response(JSON.stringify(status), {
           status: 200,
           headers: {
