@@ -103,6 +103,18 @@ WHERE nome = 'RH - Recursos Humanos'
 ON CONFLICT (setor_id, modulo)
 DO UPDATE SET permitido = true, updated_at = now();
 
+-- As unidades clínicas e o RH recebem somente os módulos funcionais de gestão de pessoas.
+-- Isso neutraliza permissões administrativas padrão aplicadas pelo gatilho de criação de setores.
+UPDATE public.setor_permissoes_modulos p
+SET permitido = (p.modulo IN ('gestao_ferias', 'rh_intercorrencias')),
+    updated_at = now()
+FROM public.setores s
+WHERE p.setor_id = s.id
+  AND (
+    s.nome = 'RH - Recursos Humanos'
+    OR s.parent_id = (SELECT id FROM public.setores WHERE nome = 'Atenção Primária')
+  );
+
 -- Cadastro mestre de servidores. CPF fica em tabela privada; anon não recebe SELECT.
 CREATE TABLE IF NOT EXISTS public.gestao_rh_servidores (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
