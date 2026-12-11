@@ -1,4 +1,4 @@
-export const VERSAO_SISTEMA = "1.0.68";
+export const VERSAO_SISTEMA = "1.0.69";
 
 export type NotaVersao = {
   versao: string;
@@ -9,6 +9,16 @@ export type NotaVersao = {
 };
 
 export const HISTORICO_ATUALIZACOES: NotaVersao[] = [
+  {
+    versao: "1.0.69",
+    data: "11/12/2026",
+    titulo: "Destaque visual dos status das intercorrências",
+    descricao: "A lista dos subsetores passa a exibir linhas ultrafinas, com fundo amarelo suave para pendentes, verde para conferidos e vermelho discreto para não aceitos.",
+    itens: [
+      "Reduz o espaçamento vertical e mantém divisórias sutis entre as ocorrências.",
+      "Aplica cores leves de status com suporte aos temas claro e escuro.",
+    ],
+  },
   {
     versao: "1.0.68",
     data: "11/12/2026",
