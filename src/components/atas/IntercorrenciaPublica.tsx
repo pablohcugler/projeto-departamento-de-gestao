@@ -201,10 +201,11 @@ export function IntercorrenciaPublica() {
           </div>
         </div>
 
+        <div ref={turnstileRef} className="mt-5 min-h-[66px]" />
+
         {sucesso && <div className="mt-5 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900"><div className="flex items-center gap-2 font-semibold"><CheckCircle2 className="h-5 w-5"/> Registro recebido</div><p className="mt-1">{sucesso}</p><p className="mt-2 text-xs">Guarde o protocolo para eventual consulta junto ao RH.</p><button className="mt-3 font-semibold underline" onClick={limparFormulario}>Registrar outra ocorrência</button></div>}
 
         {!sucesso && <>
-          <div ref={turnstileRef} className="mt-5 min-h-[66px]" />
           {!servidorId ? <div className="mt-3 space-y-3">
             <div className="space-y-1.5"><Label>Informe seu CPF</Label><Input className="h-11 border-slate-300 bg-white text-slate-900" inputMode="numeric" autoComplete="off" placeholder="000.000.000-00" value={formatarCpf(cpf)} onChange={(e) => { setCpf(e.target.value.replace(/\D/g, "").slice(0, 11)); setErro(""); }}/></div>
             {!SITE_KEY && <p className="text-xs text-amber-800">O formulário público está aguardando a configuração do verificador de segurança pelo administrador.</p>}
