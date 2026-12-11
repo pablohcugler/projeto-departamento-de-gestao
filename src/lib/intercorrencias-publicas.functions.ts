@@ -1,4 +1,5 @@
-import { supabase } from "@/integrations/supabase/client";
+const API_URL =
+  "https://projeto-departamento-de-gestao.pablohrogerio.workers.dev/api/public/rh-intercorrencia";
 
 type BuscarServidorInput = {
   cpf: string;
@@ -17,27 +18,33 @@ type RegistrarIntercorrenciaInput = {
   justificativa: string;
 };
 
-type FunctionErrorBody = { error?: string };
+type ApiErrorBody = { error?: string };
 
 async function invocarRegistroIntercorrencia<T>(body: Record<string, unknown>): Promise<T> {
-  const { data, error } = await supabase.functions.invoke<T>("registro-intercorrencia", { body });
-
-  if (error) {
-    let message = error.message || "Não foi possível concluir a operação.";
-    const context = (error as unknown as { context?: unknown }).context;
-    if (context instanceof Response) {
-      try {
-        const payload = await context.clone().json() as FunctionErrorBody;
-        if (payload.error) message = payload.error;
-      } catch {
-        // Mantém a mensagem original do SDK quando a resposta não for JSON.
-      }
-    }
-    throw new Error(message);
+  let response: Response;
+  try {
+    response = await fetch(API_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      cache: "no-store",
+      body: JSON.stringify(body),
+    });
+  } catch {
+    throw new Error("Não foi possível conectar ao serviço de RH. Tente novamente.");
   }
 
-  if (!data) throw new Error("O servidor não retornou os dados esperados.");
-  return data;
+  let payload: T | ApiErrorBody;
+  try {
+    payload = await response.json() as T | ApiErrorBody;
+  } catch {
+    throw new Error("O serviço de RH retornou uma resposta inválida.");
+  }
+
+  if (!response.ok) {
+    const message = (payload as ApiErrorBody)?.error;
+    throw new Error(message || "Não foi possível concluir a operação.");
+  }
+  return payload as T;
 }
 
 export async function buscarServidorIntercorrenciaPublica({ data }: { data: BuscarServidorInput }) {
