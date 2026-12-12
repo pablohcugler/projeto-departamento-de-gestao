@@ -10,7 +10,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import { BancoHorasRH } from "./BancoHorasRH";
-import { ArrowLeft, Plus, Search, Pencil, Download, CheckCircle2, XCircle, Clock3, Users, LockKeyhole, Link2, Building2, ShieldAlert, Wallet } from "lucide-react";
+import { ArrowLeft, Plus, Search, Pencil, Download, CheckCircle2, XCircle, Clock3, Users, LockKeyhole, Link2, Building2, ShieldAlert, Wallet, RotateCcw } from "lucide-react";
 
 type Setor = { id: string; nome: string; parent_id: string | null; acesso_global: boolean; ativo: boolean };
 type Servidor = { id: string; nome_completo: string; cpf: string; matricula: string | null; data_admissao: string; funcao: string; setor_id: string; ativo: boolean };
@@ -74,6 +74,9 @@ export function RegistroIntercorrenciaRH({ userId, onVoltar }: { userId: string;
   const [recusa, setRecusa] = useState("");
   const [mostrarRecusa, setMostrarRecusa] = useState(false);
   const [unidadeAbertaRh, setUnidadeAbertaRh] = useState<string | null>(null);
+  const [reaberturaAlvo, setReaberturaAlvo] = useState<{ setorId: string; nome: string; competencia: string; labelCompetencia: string } | null>(null);
+  const [justificativaReabertura, setJustificativaReabertura] = useState("");
+  const [reabrindoCompetencia, setReabrindoCompetencia] = useState(false);
   const [servidorHistoricoId, setServidorHistoricoId] = useState<string | null>(null);
   const [abaBancoHoras, setAbaBancoHoras] = useState(false);
   const [dialogServidor, setDialogServidor] = useState(false);
@@ -231,6 +234,30 @@ export function RegistroIntercorrenciaRH({ userId, onVoltar }: { userId: string;
     await qc.invalidateQueries({ queryKey: ["rh-intercorrencias-registros"] });
   }
 
+  async function confirmarReaberturaCompetencia() {
+    if (!reaberturaAlvo || !isRh) return;
+    const justificativa = justificativaReabertura.trim();
+    if (justificativa.length < 10) return void toast.error("Informe uma justificativa com pelo menos 10 caracteres.");
+
+    setReabrindoCompetencia(true);
+    try {
+      const { error } = await supabase.rpc("gestao_rh_reabrir_competencia", {
+        p_setor_id: reaberturaAlvo.setorId,
+        p_competencia: reaberturaAlvo.competencia,
+        p_justificativa: justificativa,
+      });
+      if (error) throw error;
+      toast.success(`Competência de ${reaberturaAlvo.labelCompetencia} reaberta para ${reaberturaAlvo.nome}.`);
+      setReaberturaAlvo(null);
+      setJustificativaReabertura("");
+      await qc.invalidateQueries({ queryKey: ["rh-intercorrencias-fechamentos"] });
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Não foi possível reabrir a competência.");
+    } finally {
+      setReabrindoCompetencia(false);
+    }
+  }
+
   async function encerrarCompetencia() {
     if (!setorAtual) return;
     if (!window.confirm("Confirma o encerramento da competência " + new Date(competencia + "T12:00:00").toLocaleDateString("pt-BR", { month: "long", year: "numeric" }) + " da unidade " + setorAtual.nome + "? Novos registros dessa competência serão bloqueados.")) return;
@@ -366,11 +393,45 @@ export function RegistroIntercorrenciaRH({ userId, onVoltar }: { userId: string;
                   {fechada ? <Badge className="border-emerald-300 bg-emerald-50 text-emerald-800"><CheckCircle2 className="mr-1 h-3 w-3"/> Conferido</Badge> : <Badge className="border-amber-300 bg-amber-50 text-amber-900"><Clock3 className="mr-1 h-3 w-3"/> Pendente de conferência</Badge>}
                   {rejeitados > 0 && <Badge variant="destructive">{rejeitados} não aceito(s)</Badge>}
                   <Button size="sm" variant="outline" disabled={!fechada} onClick={() => setUnidadeAbertaRh(u.id)}>Abrir registros</Button>
+                  {isRh && fechada && <Button size="sm" variant="outline" onClick={() => {
+                    setJustificativaReabertura("");
+                    setReaberturaAlvo({ setorId: u.id, nome: u.nome, competencia, labelCompetencia });
+                  }}><RotateCcw className="h-3.5 w-3.5"/> Reabrir competência</Button>}
                 </div>
               </div>;
             })}
           </div>
         </section>
+        <Dialog open={!!reaberturaAlvo} onOpenChange={(open) => {
+          if (!open && !reabrindoCompetencia) {
+            setReaberturaAlvo(null);
+            setJustificativaReabertura("");
+          }
+        }}>
+          <DialogContent className="sm:max-w-lg">
+            <DialogHeader><DialogTitle>Reabrir competência</DialogTitle></DialogHeader>
+            <div className="space-y-3">
+              <p className="text-sm text-muted-foreground">
+                Reabrir {reaberturaAlvo?.labelCompetencia} para {reaberturaAlvo?.nome} permitirá novos registros e conferências dessa unidade.
+              </p>
+              <div className="space-y-1.5">
+                <Label>Justificativa da reabertura *</Label>
+                <Textarea rows={3} maxLength={1000} value={justificativaReabertura} onChange={(event) => setJustificativaReabertura(event.target.value)} placeholder="Explique por que esta competência precisa ser reaberta..."/>
+                <p className="text-right text-xs text-muted-foreground">{justificativaReabertura.length}/1.000 caracteres (mínimo 10)</p>
+              </div>
+            </div>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => {
+                setReaberturaAlvo(null);
+                setJustificativaReabertura("");
+              }} disabled={reabrindoCompetencia}>Cancelar</Button>
+              <Button onClick={() => void confirmarReaberturaCompetencia()} disabled={reabrindoCompetencia || justificativaReabertura.trim().length < 10}>
+                <RotateCcw className="h-4 w-4"/>{reabrindoCompetencia ? "Reabrindo..." : "Confirmar reabertura"}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
         <Dialog open={!!unidadeAbertaRh} onOpenChange={(open) => !open && setUnidadeAbertaRh(null)}>
           <DialogContent className="max-h-[88vh] overflow-y-auto sm:max-w-3xl">
             <DialogHeader>
