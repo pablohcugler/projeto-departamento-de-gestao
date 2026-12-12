@@ -17,7 +17,8 @@ type Action =
   | { action: "delete-atas-admin"; ata_ids: string[] }
   | { action: "export-backup" }
   | { action: "update-system-setting"; key: "integracao_bll"; enabled: boolean }
-  | { action: "update-system-setting"; key: "limite_anexos_mb"; limite_mb: number };
+  | { action: "update-system-setting"; key: "limite_anexos_mb"; limite_mb: number }
+  | { action: "update-system-setting"; key: "banner_boas_vindas"; opcao: number };
 
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
@@ -418,6 +419,20 @@ export async function handleRequest(req: Request) {
         }, { onConflict: "chave" });
         if (error) throw new Error("Não foi possível salvar o limite de anexos: " + error.message);
         return json({ sucesso: true, chave: "limite_anexos_mb", limite_mb: body.limite_mb });
+      }
+
+      if (body.key === "banner_boas_vindas") {
+        if (!Number.isInteger(body.opcao) || body.opcao < 1 || body.opcao > 5) {
+          return json({ error: "Selecione uma das cinco opções de banner." }, 400);
+        }
+        const { error } = await admin.from("configuracoes_sistema").upsert({
+          chave: "banner_boas_vindas",
+          valor: { opcao: body.opcao },
+          atualizado_em: new Date().toISOString(),
+          atualizado_por: solicitante.id,
+        }, { onConflict: "chave" });
+        if (error) throw new Error("Não foi possível salvar o modelo do painel inicial: " + error.message);
+        return json({ sucesso: true, chave: "banner_boas_vindas", opcao: body.opcao });
       }
 
       return json({ error: "Configuração ou valor inválido." }, 400);
