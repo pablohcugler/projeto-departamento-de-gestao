@@ -8,14 +8,9 @@ import { toast } from "sonner";
 import { brasaoMunicipio } from "@/lib/brasao";
 import {
   ArrowRight,
-  CalendarDays,
-  CheckCircle2,
-  ClipboardList,
-  FileCheck2,
   HeartPulse,
   LockKeyhole,
   ShieldCheck,
-  Users,
 } from "lucide-react";
 
 export function AuthForm() {
@@ -74,42 +69,14 @@ export function AuthForm() {
             </div>
           </div>
 
-          <div className="mt-12 max-w-3xl sm:mt-16 lg:mt-20">
-            <div className="inline-flex items-center gap-2 rounded-full border border-teal-200/20 bg-teal-300/[0.08] px-3 py-1.5 text-xs font-medium text-teal-100 shadow-sm">
-              <span className="h-1.5 w-1.5 rounded-full bg-teal-300 shadow-[0_0_12px_rgba(94,234,212,.9)]"/>
-              Ambiente institucional de gestão
-            </div>
-            <h1 className="mt-6 max-w-3xl text-[clamp(2.7rem,5.3vw,5.2rem)] font-semibold leading-[1.02] tracking-[-.055em] text-white">
-              Gestão em Saúde<span className="text-teal-300">.</span>
-              <span className="mt-2 block text-white/55">Tudo conectado.<br className="hidden sm:block"/> Gestão mais clara.</span>
-            </h1>
-            <p className="mt-6 max-w-xl text-base leading-7 text-slate-300/80 sm:text-lg sm:leading-8">
-              Um ambiente digital para organizar processos, acompanhar equipes e dar mais fluidez à gestão da Secretaria Municipal de Saúde.
-            </p>
-          </div>
-
-          <div className="mt-10 grid max-w-2xl grid-cols-1 gap-3 sm:grid-cols-3">
-            <div className="group rounded-2xl border border-white/10 bg-white/[0.045] p-4 backdrop-blur-sm transition duration-300 hover:-translate-y-1 hover:border-teal-200/25 hover:bg-white/[0.075]">
-              <div className="grid h-9 w-9 place-items-center rounded-xl bg-teal-300/10 text-teal-200"><ClipboardList className="h-[18px] w-[18px]"/></div>
-              <p className="mt-4 text-sm font-semibold text-white">Planejamento</p>
-              <p className="mt-1 text-xs leading-5 text-slate-400">Processos e registros organizados.</p>
-            </div>
-            <div className="group rounded-2xl border border-white/10 bg-white/[0.045] p-4 backdrop-blur-sm transition duration-300 hover:-translate-y-1 hover:border-sky-200/25 hover:bg-white/[0.075]">
-              <div className="grid h-9 w-9 place-items-center rounded-xl bg-sky-300/10 text-sky-200"><FileCheck2 className="h-[18px] w-[18px]"/></div>
-              <p className="mt-4 text-sm font-semibold text-white">Gestão administrativa</p>
-              <p className="mt-1 text-xs leading-5 text-slate-400">Atas, contratos e documentos.</p>
-            </div>
-            <div className="group rounded-2xl border border-white/10 bg-white/[0.045] p-4 backdrop-blur-sm transition duration-300 hover:-translate-y-1 hover:border-violet-200/25 hover:bg-white/[0.075]">
-              <div className="grid h-9 w-9 place-items-center rounded-xl bg-violet-300/10 text-violet-200"><Users className="h-[18px] w-[18px]"/></div>
-              <p className="mt-4 text-sm font-semibold text-white">Gestão de pessoas</p>
-              <p className="mt-1 text-xs leading-5 text-slate-400">Equipes, férias e intercorrências.</p>
-            </div>
-          </div>
-
-          <div className="mt-8 hidden max-w-2xl items-center gap-3 text-xs text-slate-400 sm:flex">
-            <span className="flex items-center gap-2"><CalendarDays className="h-4 w-4 text-teal-300/80"/> Informação organizada</span>
-            <span className="h-1 w-1 rounded-full bg-slate-600"/>
-            <span className="flex items-center gap-2"><ShieldCheck className="h-4 w-4 text-teal-300/80"/> Acesso por perfil e setor</span>
+          <div className="relative mt-3 flex min-h-[190px] flex-1 items-center justify-center sm:min-h-[260px] lg:mt-8 lg:min-h-[420px]">
+            <div aria-hidden="true" className="pointer-events-none absolute h-[min(78vw,490px)] w-[min(78vw,490px)] rounded-full bg-teal-300/[0.035] blur-3xl"/>
+            <img
+              src={brasaoMunicipio}
+              alt=""
+              aria-hidden="true"
+              className="pointer-events-none relative h-auto max-h-[420px] w-[min(76%,430px)] object-contain opacity-[0.085] saturate-[0.65] drop-shadow-[0_0_55px_rgba(190,235,225,0.08)]"
+            />
           </div>
         </section>
 
