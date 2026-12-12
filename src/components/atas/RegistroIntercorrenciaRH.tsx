@@ -240,11 +240,12 @@ export function RegistroIntercorrenciaRH({ userId, onVoltar }: { userId: string;
     await qc.invalidateQueries({ queryKey: ["rh-intercorrencias-fechamentos"] });
   }
 
-  async function gerarPdf() {
-    if (!registros.length) return void toast.error("Não existem registros nesta competência.");
-    const ids = [...new Set(registros.map((r) => r.setor_id))];
+  async function gerarPdf(setorId?: string) {
+    const registrosPdf = setorId ? registros.filter((r) => r.setor_id === setorId) : registros;
+    if (!registrosPdf.length) return void toast.error("Não existem registros nesta competência.");
+    const ids = [...new Set(registrosPdf.map((r) => r.setor_id))];
     if (!ids.every((id) => fechamentos.some((f) => f.setor_id === id && f.encerrada))) {
-      return void toast.error("Aguarde o encerramento das conferências de todas as unidades com registros.");
+      return void toast.error("Aguarde o encerramento das conferências das unidades selecionadas.");
     }
     setGerandoPdf(true);
     try {
@@ -260,29 +261,50 @@ export function RegistroIntercorrenciaRH({ userId, onVoltar }: { userId: string;
         y = 755;
       };
       cabecalho();
-      const ordenados = registros.slice().sort((a, b) => a.setor_id.localeCompare(b.setor_id) || a.data_referencia.localeCompare(b.data_referencia));
+      const nomeServidor = (id: string) => servidores.find((s) => s.id === id)?.nome_completo ?? "Servidor não identificado";
+      const nomeUnidade = (id: string) => unidades.find((u) => u.id === id)?.nome ?? "Unidade";
+      const ordenados = registrosPdf.slice().sort((a, b) =>
+        nomeUnidade(a.setor_id).localeCompare(nomeUnidade(b.setor_id), "pt-BR") ||
+        nomeServidor(a.servidor_id).localeCompare(nomeServidor(b.servidor_id), "pt-BR") ||
+        a.tipo.localeCompare(b.tipo, "pt-BR") ||
+        a.data_referencia.localeCompare(b.data_referencia),
+      );
+      let grupoAtual = "";
+      let eventoAtual = "";
       for (const r of ordenados) {
-        if (y < 130) { page = pdf.addPage([595, 842]); cabecalho(); }
-        const servidor = servidores.find((s) => s.id === r.servidor_id);
-        const unidade = unidades.find((u) => u.id === r.setor_id)?.nome ?? "Unidade";
-        page.drawRectangle({ x: 28, y: y - 17, width: 539, height: 21, color: rgb(0.92, 0.95, 0.98) });
-        page.drawText(unidade.toUpperCase() + " · " + (servidor?.nome_completo ?? "SERVIDOR"), { x: 36, y: y - 10, size: 8, font: bold, color: rgb(0.1, 0.18, 0.29) });
-        y -= 34;
-        const horarios = r.tipo === "Esquecimento" ? "Horário: " + (r.horario ?? "—") : "Intervalo: " + (r.hora_entrada ?? "—") + " às " + (r.hora_saida ?? "—") + " · Total: " + tempo(r.minutos_calculados);
-        y = pdfLinha(page, "Data: " + dataBR(r.data_referencia) + " · Tipo: " + r.tipo + " · " + horarios, 36, y, 520, regular) - 2;
-        y = pdfLinha(page, "Justificativa: " + r.justificativa, 36, y, 520, regular) - 2;
-        y = pdfLinha(page, "Conferência: " + r.status_conferencia + (r.justificativa_nao_aceite ? " · Motivo: " + r.justificativa_nao_aceite : ""), 36, y, 520, regular) - 2;
-        if (r.status_conferencia === "Não aceito") {
-          y = pdfLinha(page, "Servidor comunicado: " + (r.servidor_comunicado ? "Sim · " + dataHoraBR(r.servidor_comunicado_em) : "Pendente"), 36, y, 520, bold);
+        if (y < 170) {
+          page = pdf.addPage([595, 842]);
+          cabecalho();
+          grupoAtual = "";
+          eventoAtual = "";
         }
-        y -= 12;
+        const grupo = r.setor_id + ":" + r.servidor_id;
+        if (grupo !== grupoAtual) {
+          const tituloGrupo = nomeUnidade(r.setor_id).toLocaleUpperCase("pt-BR") + " · " + nomeServidor(r.servidor_id);
+          page.drawRectangle({ x: 28, y: y - 17, width: 539, height: 21, color: rgb(0.92, 0.95, 0.98) });
+          page.drawText(tituloGrupo.slice(0, 100), { x: 36, y: y - 10, size: 8, font: bold, color: rgb(0.1, 0.18, 0.29) });
+          y -= 32;
+          grupoAtual = grupo;
+          eventoAtual = "";
+        }
+        if (r.tipo !== eventoAtual) {
+          page.drawText("EVENTO · " + r.tipo.toLocaleUpperCase("pt-BR"), { x: 36, y, size: 8, font: bold, color: rgb(0.05, 0.42, 0.45) });
+          y -= 16;
+          eventoAtual = r.tipo;
+        }
+        const horarios = r.tipo === "Esquecimento" ? "Horário: " + (r.horario ?? "—") : "Intervalo: " + (r.hora_entrada ?? "—") + " às " + (r.hora_saida ?? "—") + " · Total: " + tempo(r.minutos_calculados);
+        y = pdfLinha(page, "Data: " + dataBR(r.data_referencia) + " · " + horarios, 42, y, 510, regular) - 1;
+        y = pdfLinha(page, "Justificativa: " + r.justificativa, 42, y, 510, regular) - 1;
+        y = pdfLinha(page, "Conferência: " + r.status_conferencia + (r.justificativa_nao_aceite ? " · Motivo: " + r.justificativa_nao_aceite : ""), 42, y, 510, regular) - 3;
       }
       const bytes = await pdf.save();
       const url = URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type: "application/pdf" }));
       const a = document.createElement("a");
-      a.href = url; a.download = "Intercorrencias_RH_" + competencia + ".pdf";
+      const unidadeSelecionada = setorId ? nomeUnidade(setorId).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-zA-Z0-9]+/g, "_") : null;
+      a.href = url;
+      a.download = unidadeSelecionada ? "Intercorrencias_" + unidadeSelecionada + "_" + competencia + ".pdf" : "Intercorrencias_RH_" + competencia + ".pdf";
       document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
-      toast.success("PDF único da competência gerado.");
+      toast.success(setorId ? "PDF da unidade gerado." : "PDF único da competência gerado.");
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Não foi possível gerar o PDF.");
     } finally { setGerandoPdf(false); }
@@ -351,19 +373,46 @@ export function RegistroIntercorrenciaRH({ userId, onVoltar }: { userId: string;
         </section>
         <Dialog open={!!unidadeAbertaRh} onOpenChange={(open) => !open && setUnidadeAbertaRh(null)}>
           <DialogContent className="max-h-[88vh] overflow-y-auto sm:max-w-3xl">
-            <DialogHeader><DialogTitle>{unidades.find((u) => u.id === unidadeAbertaRh)?.nome} · {labelCompetencia}</DialogTitle></DialogHeader>
-            <div className="space-y-3">
-              {registros.filter((r) => r.setor_id === unidadeAbertaRh).map((r) => {
-                const servidor = servidores.find((s) => s.id === r.servidor_id);
-                return <div key={r.id} className="rounded-lg border p-3 text-sm">
-                  <div className="flex flex-wrap items-center justify-between gap-2"><div className="font-semibold">{servidor?.nome_completo ?? "Servidor não identificado"}</div><Badge className={statusCss(r.status_conferencia)}>{r.status_conferencia}</Badge></div>
-                  <div className="mt-1 text-xs text-muted-foreground">{r.tipo} · {dataBR(r.data_referencia)} · {r.tipo === "Esquecimento" ? r.horario : (r.hora_entrada ?? "") + " às " + (r.hora_saida ?? "") + " · " + tempo(r.minutos_calculados)}</div>
-                  <p className="mt-2 whitespace-pre-wrap">{r.justificativa}</p>
-                  {r.justificativa_nao_aceite && <p className="mt-2 rounded bg-red-50 p-2 text-red-900">Não aceito: {r.justificativa_nao_aceite}</p>}
-                  {r.status_conferencia === "Não aceito" && <p className="mt-0.5 text-[11px] leading-4 text-muted-foreground">Servidor comunicado: {r.servidor_comunicado ? "Sim" : "Pendente"}</p>}
-                </div>;
-              })}
-              {registros.filter((r) => r.setor_id === unidadeAbertaRh).length === 0 && <p className="text-sm text-muted-foreground">A unidade encerrou a competência sem registros externos.</p>}
+            <DialogHeader>
+              <DialogTitle>{unidades.find((u) => u.id === unidadeAbertaRh)?.nome} · {labelCompetencia}</DialogTitle>
+            </DialogHeader>
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-muted/30 px-3 py-2">
+              <p className="text-xs text-muted-foreground">{registros.filter((r) => r.setor_id === unidadeAbertaRh).length} intercorrência(s), agrupadas por servidor e evento</p>
+              <Button size="sm" variant="outline" onClick={() => unidadeAbertaRh && void gerarPdf(unidadeAbertaRh)} disabled={gerandoPdf || !registros.some((r) => r.setor_id === unidadeAbertaRh)}>
+                <Download className="h-4 w-4"/>{gerandoPdf ? "Gerando PDF..." : "Gerar PDF da unidade"}
+              </Button>
+            </div>
+            <div className="space-y-4">
+              {[...new Set(registros.filter((r) => r.setor_id === unidadeAbertaRh).map((r) => r.servidor_id))]
+                .map((servidorId) => {
+                  const nomeServidor = servidores.find((s) => s.id === servidorId)?.nome_completo ?? "Servidor não identificado";
+                  const itensServidor = registros.filter((r) => r.setor_id === unidadeAbertaRh && r.servidor_id === servidorId);
+                  const tipos: Registro["tipo"][] = ["Esquecimento", "Reposição", "Horas a compensar"];
+                  const gruposEvento = tipos.map((tipo) => ({ tipo, itens: itensServidor.filter((r) => r.tipo === tipo) })).filter((g) => g.itens.length > 0);
+                  return <section key={servidorId} className="overflow-hidden rounded-xl border">
+                    <div className="flex items-center justify-between gap-3 border-b bg-muted/40 px-4 py-3">
+                      <h3 className="text-sm font-semibold">{nomeServidor}</h3>
+                      <span className="text-xs text-muted-foreground">{itensServidor.length} evento(s)</span>
+                    </div>
+                    <div className="divide-y">
+                      {gruposEvento.map((evento) => <div key={evento.tipo}>
+                        <h4 className="bg-muted/20 px-4 py-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{evento.tipo}</h4>
+                        <ul className="divide-y">
+                          {evento.itens.sort((a, b) => a.data_referencia.localeCompare(b.data_referencia)).map((r) => {
+                            const horario = r.tipo === "Esquecimento" ? "Horário " + (r.horario ?? "—") : (r.hora_entrada ?? "—") + " às " + (r.hora_saida ?? "—") + " · " + tempo(r.minutos_calculados);
+                            return <li key={r.id} className="space-y-1.5 px-4 py-3 text-sm">
+                              <div className="flex flex-wrap items-center justify-between gap-2"><span className="font-medium">{dataBR(r.data_referencia)} · {horario}</span><Badge className={statusCss(r.status_conferencia)}>{r.status_conferencia}</Badge></div>
+                              <p className="whitespace-pre-wrap text-xs leading-5 text-muted-foreground">{r.justificativa}</p>
+                              {r.justificativa_nao_aceite && <p className="rounded-lg bg-red-50 px-3 py-2 text-xs text-red-900">Não aceito: {r.justificativa_nao_aceite}</p>}
+                              {r.status_conferencia === "Não aceito" && <p className="text-[11px] text-muted-foreground">Servidor comunicado: {r.servidor_comunicado ? "Sim" : "Pendente"}</p>}
+                            </li>;
+                          })}
+                        </ul>
+                      </div>)}
+                    </div>
+                  </section>;
+                })}
+              {!registros.some((r) => r.setor_id === unidadeAbertaRh) && <p className="text-sm text-muted-foreground">A unidade encerrou a competência sem registros externos.</p>}
             </div>
           </DialogContent>
         </Dialog>
@@ -391,7 +440,7 @@ export function RegistroIntercorrenciaRH({ userId, onVoltar }: { userId: string;
             <Button size="sm" className="h-9 rounded-lg px-3" onClick={() => void encerrarCompetencia()} disabled={fechamentoAtual || !podeEncerrar}><LockKeyhole className="h-3.5 w-3.5"/> Encerrar competência</Button>
           </div>
         </div>
-        {(!podeEncerrar || daUnidade.length === 0) && !fechamentoAtual && <div className="mx-4 mt-4 rounded-lg border border-amber-200/70 bg-amber-50/60 px-3 py-2.5 text-xs text-amber-950 dark:border-amber-900/70 dark:bg-amber-950/20 dark:text-amber-100"><ShieldAlert className="mr-2 inline h-3.5 w-3.5"/> {daUnidade.length === 0 ? "Não há registros nesta competência. A unidade poderá encerrar quando confirmar que não existem lançamentos pendentes." : "Confira todos os registros e comunique os eventuais não aceites antes de encerrar a competência."}</div>}
+
         {daUnidade.length === 0 ? (
           <div className="px-6 py-14 text-center">
             <p className="text-sm font-medium">Nenhuma intercorrência registrada</p>
@@ -503,7 +552,10 @@ export function RegistroIntercorrenciaRH({ userId, onVoltar }: { userId: string;
       </Dialog>
     </>}
 
-    <div className="flex items-start gap-2 rounded-xl border bg-muted/30 p-3 text-xs text-muted-foreground"><ShieldAlert className="mt-0.5 h-4 w-4 shrink-0"/> Os registros externos chegam como pendentes. Registros não aceitos exigem justificativa e comunicação ao servidor antes do encerramento mensal.</div>
+    <div className="space-y-2">
+      {!isRh && ((!podeEncerrar || daUnidade.length === 0) && !fechamentoAtual) && <div className="flex items-start gap-2 rounded-xl border border-amber-200/70 bg-amber-50/60 p-3 text-xs text-amber-950 dark:border-amber-900/70 dark:bg-amber-950/20 dark:text-amber-100"><ShieldAlert className="mt-0.5 h-4 w-4 shrink-0"/> {daUnidade.length === 0 ? "Não há registros nesta competência. A unidade poderá encerrar quando confirmar que não existem lançamentos pendentes." : "Confira todos os registros e comunique os eventuais não aceites antes de encerrar a competência."}</div>}
+      <div className="flex items-start gap-2 rounded-xl border bg-muted/30 p-3 text-xs text-muted-foreground"><ShieldAlert className="mt-0.5 h-4 w-4 shrink-0"/> Os registros externos chegam como pendentes. Registros não aceitos exigem justificativa e comunicação ao servidor antes do encerramento mensal.</div>
+    </div>
 
     <Dialog open={!!registro} onOpenChange={(open) => { if (!open) { setRegistro(null); setMostrarRecusa(false); setRecusa(""); } }}>
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
