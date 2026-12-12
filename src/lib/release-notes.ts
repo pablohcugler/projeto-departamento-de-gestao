@@ -1,4 +1,4 @@
-export const VERSAO_SISTEMA = "1.0.75";
+export const VERSAO_SISTEMA = "1.0.76";
 
 export type NotaVersao = {
   versao: string;
@@ -9,6 +9,16 @@ export type NotaVersao = {
 };
 
 export const HISTORICO_ATUALIZACOES: NotaVersao[] = [
+  {
+    versao: "1.0.76",
+    data: "12/12/2026",
+    titulo: "Landing page minimalista com brasão institucional",
+    descricao: "Remove o texto de apresentação, os cartões de funcionalidades e a linha inferior da área esquerda da tela de acesso, substituindo-os por uma marca d'água ampla do brasão municipal com alta transparência.",
+    itens: [
+      "Mantém o cartão de autenticação e a identificação institucional no cabeçalho.",
+      "Aplica o brasão como elemento visual discreto, com opacidade reduzida e responsividade.",
+    ],
+  },
   {
     versao: "1.0.75",
     data: "12/12/2026",
