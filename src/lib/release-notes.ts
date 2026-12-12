@@ -1,4 +1,4 @@
-export const VERSAO_SISTEMA = "1.0.76";
+export const VERSAO_SISTEMA = "1.0.77";
 
 export type NotaVersao = {
   versao: string;
@@ -9,6 +9,18 @@ export type NotaVersao = {
 };
 
 export const HISTORICO_ATUALIZACOES: NotaVersao[] = [
+  {
+    versao: "1.0.77",
+    data: "12/12/2026",
+    titulo: "Reformulação visual integrada dos módulos",
+    descricao: "Atualiza a linguagem visual da área interna do Gestão em Saúde com identidade mais limpa, tipografia nativa, superfícies refinadas e componentes padronizados.",
+    itens: [
+      "Unifica botões, campos, seletores, abas, cartões, etiquetas de status e diálogos.",
+      "Refina tabelas, divisórias, sombras, bordas, foco de teclado e interações.",
+      "Aprimora o tratamento visual nos temas claro e escuro e em telas menores.",
+      "Preserva fluxos de autenticação, permissões, dados e regras de negócio.",
+    ],
+  },
   {
     versao: "1.0.76",
     data: "12/12/2026",
