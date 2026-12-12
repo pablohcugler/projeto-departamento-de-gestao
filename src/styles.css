@@ -1169,16 +1169,16 @@ html, body {
 
 /* Dialogs, menus and popovers feel connected to the app's depth system. */
 [role="dialog"] {
-  background-image: linear-gradient(145deg, color-mix(in oklch, var(--color-card) 97%, white), var(--color-card));
+  background-image: linear-gradient(145deg, color-mix(in oklch, var(--color-card) 97%, oklch(1 0 0)), var(--color-card));
   box-shadow: 0 30px 90px oklch(0.05 0.02 235 / 35%), inset 0 1px 0 oklch(1 0 0 / 82%) !important;
 }
 .dark [role="dialog"] {
-  background-image: linear-gradient(145deg, color-mix(in oklch, var(--color-card) 93%, white 7%), var(--color-card));
+  background-image: linear-gradient(145deg, color-mix(in oklch, var(--color-card) 93%, oklch(1 0 0) 7%), var(--color-card));
   box-shadow: 0 30px 90px oklch(0 0 0 / 45%), inset 0 1px 0 oklch(1 0 0 / 7%) !important;
 }
 [data-radix-popper-content-wrapper] [role="menu"],
 [data-radix-popper-content-wrapper] [role="listbox"] {
-  background-image: linear-gradient(145deg, color-mix(in oklch, var(--color-popover) 97%, white), var(--color-popover));
+  background-image: linear-gradient(145deg, color-mix(in oklch, var(--color-popover) 97%, oklch(1 0 0)), var(--color-popover));
   box-shadow: 0 18px 48px oklch(0.06 0.02 235 / 22%), inset 0 1px 0 oklch(1 0 0 / 76%);
 }
 .app-main table tbody tr {
