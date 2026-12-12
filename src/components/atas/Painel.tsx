@@ -13,7 +13,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { toast } from "sonner";
 import { Anexos } from "./Anexos";
 import { brasaoMunicipio } from "@/lib/brasao";
-import { AlertTriangle, ArrowLeft, FileText, LogOut, UserPlus, FileUp, Pencil, Plus, Tags, Trash2, X, CircleUserRound, MessageSquareText, ClipboardList, ChartNoAxesCombined, Home, ArrowUpRight, FileCheck2, Construction, Wallet, History, Mail, LockKeyhole, KeyRound, Landmark, CalendarDays, CalendarRange } from "lucide-react";
+import { AlertTriangle, ArrowLeft, FileText, LogOut, UserPlus, FileUp, Pencil, Plus, Tags, Trash2, X, CircleUserRound, MessageSquareText, ClipboardList, ChartNoAxesCombined, ArrowUpRight, FileCheck2, Construction, Wallet, History, Mail, LockKeyhole, KeyRound, Landmark, CalendarDays, CalendarRange } from "lucide-react";
 import { Contratos } from "./Contratos";
 import { NovoUsuario } from "./NovoUsuario";
 import { ImportarItens } from "./ImportarItens";
@@ -25,6 +25,7 @@ import { EscalaMotoristas } from "./EscalaMotoristas";
 import { GestaoFerias } from "./GestaoFerias";
 import { RegistroIntercorrenciaRH } from "./RegistroIntercorrenciaRH";
 import { TemaToggle } from "./TemaToggle";
+import { BannerBoasVindas } from "./BannerBoasVindas";
 import { ConfigTv } from "@/components/tv/ConfigTv";
 import { ChangelogDialog } from "./Changelog";
 import { VERSAO_SISTEMA } from "@/lib/release-notes";
@@ -294,6 +295,21 @@ export function Painel({ nome, userId }: { nome?: string | null; userId: string 
       if (error) throw error;
       const valor = data?.valor as { ativa?: unknown } | null;
       return typeof valor?.ativa === "boolean" ? valor.ativa : true;
+    },
+    staleTime: 30_000,
+  });
+  const bannerBoasVindasQ = useQuery({
+    queryKey: ["configuracao-sistema", "banner_boas_vindas"],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("configuracoes_sistema")
+        .select("valor")
+        .eq("chave", "banner_boas_vindas")
+        .maybeSingle();
+      if (error) throw error;
+      const valor = data?.valor as { opcao?: unknown } | null;
+      const opcao = Number(valor?.opcao);
+      return Number.isInteger(opcao) && opcao >= 1 && opcao <= 5 ? opcao : 2;
     },
     staleTime: 30_000,
   });
@@ -783,26 +799,10 @@ export function Painel({ nome, userId }: { nome?: string | null; userId: string 
           </section>
         ) : aba === "inicio" ? (
           <section className="space-y-8">
-            <div className="relative isolate flex min-h-[220px] items-center overflow-hidden rounded-3xl border border-white/10 bg-gradient-to-br from-[#062b36] via-[#07535a] to-[#0e766e] px-5 py-6 text-white shadow-xl sm:min-h-[250px] sm:px-8 sm:py-7">
-              <div className="pointer-events-none absolute -right-12 -top-16 h-48 w-48 rounded-full border border-white/10 bg-white/[0.035]" />
-              <div className="pointer-events-none absolute -bottom-24 right-28 h-40 w-40 rounded-full border border-white/10" />
-              <div className="relative max-w-3xl">
-                <div className="mb-2 flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.22em] text-teal-100/80">
-                  <span className="h-1.5 w-1.5 rounded-full bg-teal-200" />
-                  Prefeitura Municipal de Cajati
-                </div>
-                <h1 className="font-display text-2xl font-semibold tracking-tight sm:text-3xl">
-                  {nomeIndicaFeminino(nome) ? "Bem-vinda" : "Bem-vindo"}{nome?.trim() ? ", " + nome.trim().split(/\s+/)[0] : ""}.
-                </h1>
-                <p className="mt-2 max-w-xl text-sm leading-relaxed text-teal-50/85 sm:text-[15px]">
-                  Gestão integrada de contratações, atas de registro de preços e contratos da Secretaria Municipal de Saúde.
-                </p>
-                <div className="mt-4 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.08] px-3 py-1.5 text-xs text-teal-50/90">
-                  <Home className="h-3.5 w-3.5" /> Painel de módulos
-                </div>
-              </div>
-              <FileCheck2 className="pointer-events-none absolute -bottom-7 -right-2 hidden h-44 w-44 rotate-[-12deg] text-white/[0.06] sm:block" strokeWidth={1} />
-            </div>
+            <BannerBoasVindas
+              titulo={`${nomeIndicaFeminino(nome) ? "Bem-vinda" : "Bem-vindo"}${nome?.trim() ? ", " + nome.trim().split(/\s+/)[0] : ""}.`}
+              opcao={bannerBoasVindasQ.data ?? 2}
+            />
 
             <div className="flex flex-wrap items-end justify-between gap-3">
               <div>

@@ -100,6 +100,8 @@ export function Administracao() {
   const [relatorioPdfs, setRelatorioPdfs] = useState<RelatorioCompactacaoAcervo | null>(null);
   const [limiteAnexosMbForm, setLimiteAnexosMbForm] = useState(String(LIMITE_ANEXOS_PADRAO_MB));
   const [salvandoLimiteAnexos, setSalvandoLimiteAnexos] = useState(false);
+  const [opcaoBannerRascunho, setOpcaoBannerRascunho] = useState(2);
+  const [salvandoBannerBoasVindas, setSalvandoBannerBoasVindas] = useState(false);
 
   const consulta = useQuery({
     queryKey: ["administracao-usuarios"],
@@ -171,6 +173,26 @@ export function Administracao() {
     },
     enabled: aba === "sistema",
   });
+  const bannerBoasVindasQ = useQuery({
+    queryKey: ["configuracao-sistema", "banner_boas_vindas"],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("configuracoes_sistema")
+        .select("valor")
+        .eq("chave", "banner_boas_vindas")
+        .maybeSingle();
+      if (error) throw error;
+      const valor = data?.valor as { opcao?: unknown } | null;
+      const opcao = Number(valor?.opcao);
+      return Number.isInteger(opcao) && opcao >= 1 && opcao <= 5 ? opcao : 2;
+    },
+    enabled: aba === "sistema",
+  });
+  const opcaoBannerAtual = bannerBoasVindasQ.data ?? 2;
+  useEffect(() => {
+    if (bannerBoasVindasQ.data !== undefined) setOpcaoBannerRascunho(bannerBoasVindasQ.data);
+  }, [bannerBoasVindasQ.data]);
+
   const [atualizandoIntegracaoBll, setAtualizandoIntegracaoBll] = useState(false);
   const integracaoBllAtiva = integracaoBllQ.data ?? true;
 
@@ -296,6 +318,25 @@ export function Administracao() {
       toast.error(erro instanceof Error ? erro.message : "Não foi possível gerar o backup.");
     } finally {
       setExportandoBackup(false);
+    }
+  }
+
+  async function salvarBannerBoasVindas() {
+    if (salvandoBannerBoasVindas) return;
+    setSalvandoBannerBoasVindas(true);
+    try {
+      await adminApi({
+        action: "update-system-setting",
+        key: "banner_boas_vindas",
+        opcao: opcaoBannerRascunho,
+      });
+      qc.setQueryData(["configuracao-sistema", "banner_boas_vindas"], opcaoBannerRascunho);
+      await qc.invalidateQueries({ queryKey: ["configuracao-sistema", "banner_boas_vindas"] });
+      toast.success(`Modelo ${String(opcaoBannerRascunho).padStart(2, "0")} aplicado ao painel inicial.`);
+    } catch (erro) {
+      toast.error(erro instanceof Error ? erro.message : "Não foi possível salvar o modelo do painel inicial.");
+    } finally {
+      setSalvandoBannerBoasVindas(false);
     }
   }
 
@@ -724,6 +765,55 @@ export function Administracao() {
               </div>
             </div>
           )}
+          
+          <section className="space-y-4 rounded-xl border bg-card p-4 sm:p-5">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h4 className="text-base font-semibold">Banner de boas-vindas</h4>
+                <p className="text-sm text-muted-foreground">Escolha o visual do painel inicial. A opção 02 · Aurora é o padrão.</p>
+              </div>
+              <Badge variant="secondary">Atual: {String(opcaoBannerAtual).padStart(2, "0")}</Badge>
+            </div>
+            {bannerBoasVindasQ.isError && (
+              <p className="text-sm text-destructive">Não foi possível ler o modelo salvo. A opção 02 será usada até uma escolha ser salva.</p>
+            )}
+            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" role="radiogroup" aria-label="Modelo do banner de boas-vindas">
+              {[
+                { id: 1, nome: "Vidro editorial", descricao: "Verde profundo, brasão suave e contornos translúcidos.", amostra: "bg-gradient-to-r from-[#073b45] via-[#0a5960] to-[#0c6869]", texto: "text-white" },
+                { id: 2, nome: "Aurora", descricao: "Degradê luminoso em verde-petróleo e ciano.", amostra: "bg-gradient-to-r from-[#07535a] via-[#13a6a4] to-[#25c7d0]", texto: "text-white" },
+                { id: 3, nome: "Cartão flutuante", descricao: "Cartão verde sobre uma base clara e arejada.", amostra: "bg-gradient-to-r from-slate-100 via-white to-teal-50", texto: "text-teal-900" },
+                { id: 4, nome: "Painel modular", descricao: "Azul-marinho, grade sutil e acento menta.", amostra: "bg-gradient-to-r from-[#092b3d] via-[#103b55] to-[#14546a]", texto: "text-white" },
+                { id: 5, nome: "Institucional claro", descricao: "Superfície clara com tipografia verde e faixa lateral.", amostra: "bg-gradient-to-r from-white via-slate-50 to-teal-50", texto: "text-teal-900" },
+              ].map((opcao) => (
+                <label key={opcao.id} className={`cursor-pointer rounded-xl border p-3 transition-colors ${opcaoBannerRascunho === opcao.id ? "border-primary bg-primary/5 ring-1 ring-primary/30" : "hover:bg-muted/40"}`}>
+                  <input
+                    type="radio"
+                    name="modelo-banner-boas-vindas"
+                    className="sr-only"
+                    checked={opcaoBannerRascunho === opcao.id}
+                    onChange={() => setOpcaoBannerRascunho(opcao.id)}
+                    aria-label={String(opcao.id).padStart(2, "0") + " · " + opcao.nome}
+                  />
+                  <div className={`flex h-16 items-center overflow-hidden rounded-lg border px-3 ${opcao.amostra} ${opcao.texto}`}>
+                    <span className={`mr-2 h-8 w-1 rounded-full ${opcao.id === 5 ? "bg-teal-500" : "bg-teal-200"}`} />
+                    <span className="min-w-0">
+                      <span className="block text-[9px] font-semibold uppercase tracking-[0.12em] opacity-75">Prefeitura Municipal de Cajati</span>
+                      <span className="block truncate text-sm font-bold">Bem-vindo, Pablo.</span>
+                    </span>
+                    <span className="ml-auto hidden h-9 w-9 rounded-full border border-current/20 bg-white/10 sm:block" />
+                  </div>
+                  <span className="mt-3 block font-medium">{String(opcao.id).padStart(2, "0")} · {opcao.nome}</span>
+                  <span className="mt-1 block text-xs text-muted-foreground">{opcao.descricao}</span>
+                </label>
+              ))}
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <p className="text-xs text-muted-foreground">A escolha é compartilhada por todos os usuários do sistema.</p>
+              <Button type="button" onClick={() => void salvarBannerBoasVindas()} disabled={salvandoBannerBoasVindas || (!bannerBoasVindasQ.isError && opcaoBannerRascunho === opcaoBannerAtual)}>
+                {salvandoBannerBoasVindas ? "Aplicando..." : "Aplicar modelo"}
+              </Button>
+            </div>
+          </section>
 
           <section className="space-y-4 rounded-xl border bg-card p-4 sm:p-5">
             <div>
