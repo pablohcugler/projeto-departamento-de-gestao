@@ -809,7 +809,7 @@ export function Administracao() {
             </div>
             <div className="flex flex-wrap items-center justify-between gap-3">
               <p className="text-xs text-muted-foreground">A escolha é compartilhada por todos os usuários do sistema.</p>
-              <Button type="button" onClick={() => void salvarBannerBoasVindas()} disabled={salvandoBannerBoasVindas || opcaoBannerRascunho === opcaoBannerAtual}>
+              <Button type="button" onClick={() => void salvarBannerBoasVindas()} disabled={salvandoBannerBoasVindas || (!bannerBoasVindasQ.isError && opcaoBannerRascunho === opcaoBannerAtual)}>
                 {salvandoBannerBoasVindas ? "Aplicando..." : "Aplicar modelo"}
               </Button>
             </div>

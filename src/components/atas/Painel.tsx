@@ -13,7 +13,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { toast } from "sonner";
 import { Anexos } from "./Anexos";
 import { brasaoMunicipio } from "@/lib/brasao";
-import { AlertTriangle, ArrowLeft, FileText, LogOut, UserPlus, FileUp, Pencil, Plus, Tags, Trash2, X, CircleUserRound, MessageSquareText, ClipboardList, ChartNoAxesCombined, Home, ArrowUpRight, FileCheck2, Construction, Wallet, History, Mail, LockKeyhole, KeyRound, Landmark, CalendarDays, CalendarRange } from "lucide-react";
+import { AlertTriangle, ArrowLeft, FileText, LogOut, UserPlus, FileUp, Pencil, Plus, Tags, Trash2, X, CircleUserRound, MessageSquareText, ClipboardList, ChartNoAxesCombined, ArrowUpRight, FileCheck2, Construction, Wallet, History, Mail, LockKeyhole, KeyRound, Landmark, CalendarDays, CalendarRange } from "lucide-react";
 import { Contratos } from "./Contratos";
 import { NovoUsuario } from "./NovoUsuario";
 import { ImportarItens } from "./ImportarItens";
@@ -800,7 +800,7 @@ export function Painel({ nome, userId }: { nome?: string | null; userId: string 
         ) : aba === "inicio" ? (
           <section className="space-y-8">
             <BannerBoasVindas
-              titulo={`${nomeIndicaFeminino(nome) ? "Bem-vinda" : "Bem-vindo"}${nome?.trim() ? ", " + nome.trim().split(/\\s+/)[0] : ""}.`}
+              titulo={`${nomeIndicaFeminino(nome) ? "Bem-vinda" : "Bem-vindo"}${nome?.trim() ? ", " + nome.trim().split(/\s+/)[0] : ""}.`}
               opcao={bannerBoasVindasQ.data ?? 2}
             />
 
