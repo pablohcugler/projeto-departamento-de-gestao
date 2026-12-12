@@ -100,8 +100,6 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         rel: "stylesheet",
         href: appCss,
       },
-      { rel: "preconnect", href: "https://fonts.googleapis.com" },
-      { rel: "stylesheet", href: "https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" },
       { rel: "icon", href: "/favicon-cajati.svg?v=20261116", type: "image/svg+xml" },
       { rel: "shortcut icon", href: "/favicon-cajati.svg?v=20261116", type: "image/svg+xml" },
     ],
