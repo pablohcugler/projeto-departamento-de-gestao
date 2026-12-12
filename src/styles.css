@@ -1058,3 +1058,145 @@ html, body {
     border-radius: 15px;
   }
 }
+
+
+/* DGS · profundidade e acabamento compartilhados entre todos os módulos */
+.app-shell {
+  background:
+    radial-gradient(ellipse at 8% -10%, color-mix(in oklch, var(--color-primary) 8%, transparent), transparent 34rem),
+    radial-gradient(ellipse at 96% 12%, color-mix(in oklch, var(--color-accent) 28%, transparent), transparent 38rem),
+    var(--color-background);
+}
+.app-header {
+  background:
+    linear-gradient(112deg, oklch(0.16 0.035 235 / 98%), oklch(0.22 0.045 205 / 96%));
+  border-bottom: 1px solid oklch(1 0 0 / 11%);
+  box-shadow: 0 10px 34px oklch(0.1 0.02 235 / 22%), inset 0 1px 0 oklch(1 0 0 / 7%);
+}
+.app-crest {
+  background: linear-gradient(145deg, oklch(1 0 0 / 14%), oklch(1 0 0 / 5%));
+  box-shadow: inset 0 1px 0 oklch(1 0 0 / 17%), 0 8px 22px oklch(0.08 0.02 230 / 18%);
+}
+.app-nav button {
+  transition: color .18s ease, background-color .18s ease, box-shadow .18s ease, transform .18s ease;
+}
+.app-nav button:hover {
+  transform: translateY(-1px);
+}
+.app-nav button.app-nav-active {
+  box-shadow: inset 0 1px 0 oklch(1 0 0 / 75%), 0 4px 14px oklch(0.08 0.02 230 / 20%);
+}
+.app-main {
+  background-image: radial-gradient(oklch(0.35 0.03 220 / 3.5%) .7px, transparent .7px);
+  background-size: 20px 20px;
+}
+.dark .app-main {
+  background-image: radial-gradient(oklch(0.9 0.01 220 / 4%) .7px, transparent .7px);
+}
+
+/* Cards, nested panels and summary surfaces share a soft raised edge. */
+.app-main section.rounded-xl.border,
+.app-main section.rounded-2xl.border,
+.app-main article.rounded-lg.border,
+.app-main article.rounded-xl.border,
+.app-main article.rounded-2xl.border,
+.app-main .rounded-xl.border.bg-card,
+.app-main .rounded-2xl.border.bg-card,
+.app-main .rounded-3xl.border.bg-card {
+  box-shadow:
+    0 1px 1px oklch(0.2 0.02 235 / 3%),
+    0 8px 24px oklch(0.2 0.02 235 / 5%),
+    inset 0 1px 0 oklch(1 0 0 / 72%);
+}
+.dark .app-main section.rounded-xl.border,
+.dark .app-main section.rounded-2xl.border,
+.dark .app-main article.rounded-lg.border,
+.dark .app-main article.rounded-xl.border,
+.dark .app-main article.rounded-2xl.border,
+.dark .app-main .rounded-xl.border.bg-card,
+.dark .app-main .rounded-2xl.border.bg-card,
+.dark .app-main .rounded-3xl.border.bg-card {
+  box-shadow:
+    0 8px 24px oklch(0 0 0 / 18%),
+    inset 0 1px 0 oklch(1 0 0 / 5%);
+}
+.app-main .grid > button[class*="rounded"],
+.app-main .grid > a[class*="rounded"] {
+  transform: translateY(0);
+  transition: transform .2s ease, box-shadow .2s ease, border-color .2s ease;
+}
+.app-main .grid > button[class*="rounded"]:hover,
+.app-main .grid > a[class*="rounded"]:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 14px 30px oklch(0.14 0.025 230 / 13%), inset 0 1px 0 oklch(1 0 0 / 75%);
+}
+.dark .app-main .grid > button[class*="rounded"]:hover,
+.dark .app-main .grid > a[class*="rounded"]:hover {
+  box-shadow: 0 16px 34px oklch(0 0 0 / 28%), inset 0 1px 0 oklch(1 0 0 / 7%);
+}
+
+/* Give module hero surfaces the same layered, glassy treatment as the sign-in page. */
+.app-main [class*="bg-gradient-to-br"][class*="text-white"] {
+  box-shadow:
+    0 18px 48px oklch(0.08 0.025 230 / 24%),
+    inset 0 1px 0 oklch(1 0 0 / 19%),
+    inset 0 -1px 0 oklch(0 0 0 / 10%);
+}
+.app-main [class*="bg-gradient-to-br"][class*="text-white"] > :not([aria-hidden="true"]) {
+  position: relative;
+}
+
+/* Consistent, tactile controls across forms, filters and subtelas. */
+.app-main input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]),
+.app-main textarea,
+.app-main select,
+.app-main [role="combobox"] {
+  box-shadow: inset 0 1px 2px oklch(0.18 0.02 235 / 4%), 0 1px 1px oklch(1 0 0 / 62%);
+}
+.app-main input:focus-visible,
+.app-main textarea:focus-visible,
+.app-main select:focus-visible,
+.app-main [role="combobox"]:focus-visible {
+  box-shadow: 0 0 0 3px color-mix(in oklch, var(--color-primary) 14%, transparent), 0 4px 12px oklch(0.18 0.02 235 / 6%);
+}
+.app-main button[data-slot="button"]:not(:disabled) {
+  box-shadow: 0 2px 5px oklch(0.1 0.02 230 / 9%), inset 0 1px 0 oklch(1 0 0 / 12%);
+}
+.app-main button[data-slot="button"]:not(:disabled):active {
+  transform: translateY(1px) scale(.985);
+  box-shadow: inset 0 2px 4px oklch(0.1 0.02 230 / 12%);
+}
+
+/* Dialogs, menus and popovers feel connected to the app's depth system. */
+[role="dialog"] {
+  background-image: linear-gradient(145deg, color-mix(in oklch, var(--color-card) 97%, white), var(--color-card));
+  box-shadow: 0 30px 90px oklch(0.05 0.02 235 / 35%), inset 0 1px 0 oklch(1 0 0 / 82%) !important;
+}
+.dark [role="dialog"] {
+  background-image: linear-gradient(145deg, color-mix(in oklch, var(--color-card) 93%, white 7%), var(--color-card));
+  box-shadow: 0 30px 90px oklch(0 0 0 / 45%), inset 0 1px 0 oklch(1 0 0 / 7%) !important;
+}
+[data-radix-popper-content-wrapper] [role="menu"],
+[data-radix-popper-content-wrapper] [role="listbox"] {
+  background-image: linear-gradient(145deg, color-mix(in oklch, var(--color-popover) 97%, white), var(--color-popover));
+  box-shadow: 0 18px 48px oklch(0.06 0.02 235 / 22%), inset 0 1px 0 oklch(1 0 0 / 76%);
+}
+.app-main table tbody tr {
+  transition: background-color .16s ease, box-shadow .16s ease;
+}
+.app-main table tbody tr:hover {
+  box-shadow: inset 3px 0 0 color-mix(in oklch, var(--color-primary) 60%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-nav button,
+  .app-main .grid > button[class*="rounded"],
+  .app-main .grid > a[class*="rounded"],
+  .app-main table tbody tr {
+    transition: none;
+  }
+  .app-main .grid > button[class*="rounded"]:hover,
+  .app-main .grid > a[class*="rounded"]:hover {
+    transform: none;
+  }
+}
