@@ -1,4 +1,4 @@
-export const VERSAO_SISTEMA = "1.0.73";
+export const VERSAO_SISTEMA = "1.0.74";
 
 export type NotaVersao = {
   versao: string;
@@ -9,6 +9,16 @@ export type NotaVersao = {
 };
 
 export const HISTORICO_ATUALIZACOES: NotaVersao[] = [
+  {
+    versao: "1.0.74",
+    data: "11/12/2026",
+    titulo: "Paleta exclusiva para cada módulo do painel",
+    descricao: "Diferencia o cartão de Registro de Intercorrência com tons de magenta/fúcsia, eliminando a repetição da família violeta usada em Ofícios.",
+    itens: [
+      "Mantém Ofícios em violeta e aplica magenta/fúcsia ao Registro de Intercorrência.",
+      "Preserva os demais tons já distintos dos módulos do painel.",
+    ],
+  },
   {
     versao: "1.0.73",
     data: "11/12/2026",
