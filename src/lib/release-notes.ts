@@ -1,4 +1,4 @@
-export const VERSAO_SISTEMA = "1.0.77";
+export const VERSAO_SISTEMA = "1.0.78";
 
 export type NotaVersao = {
   versao: string;
@@ -9,6 +9,17 @@ export type NotaVersao = {
 };
 
 export const HISTORICO_ATUALIZACOES: NotaVersao[] = [
+  {
+    versao: "1.0.78",
+    data: "12/12/2026",
+    titulo: "Cartões de módulos compactos e minimalistas",
+    descricao: "Redesenha os cartões da tela inicial com menor altura, superfície neutra, tipografia compacta e acentos cromáticos discretos por módulo.",
+    itens: [
+      "Remove gradientes intensos, ilustrações decorativas ampliadas e excesso de elementos visuais.",
+      "Mantém uma identidade de cor por módulo em ícones, filetes e ações.",
+      "Ajusta a grade para diferentes larguras de tela e preserva ações, estados de acesso e permissões.",
+    ],
+  },
   {
     versao: "1.0.77",
     data: "12/12/2026",
