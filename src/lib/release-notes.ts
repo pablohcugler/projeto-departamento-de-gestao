@@ -1,4 +1,4 @@
-export const VERSAO_SISTEMA = "1.0.80";
+export const VERSAO_SISTEMA = "1.0.81";
 
 export type NotaVersao = {
   versao: string;
@@ -9,6 +9,18 @@ export type NotaVersao = {
 };
 
 export const HISTORICO_ATUALIZACOES: NotaVersao[] = [
+  {
+    versao: "1.0.81",
+    data: "11/12/2026",
+    titulo: "Ajustes no painel e na conferência de intercorrências",
+    descricao: "Reduz a altura do banner inicial, leva o alerta da unidade para o rodapé e organiza os registros encerrados por servidor e evento com exportação própria em PDF.",
+    itens: [
+      "Banner de boas-vindas mais compacto, com conteúdo alinhado ao centro vertical.",
+      "Aviso de conferência agrupado no rodapé junto ao lembrete geral.",
+      "RH abre listas agrupadas por servidor e tipo de evento e pode gerar o PDF da unidade.",
+    ],
+  },
+
   {
     versao: "1.0.80",
     data: "11/12/2026",
