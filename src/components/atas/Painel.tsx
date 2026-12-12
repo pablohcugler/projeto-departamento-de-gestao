@@ -1052,7 +1052,7 @@ export function Painel({ nome, userId }: { nome?: string | null; userId: string 
               <button
                 type="button"
                 onClick={() => acessarModulo("rh_intercorrencias", "Registro de Intercorrência (RH)")}
-                className="group relative isolate min-h-[265px] overflow-hidden rounded-2xl border border-violet-200/20 bg-gradient-to-br from-[#38275c] via-[#59418a] to-[#8063b2] p-6 text-left text-white shadow-lg transition duration-300 hover:-translate-y-1 hover:shadow-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400 focus-visible:ring-offset-2"
+                className="group relative isolate min-h-[265px] overflow-hidden rounded-2xl border border-fuchsia-200/20 bg-gradient-to-br from-[#57234e] via-[#87336f] to-[#b34b91] p-6 text-left text-white shadow-lg transition duration-300 hover:-translate-y-1 hover:shadow-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fuchsia-400 focus-visible:ring-offset-2"
                 aria-label="Abrir módulo Registro de Intercorrência (RH)"
               >
                 <div className="pointer-events-none absolute -right-12 -top-12 h-48 w-48 rounded-full border border-white/10 bg-white/[0.05] transition-transform duration-500 group-hover:scale-110" />
@@ -1060,12 +1060,12 @@ export function Painel({ nome, userId }: { nome?: string | null; userId: string 
                 <div className="relative flex h-full flex-col">
                   <div className="flex items-start justify-between gap-3">
                     <span className="grid h-12 w-12 place-items-center rounded-xl border border-white/15 bg-white/10 shadow-inner"><ClipboardList className="h-6 w-6" /></span>
-                    <span className="rounded-full border border-violet-100/25 bg-violet-200/15 px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-violet-50">{!permissoesCarregadas ? "Verificando acesso" : moduloPermitido("rh_intercorrencias") ? "Acesso RH" : "Acesso restrito"}</span>
+                    <span className="rounded-full border border-fuchsia-100/25 bg-fuchsia-200/15 px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-fuchsia-50">{!permissoesCarregadas ? "Verificando acesso" : moduloPermitido("rh_intercorrencias") ? "Acesso RH" : "Acesso restrito"}</span>
                   </div>
                   <div className="mt-8">
-                    <div className="text-[11px] font-semibold uppercase tracking-[0.2em] text-violet-100/70">RECURSOS HUMANOS</div>
+                    <div className="text-[11px] font-semibold uppercase tracking-[0.2em] text-fuchsia-100/70">RECURSOS HUMANOS</div>
                     <h3 className="mt-1 text-2xl font-semibold tracking-tight">Registro de Intercorrência</h3>
-                    <p className="mt-2 max-w-sm text-sm leading-relaxed text-violet-50/80">Registro objetivo de ocorrências funcionais, providências, acompanhamento e histórico de alterações.</p>
+                    <p className="mt-2 max-w-sm text-sm leading-relaxed text-fuchsia-50/80">Registro objetivo de ocorrências funcionais, providências, acompanhamento e histórico de alterações.</p>
                   </div>
                   <div className="mt-auto flex items-center gap-2 pt-6 text-sm font-semibold text-white/90">
                     {!permissoesCarregadas ? "Verificando acesso" : moduloPermitido("rh_intercorrencias") ? "Acessar módulo" : "Sem permissão de acesso"}
