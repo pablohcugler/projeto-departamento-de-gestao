@@ -988,7 +988,6 @@ export function Painel({ nome, userId }: { nome?: string | null; userId: string 
                 <div className="mt-auto flex items-center gap-1.5 pt-3 text-xs font-semibold text-fuchsia-700 dark:text-fuchsia-300">{!permissoesCarregadas ? "Verificando acesso" : moduloPermitido("rh_intercorrencias") ? "Acessar módulo" : "Sem permissão"} <ArrowUpRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5"/></div>
               </button>
             </div>
-            </div>
 
             <div className="rounded-xl border bg-card px-4 py-3 text-xs text-muted-foreground">
               <div className="text-left">
