@@ -39,6 +39,12 @@ const tempo = (minutos: number) => {
   return `${String(Math.floor(absoluto / 60)).padStart(2, "0")}h ${String(absoluto % 60).padStart(2, "0")}min`;
 };
 
+const calcularSaldoLiquido = (saldo: SaldoServidor) => saldo.devedoras - saldo.compensacao;
+const descreverSaldo = (minutos: number) =>
+  minutos > 0 ? `Ainda deve ${tempo(minutos)}` :
+    minutos < 0 ? `Saldo positivo ${tempo(minutos)}` :
+      "Saldo quitado";
+
 const movimentoTitulo = (movimento: MovimentoBanco) => {
   switch (movimento.tipo_movimento) {
     case "lancamento_manual_divida": return "Registro do saldo inicial devedoras";
@@ -114,15 +120,15 @@ export function BancoHorasRH({
     const termo = busca.trim().toLocaleLowerCase("pt-BR");
     return servidores.filter((servidor) => {
       const saldo = saldos.get(servidor.id) ?? { devedoras: 0, compensacao: 0 };
-      const possuiSaldo = saldo.devedoras !== 0 || saldo.compensacao !== 0;
+      const possuiSaldo = calcularSaldoLiquido(saldo) !== 0;
       const corresponde = !termo || [servidor.nome_completo, servidor.matricula ?? "", servidor.funcao]
         .some((valor) => valor.toLocaleLowerCase("pt-BR").includes(termo));
       return possuiSaldo && corresponde;
     });
   }, [servidores, saldos, busca]);
 
-  const totalDevedor = [...saldos.values()].reduce((total, saldo) => total + saldo.devedoras, 0);
-  const totalCompensacao = [...saldos.values()].reduce((total, saldo) => total + saldo.compensacao, 0);
+  const totalDevedor = [...saldos.values()].reduce((total, saldo) => total + Math.max(0, calcularSaldoLiquido(saldo)), 0);
+  const totalSaldoPositivo = [...saldos.values()].reduce((total, saldo) => total + Math.max(0, -calcularSaldoLiquido(saldo)), 0);
   const servidorExtrato = servidores.find((servidor) => servidor.id === servidorExtratoId) ?? null;
 
   const extrato = useMemo(() => {
@@ -136,7 +142,7 @@ export function BancoHorasRH({
       .map((movimento) => {
         if (movimento.categoria === "devedoras") saldoDevedor += movimento.minutos;
         else saldoCompensacao += movimento.minutos;
-        return { ...movimento, saldoDevedor, saldoCompensacao };
+        return { ...movimento, saldoDevedor, saldoCompensacao, saldoLiquidoMinutos: saldoDevedor - saldoCompensacao };
       })
       .reverse();
   }, [movimentos, servidorExtratoId]);
@@ -205,22 +211,22 @@ export function BancoHorasRH({
         <>
           <div className="grid gap-3 sm:grid-cols-3">
             <div className="rounded-xl border border-border/60 bg-card px-4 py-3">
-              <p className="text-xs font-medium text-muted-foreground">Servidores com saldo</p>
+              <p className="text-xs font-medium text-muted-foreground">Servidores com saldo líquido</p>
               <p className="mt-1 text-2xl font-semibold tabular-nums">{servidoresComSaldo.length}</p>
             </div>
             <div className="rounded-xl border border-rose-200/70 bg-rose-50/60 px-4 py-3 dark:border-rose-900/60 dark:bg-rose-950/20">
-              <p className="text-xs font-medium text-rose-800 dark:text-rose-300">Total de horas devedoras</p>
+              <p className="text-xs font-medium text-rose-800 dark:text-rose-300">Total ainda devido após compensações</p>
               <p className="mt-1 text-2xl font-semibold tabular-nums text-rose-900 dark:text-rose-200">{tempo(totalDevedor)}</p>
             </div>
             <div className="rounded-xl border border-emerald-200/70 bg-emerald-50/60 px-4 py-3 dark:border-emerald-900/60 dark:bg-emerald-950/20">
-              <p className="text-xs font-medium text-emerald-800 dark:text-emerald-300">Total para compensação / folga</p>
-              <p className="mt-1 text-2xl font-semibold tabular-nums text-emerald-900 dark:text-emerald-200">{tempo(totalCompensacao)}</p>
+              <p className="text-xs font-medium text-emerald-800 dark:text-emerald-300">Total de saldo positivo</p>
+              <p className="mt-1 text-2xl font-semibold tabular-nums text-emerald-900 dark:text-emerald-200">{tempo(totalSaldoPositivo)}</p>
             </div>
           </div>
 
           <section className="overflow-hidden rounded-2xl border border-border/60 bg-card shadow-sm">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/60 px-5 py-4">
-              <div><h3 className="text-sm font-semibold">Servidores com horas em banco</h3><p className="mt-0.5 text-xs text-muted-foreground">Selecione um servidor para consultar o extrato completo.</p></div>
+              <div><h3 className="text-sm font-semibold">Saldo líquido por servidor</h3><p className="mt-0.5 text-xs text-muted-foreground">O saldo positivo em compensações é abatido das horas devedoras.</p></div>
               <div className="relative w-full sm:max-w-xs">
                 <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground"/>
                 <Input value={busca} onChange={(event) => setBusca(event.target.value)} placeholder="Buscar servidor..." className="h-9 pl-9"/>
@@ -236,19 +242,25 @@ export function BancoHorasRH({
               <div className="divide-y divide-border/60">
                 {servidoresComSaldo.map((servidor) => {
                   const saldo = saldos.get(servidor.id) ?? { devedoras: 0, compensacao: 0 };
+                  const saldoLiquido = calcularSaldoLiquido(saldo);
                   return (
                     <button
                       type="button"
                       key={servidor.id}
                       onClick={() => setServidorExtratoId(servidor.id)}
-                      className="grid w-full grid-cols-1 items-center gap-2 px-4 py-3 text-left transition-colors hover:bg-muted/30 sm:grid-cols-[minmax(0,1.4fr)_1fr_1fr_auto] sm:px-5"
+                      className="grid w-full grid-cols-1 items-center gap-2 px-4 py-3 text-left transition-colors hover:bg-muted/30 sm:grid-cols-[minmax(0,1.2fr)_minmax(10rem,0.8fr)_minmax(12rem,1fr)_auto] sm:px-5"
                     >
                       <span className="min-w-0">
                         <span className="block truncate text-sm font-semibold">{servidor.nome_completo}</span>
                         <span className="mt-0.5 block text-xs text-muted-foreground">{servidor.funcao}{servidor.matricula ? " · Matrícula " + servidor.matricula : ""}</span>
                       </span>
-                      <span><span className="block text-[11px] text-muted-foreground">Horas devedoras</span><span className={saldo.devedoras > 0 ? "text-sm font-semibold tabular-nums text-rose-700 dark:text-rose-300" : "text-sm font-semibold tabular-nums"}>{tempo(saldo.devedoras)}</span></span>
-                      <span><span className="block text-[11px] text-muted-foreground">Para compensação</span><span className="text-sm font-semibold tabular-nums text-emerald-700 dark:text-emerald-300">{tempo(saldo.compensacao)}</span></span>
+                      <span>
+                        <span className="block text-[11px] text-muted-foreground">Saldo líquido</span>
+                        <span className={saldoLiquido > 0 ? "text-sm font-semibold tabular-nums text-rose-700 dark:text-rose-300" : "text-sm font-semibold tabular-nums text-emerald-700 dark:text-emerald-300"}>{descreverSaldo(saldoLiquido)}</span>
+                      </span>
+                      <span className="text-xs leading-relaxed text-muted-foreground">
+                        Devedoras: {tempo(saldo.devedoras)} · Compensações: {tempo(saldo.compensacao)}
+                      </span>
                       <span className="text-xs font-semibold text-primary">Ver extrato →</span>
                     </button>
                   );
@@ -323,9 +335,13 @@ export function BancoHorasRH({
                   <p className="font-semibold">{servidorExtrato.nome_completo}</p>
                   <p className="text-xs text-muted-foreground">{servidorExtrato.funcao}{servidorExtrato.matricula ? " · Matrícula " + servidorExtrato.matricula : ""}</p>
                 </div>
-                <div className="grid gap-2 sm:grid-cols-2">
+                <div className="grid gap-2 sm:grid-cols-3">
+                  <div className={calcularSaldoLiquido(saldo) > 0 ? "rounded-xl border border-rose-200/70 bg-rose-50/60 p-3 dark:border-rose-900/60 dark:bg-rose-950/20" : "rounded-xl border border-emerald-200/70 bg-emerald-50/60 p-3 dark:border-emerald-900/60 dark:bg-emerald-950/20"}>
+                    <p className="text-xs text-muted-foreground">Saldo líquido</p>
+                    <p className={calcularSaldoLiquido(saldo) > 0 ? "mt-1 text-xl font-semibold tabular-nums text-rose-900 dark:text-rose-200" : "mt-1 text-xl font-semibold tabular-nums text-emerald-900 dark:text-emerald-200"}>{descreverSaldo(calcularSaldoLiquido(saldo))}</p>
+                  </div>
                   <div className="rounded-xl border border-rose-200/70 bg-rose-50/60 p-3 dark:border-rose-900/60 dark:bg-rose-950/20"><p className="text-xs text-rose-800 dark:text-rose-300">Horas devedoras</p><p className="mt-1 text-xl font-semibold tabular-nums text-rose-900 dark:text-rose-200">{tempo(saldo.devedoras)}</p></div>
-                  <div className="rounded-xl border border-emerald-200/70 bg-emerald-50/60 p-3 dark:border-emerald-900/60 dark:bg-emerald-950/20"><p className="text-xs text-emerald-800 dark:text-emerald-300">Para compensação / folga</p><p className="mt-1 text-xl font-semibold tabular-nums text-emerald-900 dark:text-emerald-200">{tempo(saldo.compensacao)}</p></div>
+                  <div className="rounded-xl border border-emerald-200/70 bg-emerald-50/60 p-3 dark:border-emerald-900/60 dark:bg-emerald-950/20"><p className="text-xs text-emerald-800 dark:text-emerald-300">Horas para compensação</p><p className="mt-1 text-xl font-semibold tabular-nums text-emerald-900 dark:text-emerald-200">{tempo(saldo.compensacao)}</p></div>
                 </div>
                 <div className="overflow-hidden rounded-xl border border-border/60">
                   <div className="border-b border-border/60 px-4 py-3"><p className="text-sm font-semibold">Movimentações</p><p className="text-xs text-muted-foreground">Extrato cronológico com saldo após cada lançamento.</p></div>
@@ -342,6 +358,7 @@ export function BancoHorasRH({
                             <Badge variant="outline" className={movimento.categoria === "devedoras" ? "border-rose-200 text-rose-800 dark:border-rose-900 dark:text-rose-300" : "border-emerald-200 text-emerald-800 dark:border-emerald-900 dark:text-emerald-300"}>{movimento.categoria === "devedoras" ? "Horas devedoras" : "Compensação"}</Badge>
                             <p className={movimento.minutos < 0 ? "mt-1 text-sm font-semibold text-emerald-700 dark:text-emerald-300" : "mt-1 text-sm font-semibold text-foreground"}>{valorMovimento(movimento.minutos)}</p>
                             <p className="mt-0.5 text-[10px] text-muted-foreground">Devedoras: {tempo(movimento.saldoDevedor)} · Compensação: {tempo(movimento.saldoCompensacao)}</p>
+                            <p className={movimento.saldoLiquidoMinutos > 0 ? "mt-0.5 text-[10px] font-medium text-rose-700 dark:text-rose-300" : "mt-0.5 text-[10px] font-medium text-emerald-700 dark:text-emerald-300"}>Saldo líquido após movimento: {descreverSaldo(movimento.saldoLiquidoMinutos)}</p>
                           </div>
                         </div>
                       ))}
