@@ -783,25 +783,25 @@ export function Painel({ nome, userId }: { nome?: string | null; userId: string 
           </section>
         ) : aba === "inicio" ? (
           <section className="space-y-8">
-            <div className="relative isolate overflow-hidden rounded-3xl border border-white/10 bg-gradient-to-br from-[#062b36] via-[#07535a] to-[#0e766e] px-6 py-9 text-white shadow-xl sm:px-10 sm:py-12">
-              <div className="pointer-events-none absolute -right-16 -top-24 h-72 w-72 rounded-full border border-white/10 bg-white/[0.035]" />
-              <div className="pointer-events-none absolute -bottom-32 right-36 h-64 w-64 rounded-full border border-white/10" />
+            <div className="relative isolate flex min-h-[220px] items-center overflow-hidden rounded-3xl border border-white/10 bg-gradient-to-br from-[#062b36] via-[#07535a] to-[#0e766e] px-5 py-6 text-white shadow-xl sm:min-h-[250px] sm:px-8 sm:py-7">
+              <div className="pointer-events-none absolute -right-12 -top-16 h-48 w-48 rounded-full border border-white/10 bg-white/[0.035]" />
+              <div className="pointer-events-none absolute -bottom-24 right-28 h-40 w-40 rounded-full border border-white/10" />
               <div className="relative max-w-3xl">
-                <div className="mb-3 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.24em] text-teal-100/80">
+                <div className="mb-2 flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.22em] text-teal-100/80">
                   <span className="h-1.5 w-1.5 rounded-full bg-teal-200" />
                   Prefeitura Municipal de Cajati
                 </div>
-                <h1 className="font-display text-3xl font-semibold tracking-tight sm:text-4xl">
+                <h1 className="font-display text-2xl font-semibold tracking-tight sm:text-3xl">
                   {nomeIndicaFeminino(nome) ? "Bem-vinda" : "Bem-vindo"}{nome?.trim() ? ", " + nome.trim().split(/\s+/)[0] : ""}.
                 </h1>
-                <p className="mt-3 max-w-2xl text-sm leading-relaxed text-teal-50/85 sm:text-base">
+                <p className="mt-2 max-w-xl text-sm leading-relaxed text-teal-50/85 sm:text-[15px]">
                   Gestão integrada de contratações, atas de registro de preços e contratos da Secretaria Municipal de Saúde.
                 </p>
-                <div className="mt-6 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.08] px-3 py-1.5 text-xs text-teal-50/90">
+                <div className="mt-4 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.08] px-3 py-1.5 text-xs text-teal-50/90">
                   <Home className="h-3.5 w-3.5" /> Painel de módulos
                 </div>
               </div>
-              <FileCheck2 className="pointer-events-none absolute -bottom-9 -right-2 hidden h-64 w-64 rotate-[-12deg] text-white/[0.06] sm:block" strokeWidth={1} />
+              <FileCheck2 className="pointer-events-none absolute -bottom-7 -right-2 hidden h-44 w-44 rotate-[-12deg] text-white/[0.06] sm:block" strokeWidth={1} />
             </div>
 
             <div className="flex flex-wrap items-end justify-between gap-3">
