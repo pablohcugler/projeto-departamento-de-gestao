@@ -66,7 +66,7 @@ export function BannerBoasVindas({ titulo, opcao = 2 }: { titulo: string; opcao?
       )}
       {selecionada !== 3 && (
         <div className={`relative z-10 max-w-3xl ${selecionada === 4 ? "ml-4 sm:ml-6" : ""} ${selecionada === 5 ? "pl-2 sm:pl-4" : ""}`}>
-          <ConteudoBoasVindas titulo={titulo} clara={clara} />
+          <ConteudoBoasVindas titulo={titulo} clara={claro} />
         </div>
       )}
     </section>
