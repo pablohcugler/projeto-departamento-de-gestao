@@ -90,16 +90,7 @@ export function AuthForm() {
               <span className="absolute bottom-[12%] left-[18%] h-1.5 w-1.5 rounded-full bg-cyan-200 shadow-[0_0_16px_rgba(165,243,252,.8)]"/>
             </div>
           </div>
-          <div className="mb-4 max-w-xl">
-            <p className="text-[10px] font-semibold uppercase tracking-[.22em] text-teal-200/75">Uma gestão que conecta</p>
-            <h1 className="mt-3 max-w-lg text-3xl font-semibold leading-[1.08] tracking-[-.045em] text-white sm:text-4xl lg:text-[2.8rem]">Mais clareza para cuidar do que importa.</h1>
-            <p className="mt-4 max-w-lg text-sm leading-6 text-slate-300/75 sm:text-base">Atas, contratos, equipes e rotinas administrativas reunidos em um espaço de trabalho simples e seguro.</p>
-          </div>
-          <div className="mb-2 grid max-w-xl grid-cols-3 gap-2 sm:gap-3">
-            <div className="rounded-2xl border border-white/10 bg-white/[0.045] p-3"><p className="text-xs font-semibold text-white">Atas e contratos</p><p className="mt-1 text-[10px] text-white/50">Prazos sob controle</p></div>
-            <div className="rounded-2xl border border-white/10 bg-white/[0.045] p-3"><p className="text-xs font-semibold text-white">Equipes</p><p className="mt-1 text-[10px] text-white/50">Rotinas organizadas</p></div>
-            <div className="rounded-2xl border border-white/10 bg-white/[0.045] p-3"><p className="text-xs font-semibold text-white">Documentos</p><p className="mt-1 text-[10px] text-white/50">Acesso centralizado</p></div>
-          </div>
+
         </section>
 
         <section className="relative mx-auto w-full max-w-[480px] lg:ml-auto">
