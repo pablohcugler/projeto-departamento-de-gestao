@@ -823,140 +823,95 @@ export function Painel({ nome, userId }: { nome?: string | null; userId: string 
               <span className="text-xs text-muted-foreground">Acesso conforme o setor de lotação</span>
             </div>
 
-            <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-4 2xl:grid-cols-5">
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
               <button
                 type="button"
                 onClick={() => acessarModulo("pca", "Plano de Contratações Anual")}
-                className="group relative isolate min-h-[265px] overflow-hidden rounded-2xl border border-indigo-200/15 bg-gradient-to-br from-[#232c50] via-[#343e6d] to-[#535a91] p-6 text-left text-white shadow-lg transition duration-300 hover:-translate-y-1 hover:shadow-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 focus-visible:ring-offset-2"
+                className="group flex min-h-[174px] flex-col rounded-2xl border border-border/75 border-t-[3px] border-t-indigo-500 bg-card p-4 text-left text-card-foreground shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-indigo-300/70 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 focus-visible:ring-offset-2"
                 aria-label="Abrir painel do Plano de Contratações Anual"
               >
-                <div className="pointer-events-none absolute -right-12 -top-12 h-48 w-48 rounded-full border border-white/10 bg-white/[0.04] transition-transform duration-500 group-hover:scale-110" />
-                <div className="pointer-events-none absolute -bottom-16 right-16 h-40 w-40 rounded-full border border-white/10" />
-                <ClipboardList className="pointer-events-none absolute -bottom-5 -right-2 h-36 w-36 text-white/[0.07]" strokeWidth={1} />
-                <div className="relative flex h-full flex-col">
-                  <div className="flex items-start justify-between gap-3">
-                    <span className="grid h-12 w-12 place-items-center rounded-xl border border-white/15 bg-white/10 shadow-inner">
-                      <ClipboardList className="h-6 w-6" />
-                    </span>
-                    <span className="rounded-full border border-amber-200/30 bg-amber-300/15 px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-amber-100">{!permissoesCarregadas ? "Verificando acesso" : moduloPermitido("pca") ? "Em construção" : "Acesso restrito"}</span>
-                  </div>
-                  <div className="mt-8">
-                    <div className="text-[11px] font-semibold uppercase tracking-[0.2em] text-indigo-100/70">PCA</div>
-                    <h3 className="mt-1 text-2xl font-semibold tracking-tight">Plano de Contratações Anual</h3>
-                    <p className="mt-2 max-w-sm text-sm leading-relaxed text-indigo-50/75">Planejamento e organização das futuras contratações do Departamento.</p>
-                  </div>
-                  <div className="mt-auto flex items-center gap-2 pt-6 text-sm font-semibold text-white/90">
-                    {!permissoesCarregadas ? "Verificando acesso" : moduloPermitido("pca") ? "Conhecer painel" : "Sem permissão de acesso"} <ArrowUpRight className="h-4 w-4 transition-transform group-hover:translate-x-1 group-hover:-translate-y-1" />
-                  </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="grid h-9 w-9 place-items-center rounded-xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-300"><ClipboardList className="h-[18px] w-[18px]"/></span>
+                  <span className="rounded-full bg-amber-500/10 px-2.5 py-1 text-[9px] font-semibold uppercase tracking-wider text-amber-700 dark:text-amber-300">{!permissoesCarregadas ? "Verificando" : moduloPermitido("pca") ? "Em construção" : "Acesso restrito"}</span>
                 </div>
+                <div className="mt-3">
+                  <div className="text-[9px] font-bold uppercase tracking-[.16em] text-indigo-600 dark:text-indigo-300">PCA</div>
+                  <h3 className="mt-1 text-[16px] font-semibold leading-snug tracking-tight">Plano de Contratações Anual</h3>
+                  <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-muted-foreground">Planejamento e organização das futuras contratações do Departamento.</p>
+                </div>
+                <div className="mt-auto flex items-center gap-1.5 pt-3 text-xs font-semibold text-indigo-700 dark:text-indigo-300">{!permissoesCarregadas ? "Verificando acesso" : moduloPermitido("pca") ? "Conhecer painel" : "Sem permissão"} <ArrowUpRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5"/></div>
               </button>
 
               <button
                 type="button"
                 onClick={() => { if (!acessarModulo("atas", "Atas de Registro de Preços")) return; setSelecionada(null); setFiltroSituacao("todas"); setBusca(""); }}
-                className="group relative isolate min-h-[265px] overflow-hidden rounded-2xl border border-teal-200/20 bg-gradient-to-br from-[#063b46] via-[#075c63] to-[#0b897e] p-6 text-left text-white shadow-lg transition duration-300 hover:-translate-y-1 hover:shadow-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-400 focus-visible:ring-offset-2"
+                className="group flex min-h-[174px] flex-col rounded-2xl border border-border/75 border-t-[3px] border-t-teal-600 bg-card p-4 text-left text-card-foreground shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-teal-300/70 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-400 focus-visible:ring-offset-2"
                 aria-label="Abrir painel de Atas de Registro de Preços e pedidos"
               >
-                <div className="pointer-events-none absolute -right-12 -top-12 h-48 w-48 rounded-full border border-white/10 bg-white/[0.05] transition-transform duration-500 group-hover:scale-110" />
-                <div className="pointer-events-none absolute -bottom-20 right-20 h-44 w-44 rounded-full border border-white/10" />
-                <FileText className="pointer-events-none absolute -bottom-6 -right-1 h-40 w-40 text-white/[0.075]" strokeWidth={1} />
-                <div className="relative flex h-full flex-col">
-                  <div className="flex items-start justify-between gap-3">
-                    <span className="grid h-12 w-12 place-items-center rounded-xl border border-white/15 bg-white/10 shadow-inner">
-                      <FileText className="h-6 w-6" />
-                    </span>
-                    <span className="rounded-full border border-emerald-100/25 bg-emerald-200/15 px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-emerald-50">{!permissoesCarregadas ? "Verificando acesso" : moduloPermitido("atas") ? "Módulo disponível" : "Acesso restrito"}</span>
-                  </div>
-                  <div className="mt-8">
-                    <div className="text-[11px] font-semibold uppercase tracking-[0.2em] text-teal-100/70">ARP</div>
-                    <h3 className="mt-1 text-2xl font-semibold tracking-tight">Ata de Registro de Preços</h3>
-                    <p className="mt-2 max-w-sm text-sm leading-relaxed text-teal-50/80">Gerencie atas, fornecedores, itens, saldos, documentos e pedidos de fornecimento.</p>
-                  </div>
-                  <div className="mt-auto flex items-center gap-2 pt-6 text-sm font-semibold text-white/90">
-                    {!permissoesCarregadas ? "Verificando acesso" : moduloPermitido("atas") ? "Acessar módulo" : "Sem permissão de acesso"} <ArrowUpRight className="h-4 w-4 transition-transform group-hover:translate-x-1 group-hover:-translate-y-1" />
-                  </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="grid h-9 w-9 place-items-center rounded-xl bg-teal-600/10 text-teal-700 dark:text-teal-300"><FileText className="h-[18px] w-[18px]"/></span>
+                  <span className="rounded-full bg-emerald-500/10 px-2.5 py-1 text-[9px] font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">{!permissoesCarregadas ? "Verificando" : moduloPermitido("atas") ? "Disponível" : "Acesso restrito"}</span>
                 </div>
+                <div className="mt-3">
+                  <div className="text-[9px] font-bold uppercase tracking-[.16em] text-teal-700 dark:text-teal-300">ARP</div>
+                  <h3 className="mt-1 text-[16px] font-semibold leading-snug tracking-tight">Ata de Registro de Preços</h3>
+                  <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-muted-foreground">Gerencie atas, fornecedores, itens, saldos, documentos e pedidos de fornecimento.</p>
+                </div>
+                <div className="mt-auto flex items-center gap-1.5 pt-3 text-xs font-semibold text-teal-700 dark:text-teal-300">{!permissoesCarregadas ? "Verificando acesso" : moduloPermitido("atas") ? "Acessar módulo" : "Sem permissão"} <ArrowUpRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5"/></div>
               </button>
 
               <button
                 type="button"
                 onClick={() => { acessarModulo("contratos", "Contratos"); setSelecionada(null); setBusca(""); }}
-                className="group relative isolate min-h-[265px] overflow-hidden rounded-2xl border border-sky-200/20 bg-gradient-to-br from-[#153653] via-[#1e5579] to-[#287fa0] p-6 text-left text-white shadow-lg transition duration-300 hover:-translate-y-1 hover:shadow-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 focus-visible:ring-offset-2"
+                className="group flex min-h-[174px] flex-col rounded-2xl border border-border/75 border-t-[3px] border-t-sky-600 bg-card p-4 text-left text-card-foreground shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-sky-300/70 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 focus-visible:ring-offset-2"
                 aria-label="Abrir painel de contratos"
               >
-                <div className="pointer-events-none absolute -right-12 -top-12 h-48 w-48 rounded-full border border-white/10 bg-white/[0.05] transition-transform duration-500 group-hover:scale-110" />
-                <div className="pointer-events-none absolute -bottom-16 right-14 h-40 w-40 rounded-full border border-white/10" />
-                <FileCheck2 className="pointer-events-none absolute -bottom-6 -right-2 h-40 w-40 text-white/[0.075]" strokeWidth={1} />
-                <div className="relative flex h-full flex-col">
-                  <div className="flex items-start justify-between gap-3">
-                    <span className="grid h-12 w-12 place-items-center rounded-xl border border-white/15 bg-white/10 shadow-inner">
-                      <FileCheck2 className="h-6 w-6" />
-                    </span>
-                    <span className="rounded-full border border-sky-100/25 bg-sky-200/15 px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-sky-50">{!permissoesCarregadas ? "Verificando acesso" : moduloPermitido("contratos") ? "Módulo disponível" : "Acesso restrito"}</span>
-                  </div>
-                  <div className="mt-8">
-                    <div className="text-[11px] font-semibold uppercase tracking-[0.2em] text-sky-100/70">GESTÃO CONTRATUAL</div>
-                    <h3 className="mt-1 text-2xl font-semibold tracking-tight">Contratos</h3>
-                    <p className="mt-2 max-w-sm text-sm leading-relaxed text-sky-50/80">Acompanhe contratos, contratados, prazos de vigência, valores e documentos.</p>
-                  </div>
-                  <div className="mt-auto flex items-center gap-2 pt-6 text-sm font-semibold text-white/90">
-                    {!permissoesCarregadas ? "Verificando acesso" : moduloPermitido("contratos") ? "Acessar módulo" : "Sem permissão de acesso"} <ArrowUpRight className="h-4 w-4 transition-transform group-hover:translate-x-1 group-hover:-translate-y-1" />
-                  </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="grid h-9 w-9 place-items-center rounded-xl bg-sky-600/10 text-sky-700 dark:text-sky-300"><FileCheck2 className="h-[18px] w-[18px]"/></span>
+                  <span className="rounded-full bg-emerald-500/10 px-2.5 py-1 text-[9px] font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">{!permissoesCarregadas ? "Verificando" : moduloPermitido("contratos") ? "Disponível" : "Acesso restrito"}</span>
                 </div>
+                <div className="mt-3">
+                  <div className="text-[9px] font-bold uppercase tracking-[.16em] text-sky-700 dark:text-sky-300">GESTÃO CONTRATUAL</div>
+                  <h3 className="mt-1 text-[16px] font-semibold leading-snug tracking-tight">Contratos</h3>
+                  <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-muted-foreground">Acompanhe contratos, contratados, prazos de vigência, valores e documentos.</p>
+                </div>
+                <div className="mt-auto flex items-center gap-1.5 pt-3 text-xs font-semibold text-sky-700 dark:text-sky-300">{!permissoesCarregadas ? "Verificando acesso" : moduloPermitido("contratos") ? "Acessar módulo" : "Sem permissão"} <ArrowUpRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5"/></div>
               </button>
 
               <button
                 type="button"
                 onClick={() => acessarModulo("adiantamentos", "Adiantamentos")}
-                className="group relative isolate min-h-[265px] overflow-hidden rounded-2xl border border-amber-200/20 bg-gradient-to-br from-[#514022] via-[#80602d] to-[#ae8744] p-6 text-left text-white shadow-lg transition duration-300 hover:-translate-y-1 hover:shadow-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 focus-visible:ring-offset-2"
+                className="group flex min-h-[174px] flex-col rounded-2xl border border-border/75 border-t-[3px] border-t-amber-500 bg-card p-4 text-left text-card-foreground shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-amber-300/70 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 focus-visible:ring-offset-2"
                 aria-label="Abrir painel de Adiantamentos"
               >
-                <div className="pointer-events-none absolute -right-12 -top-12 h-48 w-48 rounded-full border border-white/10 bg-white/[0.05] transition-transform duration-500 group-hover:scale-110" />
-                <div className="pointer-events-none absolute -bottom-16 right-14 h-40 w-40 rounded-full border border-white/10" />
-                <Wallet className="pointer-events-none absolute -bottom-6 -right-2 h-40 w-40 text-white/[0.075]" strokeWidth={1} />
-                <div className="relative flex h-full flex-col">
-                  <div className="flex items-start justify-between gap-3">
-                    <span className="grid h-12 w-12 place-items-center rounded-xl border border-white/15 bg-white/10 shadow-inner">
-                      <Wallet className="h-6 w-6" />
-                    </span>
-                    <span className="rounded-full border border-emerald-100/25 bg-emerald-200/15 px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-emerald-50">{!permissoesCarregadas ? "Verificando acesso" : moduloPermitido("adiantamentos") ? "Módulo disponível" : "Acesso restrito"}</span>
-                  </div>
-                  <div className="mt-8">
-                    <div className="text-[11px] font-semibold uppercase tracking-[0.2em] text-amber-100/70">ADIANTAMENTOS</div>
-                    <h3 className="mt-1 text-2xl font-semibold tracking-tight">Adiantamentos</h3>
-                    <p className="mt-2 max-w-sm text-sm leading-relaxed text-rose-50/85">Painel para gestão e acompanhamento de adiantamentos.</p>
-                  </div>
-                  <div className="mt-auto flex items-center gap-2 pt-6 text-sm font-semibold text-white/90">
-                    {!permissoesCarregadas ? "Verificando acesso" : moduloPermitido("adiantamentos") ? "Acessar módulo" : "Sem permissão de acesso"} <ArrowUpRight className="h-4 w-4 transition-transform group-hover:translate-x-1 group-hover:-translate-y-1" />
-                  </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="grid h-9 w-9 place-items-center rounded-xl bg-amber-500/10 text-amber-700 dark:text-amber-300"><Wallet className="h-[18px] w-[18px]"/></span>
+                  <span className="rounded-full bg-emerald-500/10 px-2.5 py-1 text-[9px] font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">{!permissoesCarregadas ? "Verificando" : moduloPermitido("adiantamentos") ? "Disponível" : "Acesso restrito"}</span>
                 </div>
+                <div className="mt-3">
+                  <div className="text-[9px] font-bold uppercase tracking-[.16em] text-amber-700 dark:text-amber-300">ADIANTAMENTOS</div>
+                  <h3 className="mt-1 text-[16px] font-semibold leading-snug tracking-tight">Adiantamentos</h3>
+                  <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-muted-foreground">Painel para gestão e acompanhamento de adiantamentos.</p>
+                </div>
+                <div className="mt-auto flex items-center gap-1.5 pt-3 text-xs font-semibold text-amber-700 dark:text-amber-300">{!permissoesCarregadas ? "Verificando acesso" : moduloPermitido("adiantamentos") ? "Acessar módulo" : "Sem permissão"} <ArrowUpRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5"/></div>
               </button>
 
               <button
                 type="button"
                 onClick={() => acessarModulo("oficios", "Ofícios")}
-                className="group relative isolate min-h-[265px] overflow-hidden rounded-2xl border border-violet-200/20 bg-gradient-to-br from-[#30294e] via-[#514178] to-[#7565a6] p-6 text-left text-white shadow-lg transition duration-300 hover:-translate-y-1 hover:shadow-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400 focus-visible:ring-offset-2"
+                className="group flex min-h-[174px] flex-col rounded-2xl border border-border/75 border-t-[3px] border-t-violet-500 bg-card p-4 text-left text-card-foreground shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-violet-300/70 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400 focus-visible:ring-offset-2"
                 aria-label="Abrir módulo Ofícios, em manutenção"
               >
-                <div className="pointer-events-none absolute -right-12 -top-12 h-48 w-48 rounded-full border border-white/10 bg-white/[0.05] transition-transform duration-500 group-hover:scale-110" />
-                <div className="pointer-events-none absolute -bottom-16 right-14 h-40 w-40 rounded-full border border-white/10" />
-                <Mail className="pointer-events-none absolute -bottom-6 -right-2 h-40 w-40 text-white/[0.075]" strokeWidth={1} />
-                <div className="relative flex h-full flex-col">
-                  <div className="flex items-start justify-between gap-3">
-                    <span className="grid h-12 w-12 place-items-center rounded-xl border border-white/15 bg-white/10 shadow-inner">
-                      <Mail className="h-6 w-6" />
-                    </span>
-                    <span className="rounded-full border border-rose-100/25 bg-rose-200/15 px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-rose-50">{!permissoesCarregadas ? "Verificando acesso" : moduloPermitido("oficios") ? "Em manutenção" : "Acesso restrito"}</span>
-                  </div>
-                  <div className="mt-8">
-                    <div className="text-[11px] font-semibold uppercase tracking-[0.2em] text-violet-100/70">GESTÃO DE DOCUMENTOS</div>
-                    <h3 className="mt-1 text-2xl font-semibold tracking-tight">Ofícios</h3>
-                    <p className="mt-2 max-w-sm text-sm leading-relaxed text-violet-50/80">Acompanhamento de ofícios externos, Tribunal de Justiça, Ministério Público, Câmara.</p>
-                  </div>
-                  <div className="mt-auto flex items-center gap-2 pt-6 text-sm font-semibold text-white/90">
-                    {!permissoesCarregadas ? "Verificando acesso" : moduloPermitido("oficios") ? "Em manutenção" : "Sem permissão de acesso"}
-                  </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="grid h-9 w-9 place-items-center rounded-xl bg-violet-500/10 text-violet-700 dark:text-violet-300"><Mail className="h-[18px] w-[18px]"/></span>
+                  <span className="rounded-full bg-amber-500/10 px-2.5 py-1 text-[9px] font-semibold uppercase tracking-wider text-amber-700 dark:text-amber-300">{!permissoesCarregadas ? "Verificando" : moduloPermitido("oficios") ? "Em manutenção" : "Acesso restrito"}</span>
                 </div>
+                <div className="mt-3">
+                  <div className="text-[9px] font-bold uppercase tracking-[.16em] text-violet-700 dark:text-violet-300">GESTÃO DE DOCUMENTOS</div>
+                  <h3 className="mt-1 text-[16px] font-semibold leading-snug tracking-tight">Ofícios</h3>
+                  <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-muted-foreground">Acompanhamento de ofícios externos, Tribunal de Justiça, Ministério Público e Câmara.</p>
+                </div>
+                <div className="mt-auto flex items-center gap-1.5 pt-3 text-xs font-semibold text-violet-700 dark:text-violet-300">{!permissoesCarregadas ? "Verificando acesso" : moduloPermitido("oficios") ? "Em manutenção" : "Sem permissão"}</div>
               </button>
 
               <button
@@ -965,114 +920,74 @@ export function Painel({ nome, userId }: { nome?: string | null; userId: string 
                 aria-disabled="true"
                 aria-label="Emendas Parlamentares — em manutenção"
                 title="Módulo em manutenção"
-                className="group relative isolate min-h-[265px] cursor-not-allowed overflow-hidden rounded-2xl border border-rose-200/20 bg-gradient-to-br from-[#4b292e] via-[#793b43] to-[#a65355] p-6 text-left text-white opacity-90 shadow-lg"
+                className="flex min-h-[174px] cursor-not-allowed flex-col rounded-2xl border border-border/75 border-t-[3px] border-t-rose-500 bg-card p-4 text-left text-card-foreground opacity-70 shadow-sm"
               >
-                <div className="pointer-events-none absolute -right-12 -top-12 h-48 w-48 rounded-full border border-white/10 bg-white/[0.05]" />
-                <div className="pointer-events-none absolute -bottom-16 right-14 h-40 w-40 rounded-full border border-white/10" />
-                <Landmark className="pointer-events-none absolute -bottom-6 -right-2 h-40 w-40 text-white/[0.075]" strokeWidth={1} />
-                <div className="relative flex h-full flex-col">
-                  <div className="flex items-start justify-between gap-3">
-                    <span className="grid h-12 w-12 place-items-center rounded-xl border border-white/15 bg-white/10 shadow-inner">
-                      <Landmark className="h-6 w-6" />
-                    </span>
-                    <span className="rounded-full border border-amber-100/25 bg-amber-200/15 px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-amber-50">
-                      EM MANUTENÇÃO
-                    </span>
-                  </div>
-                  <div className="mt-8">
-                    <div className="text-[11px] font-semibold uppercase tracking-[0.2em] text-rose-100/75">EMENDAS</div>
-                    <h3 className="mt-1 text-2xl font-semibold tracking-tight">Emendas Parlamentares</h3>
-                    <p className="mt-2 max-w-sm text-sm leading-relaxed text-amber-50/80">
-                      Módulo temporariamente indisponível durante a manutenção.
-                    </p>
-                  </div>
-                  <div className="mt-auto flex items-center gap-2 pt-6 text-sm font-semibold text-white/75">
-                    <Construction className="h-4 w-4" /> EM MANUTENÇÃO
-                  </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="grid h-9 w-9 place-items-center rounded-xl bg-rose-500/10 text-rose-700 dark:text-rose-300"><Landmark className="h-[18px] w-[18px]"/></span>
+                  <span className="rounded-full bg-amber-500/10 px-2.5 py-1 text-[9px] font-semibold uppercase tracking-wider text-amber-700 dark:text-amber-300">Em manutenção</span>
                 </div>
+                <div className="mt-3">
+                  <div className="text-[9px] font-bold uppercase tracking-[.16em] text-rose-700 dark:text-rose-300">EMENDAS</div>
+                  <h3 className="mt-1 text-[16px] font-semibold leading-snug tracking-tight">Emendas Parlamentares</h3>
+                  <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-muted-foreground">Módulo temporariamente indisponível durante a manutenção.</p>
+                </div>
+                <div className="mt-auto flex items-center gap-1.5 pt-3 text-xs font-semibold text-muted-foreground"><Construction className="h-3.5 w-3.5"/> Em manutenção</div>
               </button>
 
               <button
                 type="button"
                 onClick={() => acessarModulo("escala_motoristas", "Escala dos Motoristas")}
-                className="group relative isolate min-h-[265px] overflow-hidden rounded-2xl border border-cyan-200/20 bg-gradient-to-br from-[#123c4a] via-[#176477] to-[#258b91] p-6 text-left text-white shadow-lg transition duration-300 hover:-translate-y-1 hover:shadow-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 focus-visible:ring-offset-2"
+                className="group flex min-h-[174px] flex-col rounded-2xl border border-border/75 border-t-[3px] border-t-cyan-600 bg-card p-4 text-left text-card-foreground shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-cyan-300/70 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 focus-visible:ring-offset-2"
                 aria-label="Abrir módulo Escala dos Motoristas"
               >
-                <div className="pointer-events-none absolute -right-12 -top-12 h-48 w-48 rounded-full border border-white/10 bg-white/[0.05] transition-transform duration-500 group-hover:scale-110" />
-                <div className="pointer-events-none absolute -bottom-16 right-14 h-40 w-40 rounded-full border border-white/10" />
-                <CalendarDays className="pointer-events-none absolute -bottom-6 -right-2 h-40 w-40 text-white/[0.075]" strokeWidth={1} />
-                <div className="relative flex h-full flex-col">
-                  <div className="flex items-start justify-between gap-3">
-                    <span className="grid h-12 w-12 place-items-center rounded-xl border border-white/15 bg-white/10 shadow-inner">
-                      <CalendarDays className="h-6 w-6" />
-                    </span>
-                    <span className="rounded-full border border-emerald-100/25 bg-emerald-200/15 px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-emerald-50">
-                      {!permissoesCarregadas ? "Verificando acesso" : moduloPermitido("escala_motoristas") ? "Módulo disponível" : "Acesso restrito"}
-                    </span>
-                  </div>
-                  <div className="mt-8">
-                    <div className="text-[11px] font-semibold uppercase tracking-[0.2em] text-cyan-100/70">TRANSPORTE SANITÁRIO</div>
-                    <h3 className="mt-1 text-2xl font-semibold tracking-tight">Escala dos Motoristas</h3>
-                    <p className="mt-2 max-w-sm text-sm leading-relaxed text-cyan-50/80">
-                      Planejamento mensal da programação semanal, turnos, férias, veículos e unidades atendidas.
-                    </p>
-                  </div>
-                  <div className="mt-auto flex items-center gap-2 pt-6 text-sm font-semibold text-white/90">
-                    {!permissoesCarregadas ? "Verificando acesso" : moduloPermitido("escala_motoristas") ? "Gerar escala" : "Sem permissão de acesso"}
-                    <ArrowUpRight className="h-4 w-4 transition-transform group-hover:translate-x-1 group-hover:-translate-y-1" />
-                  </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="grid h-9 w-9 place-items-center rounded-xl bg-cyan-600/10 text-cyan-700 dark:text-cyan-300"><CalendarDays className="h-[18px] w-[18px]"/></span>
+                  <span className="rounded-full bg-emerald-500/10 px-2.5 py-1 text-[9px] font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">{!permissoesCarregadas ? "Verificando" : moduloPermitido("escala_motoristas") ? "Disponível" : "Acesso restrito"}</span>
                 </div>
+                <div className="mt-3">
+                  <div className="text-[9px] font-bold uppercase tracking-[.16em] text-cyan-700 dark:text-cyan-300">TRANSPORTE SANITÁRIO</div>
+                  <h3 className="mt-1 text-[16px] font-semibold leading-snug tracking-tight">Escala dos Motoristas</h3>
+                  <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-muted-foreground">Planejamento mensal da programação semanal, turnos, férias, veículos e unidades atendidas.</p>
+                </div>
+                <div className="mt-auto flex items-center gap-1.5 pt-3 text-xs font-semibold text-cyan-700 dark:text-cyan-300">{!permissoesCarregadas ? "Verificando acesso" : moduloPermitido("escala_motoristas") ? "Gerar escala" : "Sem permissão"} <ArrowUpRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5"/></div>
               </button>
 
               <button
                 type="button"
                 onClick={() => acessarModulo("gestao_ferias", "Gestão de Férias")}
-                className="group relative isolate min-h-[265px] overflow-hidden rounded-2xl border border-emerald-200/20 bg-gradient-to-br from-[#174c3d] via-[#23745b] to-[#3b9872] p-6 text-left text-white shadow-lg transition duration-300 hover:-translate-y-1 hover:shadow-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 focus-visible:ring-offset-2"
+                className="group flex min-h-[174px] flex-col rounded-2xl border border-border/75 border-t-[3px] border-t-emerald-600 bg-card p-4 text-left text-card-foreground shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-emerald-300/70 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 focus-visible:ring-offset-2"
                 aria-label="Abrir módulo Gestão de Férias"
               >
-                <div className="pointer-events-none absolute -right-12 -top-12 h-48 w-48 rounded-full border border-white/10 bg-white/[0.05] transition-transform duration-500 group-hover:scale-110" />
-                <CalendarRange className="pointer-events-none absolute -bottom-6 -right-2 h-40 w-40 text-white/[0.075]" strokeWidth={1} />
-                <div className="relative flex h-full flex-col">
-                  <div className="flex items-start justify-between gap-3">
-                    <span className="grid h-12 w-12 place-items-center rounded-xl border border-white/15 bg-white/10 shadow-inner"><CalendarRange className="h-6 w-6" /></span>
-                    <span className="rounded-full border border-emerald-100/25 bg-emerald-200/15 px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-emerald-50">{!permissoesCarregadas ? "Verificando acesso" : moduloPermitido("gestao_ferias") ? "Módulo disponível" : "Acesso restrito"}</span>
-                  </div>
-                  <div className="mt-8">
-                    <div className="text-[11px] font-semibold uppercase tracking-[0.2em] text-emerald-100/70">GESTÃO DE PESSOAS</div>
-                    <h3 className="mt-1 text-2xl font-semibold tracking-tight">Gestão de Férias</h3>
-                    <p className="mt-2 max-w-sm text-sm leading-relaxed text-emerald-50/80">Controle de servidores, períodos aquisitivos, programação e histórico de férias.</p>
-                  </div>
-                  <div className="mt-auto flex items-center gap-2 pt-6 text-sm font-semibold text-white/90">
-                    {!permissoesCarregadas ? "Verificando acesso" : moduloPermitido("gestao_ferias") ? "Acessar módulo" : "Sem permissão de acesso"}
-                    <ArrowUpRight className="h-4 w-4 transition-transform group-hover:translate-x-1 group-hover:-translate-y-1" />
-                  </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="grid h-9 w-9 place-items-center rounded-xl bg-emerald-600/10 text-emerald-700 dark:text-emerald-300"><CalendarRange className="h-[18px] w-[18px]"/></span>
+                  <span className="rounded-full bg-emerald-500/10 px-2.5 py-1 text-[9px] font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">{!permissoesCarregadas ? "Verificando" : moduloPermitido("gestao_ferias") ? "Disponível" : "Acesso restrito"}</span>
                 </div>
+                <div className="mt-3">
+                  <div className="text-[9px] font-bold uppercase tracking-[.16em] text-emerald-700 dark:text-emerald-300">GESTÃO DE PESSOAS</div>
+                  <h3 className="mt-1 text-[16px] font-semibold leading-snug tracking-tight">Gestão de Férias</h3>
+                  <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-muted-foreground">Controle de servidores, períodos aquisitivos, programação e histórico de férias.</p>
+                </div>
+                <div className="mt-auto flex items-center gap-1.5 pt-3 text-xs font-semibold text-emerald-700 dark:text-emerald-300">{!permissoesCarregadas ? "Verificando acesso" : moduloPermitido("gestao_ferias") ? "Acessar módulo" : "Sem permissão"} <ArrowUpRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5"/></div>
               </button>
 
               <button
                 type="button"
                 onClick={() => acessarModulo("rh_intercorrencias", "Registro de Intercorrência (RH)")}
-                className="group relative isolate min-h-[265px] overflow-hidden rounded-2xl border border-fuchsia-200/20 bg-gradient-to-br from-[#57234e] via-[#87336f] to-[#b34b91] p-6 text-left text-white shadow-lg transition duration-300 hover:-translate-y-1 hover:shadow-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fuchsia-400 focus-visible:ring-offset-2"
+                className="group flex min-h-[174px] flex-col rounded-2xl border border-border/75 border-t-[3px] border-t-fuchsia-600 bg-card p-4 text-left text-card-foreground shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-fuchsia-300/70 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fuchsia-400 focus-visible:ring-offset-2"
                 aria-label="Abrir módulo Registro de Intercorrência (RH)"
               >
-                <div className="pointer-events-none absolute -right-12 -top-12 h-48 w-48 rounded-full border border-white/10 bg-white/[0.05] transition-transform duration-500 group-hover:scale-110" />
-                <ClipboardList className="pointer-events-none absolute -bottom-6 -right-2 h-40 w-40 text-white/[0.075]" strokeWidth={1} />
-                <div className="relative flex h-full flex-col">
-                  <div className="flex items-start justify-between gap-3">
-                    <span className="grid h-12 w-12 place-items-center rounded-xl border border-white/15 bg-white/10 shadow-inner"><ClipboardList className="h-6 w-6" /></span>
-                    <span className="rounded-full border border-fuchsia-100/25 bg-fuchsia-200/15 px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-fuchsia-50">{!permissoesCarregadas ? "Verificando acesso" : moduloPermitido("rh_intercorrencias") ? "Acesso RH" : "Acesso restrito"}</span>
-                  </div>
-                  <div className="mt-8">
-                    <div className="text-[11px] font-semibold uppercase tracking-[0.2em] text-fuchsia-100/70">RECURSOS HUMANOS</div>
-                    <h3 className="mt-1 text-2xl font-semibold tracking-tight">Registro de Intercorrência</h3>
-                    <p className="mt-2 max-w-sm text-sm leading-relaxed text-fuchsia-50/80">Registro objetivo de ocorrências funcionais, providências, acompanhamento e histórico de alterações.</p>
-                  </div>
-                  <div className="mt-auto flex items-center gap-2 pt-6 text-sm font-semibold text-white/90">
-                    {!permissoesCarregadas ? "Verificando acesso" : moduloPermitido("rh_intercorrencias") ? "Acessar módulo" : "Sem permissão de acesso"}
-                    <ArrowUpRight className="h-4 w-4 transition-transform group-hover:translate-x-1 group-hover:-translate-y-1" />
-                  </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="grid h-9 w-9 place-items-center rounded-xl bg-fuchsia-600/10 text-fuchsia-700 dark:text-fuchsia-300"><ClipboardList className="h-[18px] w-[18px]"/></span>
+                  <span className="rounded-full bg-fuchsia-500/10 px-2.5 py-1 text-[9px] font-semibold uppercase tracking-wider text-fuchsia-700 dark:text-fuchsia-300">{!permissoesCarregadas ? "Verificando" : moduloPermitido("rh_intercorrencias") ? "Acesso RH" : "Acesso restrito"}</span>
                 </div>
+                <div className="mt-3">
+                  <div className="text-[9px] font-bold uppercase tracking-[.16em] text-fuchsia-700 dark:text-fuchsia-300">RECURSOS HUMANOS</div>
+                  <h3 className="mt-1 text-[16px] font-semibold leading-snug tracking-tight">Registro de Intercorrência</h3>
+                  <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-muted-foreground">Registro de ocorrências funcionais, providências e histórico de alterações.</p>
+                </div>
+                <div className="mt-auto flex items-center gap-1.5 pt-3 text-xs font-semibold text-fuchsia-700 dark:text-fuchsia-300">{!permissoesCarregadas ? "Verificando acesso" : moduloPermitido("rh_intercorrencias") ? "Acessar módulo" : "Sem permissão"} <ArrowUpRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5"/></div>
               </button>
+            </div>
             </div>
 
             <div className="rounded-xl border bg-card px-4 py-3 text-xs text-muted-foreground">
