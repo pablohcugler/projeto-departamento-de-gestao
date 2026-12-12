@@ -1,4 +1,4 @@
-export const VERSAO_SISTEMA = "1.0.74";
+export const VERSAO_SISTEMA = "1.0.75";
 
 export type NotaVersao = {
   versao: string;
@@ -9,6 +9,17 @@ export type NotaVersao = {
 };
 
 export const HISTORICO_ATUALIZACOES: NotaVersao[] = [
+  {
+    versao: "1.0.75",
+    data: "12/12/2026",
+    titulo: "Nova experiência de acesso institucional",
+    descricao: "Redesenha a tela inicial de autenticação com identidade da Prefeitura, apresentação dos principais eixos da plataforma e formulário de acesso responsivo.",
+    itens: [
+      "Adota layout editorial premium, fundo azul profundo, acentos em verde-petróleo e cartão de login claro.",
+      "Mantém autenticação por e-mail ou CPF e o fluxo de sessão existente.",
+      "Melhora a adaptação para telas pequenas e a hierarquia visual.",
+    ],
+  },
   {
     versao: "1.0.74",
     data: "11/12/2026",
