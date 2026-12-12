@@ -69,14 +69,36 @@ export function AuthForm() {
             </div>
           </div>
 
-          <div className="relative mt-3 flex min-h-[190px] flex-1 items-center justify-center sm:min-h-[260px] lg:mt-8 lg:min-h-[420px]">
-            <div aria-hidden="true" className="pointer-events-none absolute h-[min(78vw,490px)] w-[min(78vw,490px)] rounded-full bg-teal-300/[0.035] blur-3xl"/>
-            <img
-              src={brasaoMunicipio}
-              alt=""
-              aria-hidden="true"
-              className="pointer-events-none relative h-auto max-h-[420px] w-[min(76%,430px)] object-contain opacity-[0.085] saturate-[0.65] drop-shadow-[0_0_55px_rgba(190,235,225,0.08)]"
-            />
+          <div className="relative mt-3 flex min-h-[240px] flex-1 items-center justify-center sm:min-h-[300px] lg:mt-8 lg:min-h-[350px]">
+            <div aria-hidden="true" className="pointer-events-none absolute h-[min(78vw,490px)] w-[min(78vw,490px)] rounded-full bg-teal-300/[0.07] blur-3xl"/>
+            <div aria-hidden="true" className="relative h-[260px] w-[min(100%,480px)] [perspective:1000px] sm:h-[330px]">
+              <div className="absolute left-1/2 top-1/2 h-[210px] w-[210px] -translate-x-1/2 -translate-y-1/2 rounded-full border border-teal-100/20 bg-gradient-to-br from-teal-200/15 via-cyan-300/[0.04] to-transparent shadow-[inset_-18px_-20px_55px_rgba(7,25,35,.75),inset_12px_12px_30px_rgba(190,255,240,.16),0_0_80px_rgba(25,205,183,.12)] [transform:translate(-50%,-50%)_rotateX(62deg)_rotateZ(-26deg)] sm:h-[260px] sm:w-[260px]"/>
+              <div className="absolute left-1/2 top-1/2 h-[188px] w-[188px] -translate-x-1/2 -translate-y-1/2 rounded-full border border-cyan-100/25 [transform:translate(-50%,-50%)_rotateX(68deg)_rotateZ(35deg)] sm:h-[238px] sm:w-[238px]"/>
+              <div className="absolute left-1/2 top-1/2 grid h-32 w-32 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-[2rem] border border-white/20 bg-gradient-to-br from-white/20 to-white/[0.04] shadow-[inset_1px_1px_0_rgba(255,255,255,.32),0_28px_70px_rgba(0,0,0,.38)] backdrop-blur-xl [transform:translate(-50%,-50%)_rotateX(10deg)_rotateY(-12deg)] sm:h-40 sm:w-40">
+                <img src={brasaoMunicipio} alt="" className="h-20 w-20 object-contain drop-shadow-[0_8px_20px_rgba(0,0,0,.3)] sm:h-24 sm:w-24"/>
+                <span className="absolute -bottom-3 rounded-full border border-teal-100/20 bg-[#0c333b]/90 px-3 py-1 text-[9px] font-semibold uppercase tracking-[.16em] text-teal-100 shadow-lg">Gestão integrada</span>
+              </div>
+              <div className="absolute left-[2%] top-[15%] flex items-center gap-2 rounded-2xl border border-white/15 bg-white/[0.09] px-3 py-2.5 shadow-xl backdrop-blur-xl sm:left-0">
+                <span className="grid h-8 w-8 place-items-center rounded-xl bg-teal-300/15 text-teal-200"><HeartPulse className="h-4 w-4"/></span>
+                <span><span className="block text-[10px] font-semibold text-white">Saúde pública</span><span className="text-[9px] text-white/55">Cajati · SP</span></span>
+              </div>
+              <div className="absolute bottom-[13%] right-[1%] flex items-center gap-2 rounded-2xl border border-white/15 bg-white/[0.09] px-3 py-2.5 shadow-xl backdrop-blur-xl sm:right-0">
+                <span className="grid h-8 w-8 place-items-center rounded-xl bg-cyan-300/15 text-cyan-200"><ShieldCheck className="h-4 w-4"/></span>
+                <span><span className="block text-[10px] font-semibold text-white">Processos seguros</span><span className="text-[9px] text-white/55">Tudo em um só lugar</span></span>
+              </div>
+              <span className="absolute right-[17%] top-[8%] h-2 w-2 rounded-full bg-teal-200 shadow-[0_0_18px_rgba(153,246,228,.85)]"/>
+              <span className="absolute bottom-[12%] left-[18%] h-1.5 w-1.5 rounded-full bg-cyan-200 shadow-[0_0_16px_rgba(165,243,252,.8)]"/>
+            </div>
+          </div>
+          <div className="mb-4 max-w-xl">
+            <p className="text-[10px] font-semibold uppercase tracking-[.22em] text-teal-200/75">Uma gestão que conecta</p>
+            <h1 className="mt-3 max-w-lg text-3xl font-semibold leading-[1.08] tracking-[-.045em] text-white sm:text-4xl lg:text-[2.8rem]">Mais clareza para cuidar do que importa.</h1>
+            <p className="mt-4 max-w-lg text-sm leading-6 text-slate-300/75 sm:text-base">Atas, contratos, equipes e rotinas administrativas reunidos em um espaço de trabalho simples e seguro.</p>
+          </div>
+          <div className="mb-2 grid max-w-xl grid-cols-3 gap-2 sm:gap-3">
+            <div className="rounded-2xl border border-white/10 bg-white/[0.045] p-3"><p className="text-xs font-semibold text-white">Atas e contratos</p><p className="mt-1 text-[10px] text-white/50">Prazos sob controle</p></div>
+            <div className="rounded-2xl border border-white/10 bg-white/[0.045] p-3"><p className="text-xs font-semibold text-white">Equipes</p><p className="mt-1 text-[10px] text-white/50">Rotinas organizadas</p></div>
+            <div className="rounded-2xl border border-white/10 bg-white/[0.045] p-3"><p className="text-xs font-semibold text-white">Documentos</p><p className="mt-1 text-[10px] text-white/50">Acesso centralizado</p></div>
           </div>
         </section>
 
