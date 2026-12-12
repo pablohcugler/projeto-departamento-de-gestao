@@ -1,4 +1,4 @@
-export const VERSAO_SISTEMA = "1.0.78";
+export const VERSAO_SISTEMA = "1.0.79";
 
 export type NotaVersao = {
   versao: string;
@@ -9,6 +9,18 @@ export type NotaVersao = {
 };
 
 export const HISTORICO_ATUALIZACOES: NotaVersao[] = [
+  {
+    versao: "1.0.79",
+    data: "11/12/2026",
+    titulo: "Linguagem visual premium em todos os módulos",
+    descricao: "Leva o acabamento em camadas da tela de acesso para o painel, módulos e subtelas, com superfícies mais refinadas, controles consistentes e navegação com maior profundidade.",
+    itens: [
+      "Aplica tratamento visual compartilhado a cabeçalhos, cartões, tabelas, formulários, menus e janelas.",
+      "Mantém o layout responsivo, os estados de foco e a preferência por movimento reduzido.",
+      "Remove da entrada o texto e os três cartões exibidos no anexo.",
+    ],
+  },
+
   {
     versao: "1.0.78",
     data: "12/12/2026",
