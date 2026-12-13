@@ -109,7 +109,6 @@ export function RegistroIntercorrenciaRH({ userId, onVoltar }: { userId: string;
   const setorAtual = setores.find((s) => s.id === perfilQ.data?.setor_id);
   const isRh = setorAtual?.nome === "RH - Recursos Humanos";
   const raizGestao = setores.find((s) => s.nome === "Gestão");
-  const raizAtencao = setores.find((s) => s.nome === "Atenção Primária");
   // Todas as lotações ativas podem usar o módulo. Gestão e Atenção Primária são
   // apenas nós organizadores; RH e as unidades operacionais entram na lista.
   const unidades = setores
