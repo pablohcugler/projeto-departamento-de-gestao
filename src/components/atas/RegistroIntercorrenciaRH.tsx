@@ -108,9 +108,12 @@ export function RegistroIntercorrenciaRH({ userId, onVoltar }: { userId: string;
   const setores = setoresQ.data ?? [];
   const setorAtual = setores.find((s) => s.id === perfilQ.data?.setor_id);
   const isRh = setorAtual?.nome === "RH - Recursos Humanos";
+  const raizGestao = setores.find((s) => s.nome === "Gestão");
   const raizAtencao = setores.find((s) => s.nome === "Atenção Primária");
+  // Todas as lotações ativas podem usar o módulo. Gestão e Atenção Primária são
+  // apenas nós organizadores; RH e as unidades operacionais entram na lista.
   const unidades = setores
-    .filter((s) => s.parent_id === raizAtencao?.id)
+    .filter((s) => s.id !== raizGestao?.id && s.id !== raizAtencao?.id)
     .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
 
   const servidoresQ = useQuery({
@@ -350,8 +353,6 @@ export function RegistroIntercorrenciaRH({ userId, onVoltar }: { userId: string;
     return <div className="rounded-xl border border-destructive/30 p-5 text-sm text-destructive">Não foi possível carregar o módulo. {String(perfilQ.error?.message ?? setoresQ.error?.message ?? servidoresQ.error?.message ?? registrosQ.error?.message ?? fechamentosQ.error?.message ?? "")}</div>;
   }
   if (!setorAtual) return <div className="rounded-xl border p-6 text-sm">Não foi possível identificar a lotação do usuário.</div>;
-  if (!isRh && !unidades.some((u) => u.id === setorAtual.id)) return <div className="rounded-xl border p-6 text-sm">Este módulo está disponível para as unidades da Atenção Primária e para RH - Recursos Humanos.</div>;
-
   return <div className="space-y-6">
     <div className="flex flex-wrap items-end justify-between gap-3">
       <div>
@@ -373,7 +374,7 @@ export function RegistroIntercorrenciaRH({ userId, onVoltar }: { userId: string;
       </div>
       {abaRh === "unidades" ? <>
         <div className="grid gap-3 sm:grid-cols-3">
-          <div className="rounded-xl border bg-card p-4"><div className="text-sm text-muted-foreground">Unidades da Atenção Primária</div><div className="mt-1 text-2xl font-bold">{unidades.length}</div></div>
+          <div className="rounded-xl border bg-card p-4"><div className="text-sm text-muted-foreground">Unidades com acesso ao módulo</div><div className="mt-1 text-2xl font-bold">{unidades.length}</div></div>
           <div className="rounded-xl border bg-card p-4"><div className="text-sm text-muted-foreground">Registros na competência</div><div className="mt-1 text-2xl font-bold">{registros.length}</div></div>
           <div className="rounded-xl border bg-card p-4"><div className="text-sm text-muted-foreground">Pendentes</div><div className="mt-1 text-2xl font-bold">{registros.filter((r) => r.status_conferencia === "Pendente de conferência").length}</div></div>
         </div>
