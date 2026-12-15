@@ -35,6 +35,9 @@ type RascunhoAta = {
   processo_1doc: string;
   itens: ItemImportado[];
   camposEncontrados: string[];
+  formatoRelatorioSaldo: boolean;
+  dataRelatorio: string;
+  dataInicioVigencia: string;
   avisoItens?: string | undefined;
   erro?: string;
   status: StatusLinha;
@@ -69,6 +72,20 @@ function nomeSeguro(nome: string) {
   return nome.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^\w.\-]+/g, "_").slice(0, 120) || "ata.pdf";
 }
 
+function objetoSugeridoPeloArquivo(nome: string): string {
+  const titulo = nome
+    .replace(/\.pdf$/i, "")
+    .replace(/^Ata\s+[^_]+[_\s-]*/i, "")
+    .replace(/[_]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  return titulo ? "Relatório de saldo - " + titulo : "Relatório de saldo JL Soft";
+}
+
+function dataPorExtensoBR(valor: string): string {
+  return valor ? valor.split("-").reverse().join("/") : "data não identificada";
+}
+
 function validarRascunho(ata: RascunhoAta): string[] {
   const faltas: string[] = [];
   if (ata.erro) faltas.push("PDF não analisado");
@@ -77,14 +94,15 @@ function validarRascunho(ata: RascunhoAta): string[] {
   if (!ata.data_vencimento) faltas.push("Data Fim/vencimento");
   if (!ata.classificacao_id) faltas.push("classificação");
   if (!ata.setor_id) faltas.push("setor");
-  if (!ata.memorando_1doc.trim()) faltas.push("Memorando 1Doc");
-  if (!ata.processo_1doc.trim()) faltas.push("Processo Administrativo 1Doc");
+  if (!ata.formatoRelatorioSaldo && !ata.memorando_1doc.trim()) faltas.push("Memorando 1Doc");
+  if (!ata.formatoRelatorioSaldo && !ata.processo_1doc.trim()) faltas.push("Processo Administrativo 1Doc");
+  if (ata.formatoRelatorioSaldo && !ata.dataRelatorio) faltas.push("data de emissão do relatório");
   if (ata.itens.length === 0) faltas.push("itens identificados no PDF");
   if (ata.itens.some((item) =>
     !item.descricao.trim() ||
     !item.unidade.trim() ||
     !Number.isFinite(item.quantidade) ||
-    item.quantidade <= 0 ||
+    (ata.formatoRelatorioSaldo ? item.quantidade < 0 : item.quantidade <= 0) ||
     !Number.isFinite(item.preco_unitario) ||
     item.preco_unitario < 0
   )) faltas.push("itens com dados inválidos");
@@ -166,7 +184,7 @@ export function ImportacaoLoteAtas() {
       const base: RascunhoAta = {
         id, arquivo, numero: "", processo: "", objeto: "", data_homologacao: "", data_vencimento: "",
         pregao: "", setor_id: setorInicial, classificacao_id: "", memorando_1doc: "", processo_1doc: "",
-        itens: [], camposEncontrados: [], status: "analisando",
+        itens: [], camposEncontrados: [], formatoRelatorioSaldo: false, dataRelatorio: "", dataInicioVigencia: "", status: "analisando",
       };
       setRascunhos((atuais) => [...atuais, base]);
 
@@ -178,15 +196,19 @@ export function ImportacaoLoteAtas() {
           continue;
         }
         const dados: DadosAtaExtraidos = resposta.dados;
+        const formatoRelatorioSaldo = Boolean(dados.formato_relatorio_saldo);
         atualizar(id, {
           numero: dados.numero ?? "",
           processo: dados.processo ?? "",
-          objeto: dados.objeto ?? "",
+          objeto: dados.objeto ?? (formatoRelatorioSaldo ? objetoSugeridoPeloArquivo(arquivo.name) : ""),
           data_homologacao: dados.data_homologacao ?? "",
           data_vencimento: dados.data_vencimento ?? "",
           pregao: dados.pregao ?? "",
           itens: resposta.itens ?? [],
           camposEncontrados: resposta.camposEncontrados ?? [],
+          formatoRelatorioSaldo,
+          dataRelatorio: dados.data_relatorio ?? "",
+          dataInicioVigencia: dados.data_inicio_vigencia ?? "",
           avisoItens: resposta.avisoItens,
           status: "pronta",
         });
@@ -257,10 +279,18 @@ export function ImportacaoLoteAtas() {
       data_homologacao: ata.data_homologacao || null,
       data_vencimento: ata.data_vencimento,
       dias_alerta: 90,
-      observacoes: null,
+      observacoes: ata.formatoRelatorioSaldo
+        ? [
+            "[RELATORIO_SALDO_JL_SOFT]",
+            "Importada de relatório de saldo JL Soft emitido em " + dataPorExtensoBR(ata.dataRelatorio) + ".",
+            ata.dataInicioVigencia ? "Início da vigência indicado no relatório: " + dataPorExtensoBR(ata.dataInicioVigencia) + "." : "",
+            "A quantidade originalmente contratada, o objeto jurídico completo e os números do 1Doc não constam neste relatório.",
+            "Os valores da coluna Qtd. Saldo foram registrados como saldo disponível; a quantidade contratada foi deixada como não informada.",
+          ].filter(Boolean).join(" ")
+        : null,
       pregao: ata.pregao.trim() || null,
-      memorando_1doc: ata.memorando_1doc.trim(),
-      processo_1doc: ata.processo_1doc.trim(),
+      memorando_1doc: ata.memorando_1doc.trim() || null,
+      processo_1doc: ata.processo_1doc.trim() || null,
       fase_processo: null,
       numero_edital_bll: null,
       classificacao_id: ata.classificacao_id,
@@ -283,8 +313,10 @@ export function ImportacaoLoteAtas() {
         descricao: item.descricao.trim(),
         fornecedor: item.fornecedor.trim() || null,
         unidade: item.unidade.trim(),
-        quantidade: item.quantidade,
+        quantidade: ata.formatoRelatorioSaldo ? 0 : item.quantidade,
         preco_unitario: item.preco_unitario,
+        saldo_disponivel: ata.formatoRelatorioSaldo ? item.quantidade : null,
+        saldo_atualizado_em: ata.formatoRelatorioSaldo ? ata.dataRelatorio : null,
       })),
     );
     if (itensError) {
@@ -306,7 +338,7 @@ export function ImportacaoLoteAtas() {
     }
 
     const { error: anexoError } = await supabase.from("anexos").insert({
-      ref_tipo: "ata", ref_id: criada.id, tipo_doc: "Ata de Registro de Preços", nome: ata.arquivo.name, caminho,
+      ref_tipo: "ata", ref_id: criada.id, tipo_doc: ata.formatoRelatorioSaldo ? "Relatório de saldo JL Soft" : "Ata de Registro de Preços", nome: ata.arquivo.name, caminho,
     });
     if (anexoError) {
       await supabase.storage.from("anexos").remove([caminho]);
@@ -330,7 +362,7 @@ export function ImportacaoLoteAtas() {
       atualizar(ata.id, { status: "salvando", resultado: undefined });
       try {
         await salvarUm(ata);
-        atualizar(ata.id, { status: "sucesso", resultado: "Ata e itens importados." });
+        atualizar(ata.id, { status: "sucesso", resultado: ata.formatoRelatorioSaldo ? "Ata, itens e saldos do relatório importados." : "Ata e itens importados." });
         sucessos += 1;
       } catch (erro) {
         const mensagem = erro instanceof Error ? erro.message : "Falha inesperada.";
