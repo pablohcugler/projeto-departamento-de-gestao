@@ -1,4 +1,4 @@
-export const VERSAO_SISTEMA = "1.0.81";
+export const VERSAO_SISTEMA = "1.0.82";
 
 export type NotaVersao = {
   versao: string;
@@ -9,6 +9,20 @@ export type NotaVersao = {
 };
 
 export const HISTORICO_ATUALIZACOES: NotaVersao[] = [
+  {
+    versao: "1.0.82",
+    data: "15/12/2026",
+    titulo: "Importação de relatórios de saldo JL Soft",
+    descricao: "A importação em lote reconhece relatórios de saldo disponível para Ata de Registro de Preços, separando saldo informado de quantidade originalmente contratada.",
+    itens: [
+      "Extrai o número após o rótulo Ata, sem confundir com a Sequência do pregão.",
+      "Reconhece códigos de produto com sufixos, unidades como M3 e itens com saldo zero.",
+      "Grava Qtd. Saldo como saldo disponível com a data de emissão do relatório; quantidade contratada permanece não informada.",
+      "Permite deixar em branco os campos 1Doc que não constam do relatório e exige escolher setor/classificação.",
+      "Sinaliza que o objeto é uma sugestão pelo nome do arquivo e precisa ser revisado.",
+      "Evita duplicidade por número da Ata ou número do processo dentro do setor.",
+    ],
+  },
   {
     versao: "1.0.81",
     data: "11/12/2026",
