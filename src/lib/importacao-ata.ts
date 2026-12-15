@@ -238,6 +238,12 @@ export type DadosAtaExtraidos = {
   data_homologacao?: string;
   data_vencimento?: string;
   pregao?: string;
+  /** Identifica relatórios de saldo JL Soft, que não trazem a quantidade originalmente contratada nem os campos do 1Doc. */
+  formato_relatorio_saldo?: boolean;
+  /** Data de emissão impressa no rodapé da última página do relatório. */
+  data_relatorio?: string;
+  /** Data de início da vigência informada no cabeçalho do relatório. */
+  data_inicio_vigencia?: string;
 };
 
 function dataDocumentoParaIso(valor: string | undefined): string | undefined {
@@ -330,6 +336,9 @@ export function extrairDadosAtaTexto(texto: string): DadosAtaExtraidos {
 
   const data_homologacao = dataDocumentoParaIso(dataLicitacaoTexto);
   const data_vencimento = dataDocumentoParaIso(dataFimTexto);
+  const relatorioSaldo = /rela[cç][aã]o de saldo dispon[ií]vel para ata de registro de pre[cç]o/i.test(texto);
+  const dataInicioTexto = lerDataAoLadoOuNaLinhaSeguinte(/\bData\s+In[ií]cio\b/i);
+  const data_inicio_vigencia = dataDocumentoParaIso(dataInicioTexto);
   return {
     ...(numero ? { numero } : {}),
     ...(processo ? { processo } : {}),
@@ -337,6 +346,8 @@ export function extrairDadosAtaTexto(texto: string): DadosAtaExtraidos {
     ...(data_homologacao ? { data_homologacao } : {}),
     ...(data_vencimento ? { data_vencimento } : {}),
     ...(pregao ? { pregao } : {}),
+    ...(relatorioSaldo ? { formato_relatorio_saldo: true } : {}),
+    ...(data_inicio_vigencia ? { data_inicio_vigencia } : {}),
   };
 }
 
