@@ -274,41 +274,53 @@ export function extrairDadosAtaTexto(texto: string): DadosAtaExtraidos {
     .map((linha) => linha.trim())
     .filter(Boolean);
 
-  const numeroAtaRelatorio = linhas
-    .map((linha) => linha.match(/\bAta\s*:\s*(\d{1,8}\s*[/.-]\s*\d{4})/i)?.[1])
-    .find(Boolean);
-  const numeroAtaInstrumento = linhas
-    .map((linha) => linha.match(/\bATA\s+DE\s+REGISTRO\s+DE\s+PRE[CÇ]OS\s+N[º°o.]?\s*(\d{1,8}\s*[/.-]\s*\d{4})/i)?.[1])
-    .find(Boolean);
-  const numero = (numeroAtaRelatorio ?? numeroAtaInstrumento)?.replace(/\s+/g, "");
-
-  const linhaProcesso = linhas.find((linha) => /\bProcesso(?:\s*\/\s*Ano|\s+Administrativo)?\b/i.test(linha));
-  const processo = linhaProcesso?.match(
-    /\b(?:Processo\s*\/\s*Ano|Processo(?:\s+Administrativo)?)\s*(?:n[º°o.]?\s*)?[:\-]?\s*([A-Z0-9][A-Z0-9./-]*)/i,
-  )?.[1]?.replace(/\s+/g, "");
-
-  const linhaSequencia = linhas.find((linha) => /\bSequ[eê]ncia\b/i.test(linha));
-  const pregao = linhaSequencia?.match(
-    /\bSequ[eê]ncia\s*(?:n[º°o.]?\s*)?[:\-]?\s*([A-Z0-9][A-Z0-9./-]*)/i,
-  )?.[1]?.replace(/\s+/g, "");
-
-  const lerDataAoLadoOuNaLinhaSeguinte = (rotulo: RegExp): string | undefined => {
+  // O relatório JL Soft usa colunas independentes; após reconstrução visual,
+  // os rótulos e valores podem aparecer nas linhas seguintes. Leia o bloco
+  // entre rótulos para evitar confundir processo, sequência e data.
+  const valorDoCampo = (rotulo: RegExp, seguinte: RegExp[]): string | undefined => {
     const indice = linhas.findIndex((linha) => rotulo.test(linha));
     if (indice < 0) return undefined;
-    const padraoData = /(\d{1,2}[-/.]\d{1,2}[-/.]\d{4}|\d{1,2}\s+de\s+[\p{L}]+\s+de\s+\d{4})/iu;
-    const linha = linhas[indice] ?? "";
-    const rotuloEncontrado = linha.match(rotulo);
-    const trechoAposRotulo = rotuloEncontrado?.index === undefined
+    const naLinha = linhas[indice] ?? "";
+    const correspondencia = naLinha.match(rotulo);
+    const apos = correspondencia?.index === undefined
       ? ""
-      : linha.slice(rotuloEncontrado.index + rotuloEncontrado[0].length);
-    // Quando Data da Licitação e Data Fim aparecem na mesma linha, procura
-    // a primeira data depois do rótulo, e não a primeira data da linha inteira.
-    return trechoAposRotulo.match(padraoData)?.[1] ?? linhas[indice + 1]?.match(padraoData)?.[1];
+      : naLinha.slice(correspondencia.index + correspondencia[0].length).trim();
+    if (apos) return apos.replace(/^[:\-\s]+/, "").trim() || undefined;
+    for (let i = indice + 1; i < Math.min(linhas.length, indice + 5); i += 1) {
+      const candidata = linhas[i] ?? "";
+      if (seguinte.some((padrao) => padrao.test(candidata))) break;
+      if (candidata) return candidata;
+    }
+    return undefined;
   };
-  const dataLicitacaoTexto =
-    lerDataAoLadoOuNaLinhaSeguinte(/\bData\s+da\s+Licita[cç][aã]o\b/i) ??
-    lerDataAoLadoOuNaLinhaSeguinte(/\bData\s+In[ií]cio\b/i);
-  const dataFimTexto = lerDataAoLadoOuNaLinhaSeguinte(/\bData\s+Fim\b/i);
+  const proximoCampo = [
+    /^Data\s+da\s+Licita[cç][aã]o\s*:/i, /^Data\s+In[ií]cio\s*:/i,
+    /^Data\s+Fim\s*:/i, /^Ata\s*:/i, /^Fornecedor\s*:/i,
+  ];
+
+  const linhaAta = linhas.find((linha) => /\bAta\s*:/i.test(linha));
+  const numero = linhaAta?.match(/\bAta\s*:\s*(\d{1,8}\s*[/.-]\s*\d{4})/i)?.[1]?.replace(/\s+/g, "")
+    ?? linhas.map((linha) => linha.match(/\bATA\s+DE\s+REGISTRO\s+DE\s+PRE[CÇ]OS\s+N[º°o.]?\s*(\d{1,8}\s*[/.-]\s*\d{4})/i)?.[1]?.replace(/\s+/g, "")).find(Boolean);
+
+  const processoTexto = valorDoCampo(/^Processo\s*\/\s*Ano\s*:?/i, proximoCampo);
+  const sequenciaTexto = valorDoCampo(/^Sequ[eê]ncia\s*:?/i, proximoCampo);
+  const dataLicitacaoTexto = valorDoCampo(/^Data\s+da\s+Licita[cç][aã]o\s*:?/i, proximoCampo);
+  const dataInicioTexto = valorDoCampo(/^Data\s+In[ií]cio\s*:?/i, proximoCampo);
+  const dataFimTexto = valorDoCampo(/^Data\s+Fim\s*:?/i, proximoCampo);
+
+  const numeroCampo = (valor: string | undefined) => valor?.match(/\b\d{1,8}\s*[/.-]\s*\d{4}\b/)?.[0]?.replace(/\s+/g, "");
+  const processo = numeroCampo(processoTexto);
+  const pregao = numeroCampo(sequenciaTexto);
+  const dataLicitacao = dataDocumentoParaIso(dataLicitacaoTexto);
+  // O relatório lista Data Fim e, em alguns layouts, imprime seu valor
+  // deslocado para a linha que contém Data Início. Nesse caso, a data final
+  // é a última data válida do bloco de vigência, nunca a data de emissão.
+  const datasInicioFim = [dataInicioTexto, dataFimTexto]
+    .flatMap((valor) => valor?.match(/\d{1,2}[-/.]\d{1,2}[-/.]\d{4}/g) ?? [])
+    .map((valor) => dataDocumentoParaIso(valor))
+    .filter((valor): valor is string => Boolean(valor));
+  const data_vencimento = dataDocumentoParaIso(dataFimTexto) ?? datasInicioFim.at(-1);
+  const data_inicio_vigencia = dataDocumentoParaIso(dataInicioTexto) ?? (datasInicioFim.length > 1 ? datasInicioFim[0] : undefined);
 
   const inicioObjeto = linhas.findIndex((linha) =>
     /^\s*(?:Objeto(?:\s+da\s+Ata)?|Objeto\s+do\s+Registro)\s*[:\-]/i.test(linha),
@@ -319,50 +331,35 @@ export function extrairDadosAtaTexto(texto: string): DadosAtaExtraidos {
       .replace(/^\s*(?:Objeto(?:\s+da\s+Ata)?|Objeto\s+do\s+Registro)\s*[:\-]\s*/i, "")
       .trim();
     const partes = primeiraLinha ? [primeiraLinha] : [];
-    const limiteCampos =
-      /^(?:Ata\b|Processo(?:\s*\/\s*Ano|\s+Administrativo)?\b|Sequ[eê]ncia\b|Data\s+(?:In[ií]cio|Fim|da\s+Licita[cç][aã]o)\b|Vig[eê]ncia\b|Fornecedor\s*:|CNPJ\s*:|Assinatura\s*:)/i;
+    const limiteCampos = /^(?:Ata\b|Processo(?:\s*\/\s*Ano|\s+Administrativo)?\b|Sequ[eê]ncia\b|Data\s+(?:In[ií]cio|Fim|da\s+Licita[cç][aã]o)\b|Vig[eê]ncia\b|Fornecedor\s*:|CNPJ\s*:|Assinatura\s*:)/i;
     for (let i = inicioObjeto + 1; i < linhas.length && i <= inicioObjeto + 12; i += 1) {
       const linha = linhas[i];
-      if (linha === undefined) break;
-      if (limiteCampos.test(linha)) break;
+      if (linha === undefined || limiteCampos.test(linha)) break;
       if (/^(?:PREFEITURA MUNICIPAL|DEPARTAMENTO|DIVIS[AÃ]O|PREG[AÃ]O|ATA DE REGISTRO|PROCESSO ADMINISTRATIVO)/i.test(linha)) continue;
       partes.push(linha);
       if (partes.join(" ").length >= 1600) break;
     }
     objeto = partes.join(" ").replace(/\s+/g, " ").trim().slice(0, 1600) || undefined;
   }
-
-  // Alguns modelos não usam o rótulo isolado "Objeto:". Procuramos então
-  // a frase declaratória do instrumento ou o título "Ata ... para ...".
   if (!objeto) {
     const textoCompleto = linhas.join(" ");
     const declaracao = textoCompleto.match(/(?:tem\s+por\s+objeto|cujo\s+objeto\s+[ée]|objetiva\s+a\s+contrata[cç][aã]o\s+de)\s+(.{20,1200}?)(?=\s+(?:CL[AÁ]USULA|VIG[EÊ]NCIA|DO\s+PRAZO|DAS\s+OBRIGA[CÇ][ÕO]ES|DOS\s+PRE[CÇ]OS)\b|$)/i);
-    if (declaracao?.[1]) {
-      objeto = declaracao[1].replace(/[.;]+$/, "").trim().slice(0, 1600);
-    } else {
-      const titulo = linhas.find((linha) => /\bATA\s+DE\s+REGISTRO\s+DE\s+PRE[CÇ]OS\b.*\bPARA\b/i.test(linha));
-      const aposPara = titulo?.match(/\bPARA\s+(.{20,1000})$/i)?.[1];
-      if (aposPara) objeto = aposPara.replace(/[.;]+$/, "").trim().slice(0, 1600);
-    }
+    if (declaracao?.[1]) objeto = declaracao[1].replace(/[.;]+$/, "").trim().slice(0, 1600);
   }
 
-  const data_homologacao = dataDocumentoParaIso(dataLicitacaoTexto);
-  const data_vencimento = dataDocumentoParaIso(dataFimTexto);
   const relatorioSaldo = /rela[cç][aã]o de saldo dispon[ií]vel para ata de registro de pre[cç]o/i.test(texto);
-  const dataInicioTexto = lerDataAoLadoOuNaLinhaSeguinte(/\bData\s+In[ií]cio\b/i);
-  const data_inicio_vigencia = dataDocumentoParaIso(dataInicioTexto);
   return {
     ...(numero ? { numero } : {}),
     ...(processo ? { processo } : {}),
     ...(objeto ? { objeto } : {}),
-    ...(data_homologacao ? { data_homologacao } : {}),
+    ...(dataLicitacao ? { data_homologacao: dataLicitacao } : {}),
     ...(data_vencimento ? { data_vencimento } : {}),
     ...(pregao ? { pregao } : {}),
     ...(relatorioSaldo ? { formato_relatorio_saldo: true } : {}),
+    ...(dataRelatorio ? { data_relatorio: dataRelatorio } : {}),
     ...(data_inicio_vigencia ? { data_inicio_vigencia } : {}),
   };
 }
-
 
 const UNIDADE_ATA_RE =
   "UNIDADES|UNIDADE|UND|UNID|UN|CAIXA|CX|PACOTE|PCT|KG|GR|G|FRASCO|FRA|FR|ML|LT|L|M2|M²|M3|M³|MT|M|COMPRIMIDOS|COMPRIMIDO|CP|AMPOLA|AMP|PAR|ROLO|RL|BOLSA|BD|SACO|SC|KIT|JOGO|LATA|TUBO|BOBINA|RESMA|FOLHA|HR|H";
