@@ -274,8 +274,13 @@ export function extrairDadosAtaTexto(texto: string): DadosAtaExtraidos {
     .map((linha) => linha.trim())
     .filter(Boolean);
 
-  const linhaAta = linhas.find((linha) => /\bAta\b/i.test(linha) && /\d{1,8}\s*[/.-]\s*\d{4}/.test(linha));
-  const numero = linhaAta?.match(/(\d{1,8}\s*[/.-]\s*\d{4})/)?.[1]?.replace(/\s+/g, "");
+  const numeroAtaRelatorio = linhas
+    .map((linha) => linha.match(/\bAta\s*:\s*(\d{1,8}\s*[/.-]\s*\d{4})/i)?.[1])
+    .find(Boolean);
+  const numeroAtaInstrumento = linhas
+    .map((linha) => linha.match(/\bATA\s+DE\s+REGISTRO\s+DE\s+PRE[CÇ]OS\s+N[º°o.]?\s*(\d{1,8}\s*[/.-]\s*\d{4})/i)?.[1])
+    .find(Boolean);
+  const numero = (numeroAtaRelatorio ?? numeroAtaInstrumento)?.replace(/\s+/g, "");
 
   const linhaProcesso = linhas.find((linha) => /\bProcesso(?:\s*\/\s*Ano|\s+Administrativo)?\b/i.test(linha));
   const processo = linhaProcesso?.match(
