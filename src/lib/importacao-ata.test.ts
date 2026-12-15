@@ -83,6 +83,37 @@ describe("leitura do relatório de saldo da ata", () => {
     expect(itens[1]?.fornecedor).toBe("FORNECEDOR B LTDA");
   });
 
+  it("importa códigos de produto com sufixo, unidades M3 e itens com saldo zero do relatório JL Soft", () => {
+    const texto = [
+      "PREFEITURA MUNICIPAL DE CAJATI",
+      "RELAÇÃO DE SALDO DISPONÍVEL PARA ATA DE REGISTRO DE PREÇO",
+      "Modalidade: 12 - Pregão Eletrônico Sequência: 63/2026 Data Início: 02/10/2026 Ata: 38/2026",
+      "Processo/Ano: 593/2026 Data da Licitação: 28/09/2026 Data Fim: 02/10/2027",
+      "Fornecedor: 14559 - FORNECEDOR TESTE LTDA",
+      "  0013  44.26166-1  Locação de brinquedo inflável chute a gol  SV  680,0000  23,0000  15.640,00",
+      "  0014  44.26166-2  Locação de brinquedo inflável chute a gol  SV  989,9900  0,0000  0,00",
+      "Fornecedor: 301 - OXIGÊNIO TESTE LTDA",
+      "  0001  30.20552  Oxigênio gás medicinal  M3  8,2000  7.660,0000  62.812,00",
+      "CAJATI, 4 de Dezembro de 2026.",
+    ].join("\n");
+
+    const dados = extrairDadosAtaTexto(texto);
+    const itens = extrairItensAtaTexto(texto);
+    expect(dados).toMatchObject({
+      numero: "38/2026",
+      processo: "593/2026",
+      pregao: "63/2026",
+      data_homologacao: "2026-09-28",
+      data_vencimento: "2027-10-02",
+      formato_relatorio_saldo: true,
+      data_inicio_vigencia: "2026-10-02",
+    });
+    expect(itens).toHaveLength(3);
+    expect(itens[0]).toMatchObject({ codigo_produto: "44.26166-1", quantidade: 23, fornecedor: "FORNECEDOR TESTE LTDA" });
+    expect(itens[1]).toMatchObject({ codigo_produto: "44.26166-2", quantidade: 0, fornecedor: "FORNECEDOR TESTE LTDA" });
+    expect(itens[2]).toMatchObject({ codigo_produto: "30.20552", unidade: "M3", quantidade: 7660, fornecedor: "OXIGÊNIO TESTE LTDA" });
+  });
+
   it("converte números brasileiros", () => {
     expect(numeroBR("2.018,24")).toBe(2018.24);
     expect(numeroBR("544,0000")).toBe(544);
