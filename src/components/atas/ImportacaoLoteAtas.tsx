@@ -268,6 +268,13 @@ export function ImportacaoLoteAtas() {
       .from("atas").select("id").eq("numero", ata.numero.trim()).eq("setor_id", ata.setor_id).limit(1).maybeSingle();
     if (duplicadaError) throw new Error("Não foi possível conferir duplicidade: " + duplicadaError.message);
     if (duplicada) throw new Error("Já existe uma ata com o número " + ata.numero + " neste setor.");
+    if (ata.processo.trim()) {
+      const { data: processoDuplicado, error: processoDuplicadoError } = await supabase
+        .from("atas").select("id, numero").eq("setor_id", ata.setor_id)
+        .eq("processo", ata.processo.trim()).limit(1).maybeSingle();
+      if (processoDuplicadoError) throw new Error("Não foi possível conferir duplicidade pelo processo: " + processoDuplicadoError.message);
+      if (processoDuplicado) throw new Error("Já existe uma ata vinculada ao processo " + ata.processo + " neste setor (Ata " + (processoDuplicado.numero ?? "sem número") + "). Confira se ela já foi importada.");
+    }
 
     const fornecedores = [...new Set(ata.itens.map((item) => item.fornecedor.trim()).filter(Boolean))];
     const { data: criada, error: criarError } = await supabase.from("atas").insert({
