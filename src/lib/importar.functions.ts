@@ -47,6 +47,9 @@ export const extrairDadosAtaPdf = createServerFn({ method: "POST" })
       etapa = "identificação dos campos da ata";
       const texto = reconstruirLinhasPdf(paginas).join("\n");
       const dadosAta = extrairDadosAtaTexto(texto);
+      if (dadosAta.formato_relatorio_saldo) {
+        dadosAta.data_relatorio = extrairDataRelatorioUltimaPagina(paginas) ?? undefined;
+      }
       const camposEncontrados = Object.keys(dadosAta);
       const itens = extrairItensDocumentoAtaTexto(texto);
       const tabelaItensDetectada = /\b(?:item|itens|descri[cç][aã]o|especifica[cç][aã]o|quantidade|qtd\.?|valor\s+unit[aá]rio)\b/i.test(texto);
