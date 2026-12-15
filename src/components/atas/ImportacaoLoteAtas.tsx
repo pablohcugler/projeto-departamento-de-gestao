@@ -281,11 +281,10 @@ export function ImportacaoLoteAtas() {
       dias_alerta: 90,
       observacoes: ata.formatoRelatorioSaldo
         ? [
-            "[RELATORIO_SALDO_JL_SOFT]",
-            "Importada de relatório de saldo JL Soft emitido em " + dataPorExtensoBR(ata.dataRelatorio) + ".",
+            "Relatório de saldo JL Soft (" + dataPorExtensoBR(ata.dataRelatorio) + ").",
             ata.dataInicioVigencia ? "Início da vigência indicado no relatório: " + dataPorExtensoBR(ata.dataInicioVigencia) + "." : "",
-            "A quantidade originalmente contratada, o objeto jurídico completo e os números do 1Doc não constam neste relatório.",
-            "Os valores da coluna Qtd. Saldo foram registrados como saldo disponível; a quantidade contratada foi deixada como não informada.",
+            "Quantidade originalmente contratada, objeto jurídico completo e números do 1Doc não constam no documento.",
+            "A coluna Qtd. Saldo foi importada como saldo disponível; quantidade contratada permanece não informada.",
           ].filter(Boolean).join(" ")
         : null,
       pregao: ata.pregao.trim() || null,
