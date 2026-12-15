@@ -402,7 +402,7 @@ export function ImportacaoLoteAtas() {
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <div className="font-medium">Selecionar arquivos PDF</div>
-                <p className="text-xs text-muted-foreground">Até 20 arquivos por lote; limite atual de {limiteAnexosMB} MB por PDF. A classificação e os números do 1Doc são preenchidos na revisão.</p>
+                <p className="text-xs text-muted-foreground">Até 20 arquivos por lote; limite atual de {limiteAnexosMB} MB por PDF. Para relatórios de saldo JL Soft, o objeto precisa ser revisado e setor/classificação definidos; campos 1Doc podem ficar em branco quando não constarem no PDF.</p>
               </div>
               <input ref={inputRef} type="file" accept="application/pdf,.pdf" multiple className="hidden" disabled={analisando || salvandoLote} onChange={(e) => void analisarArquivos(e.target.files)} />
               <Button type="button" variant="outline" disabled={analisando || salvandoLote || rascunhos.length >= 20 || limiteAnexosQ.isLoading} onClick={() => inputRef.current?.click()}>
@@ -440,6 +440,7 @@ export function ImportacaoLoteAtas() {
                             {ata.status === "erro" && <Badge variant="destructive"><AlertCircle className="mr-1 h-3 w-3" /> Verificar</Badge>}
                             {ata.status === "pronta" && <Badge variant="secondary">Analisada</Badge>}
                             <span className="text-muted-foreground">{ata.itens.length} item(ns) extraído(s)</span>
+                            {ata.formatoRelatorioSaldo && <Badge variant="outline">Relatório de saldo · {dataPorExtensoBR(ata.dataRelatorio)}</Badge>}
                           </div>
                         </div>
                         {ata.status !== "sucesso" && !salvandoLote && <Button type="button" variant="ghost" size="icon" onClick={() => remover(ata.id)} aria-label="Remover PDF do lote"><Trash2 className="h-4 w-4" /></Button>}
@@ -447,6 +448,13 @@ export function ImportacaoLoteAtas() {
 
                       {ata.erro && <p className="rounded-md bg-destructive/10 p-2 text-xs text-destructive">{ata.erro}</p>}
                       {ata.avisoItens && <p className="rounded-md bg-warning/10 p-2 text-xs">{ata.avisoItens}</p>}
+                      {ata.formatoRelatorioSaldo && (
+                        <div className="space-y-1 rounded-lg border border-amber-300/60 bg-amber-50/70 p-3 text-xs text-amber-950 dark:border-amber-800/70 dark:bg-amber-950/20 dark:text-amber-100">
+                          <p className="font-semibold">PDF identificado como relatório de saldo JL Soft, não como instrumento integral da Ata.</p>
+                          <p>O sistema vai gravar os valores de “Qtd. Saldo” em Saldo disponível, com data de referência {dataPorExtensoBR(ata.dataRelatorio)}. A quantidade originalmente contratada e os números do 1Doc não aparecem no arquivo.</p>
+                          <p>O objeto foi sugerido pelo nome do PDF. Revise-o antes de importar; setor e classificação também devem ser conferidos.</p>
+                        </div>
+                      )}
                       {ata.resultado && <p className={ata.status === "sucesso" ? "rounded-md bg-success/10 p-2 text-xs text-success" : "rounded-md bg-destructive/10 p-2 text-xs text-destructive"}>{ata.resultado}</p>}
 
                       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -479,8 +487,8 @@ export function ImportacaoLoteAtas() {
                             </div>
                           )}
                         </div>
-                        <div className="space-y-1"><Label>Memorando (1Doc) *</Label><Input value={ata.memorando_1doc} disabled={ata.status === "sucesso" || salvandoLote} onChange={(e) => atualizar(ata.id, { memorando_1doc: e.target.value })} placeholder="Número do memorando" /></div>
-                        <div className="space-y-1"><Label>Processo Administrativo (1Doc) *</Label><Input value={ata.processo_1doc} disabled={ata.status === "sucesso" || salvandoLote} onChange={(e) => atualizar(ata.id, { processo_1doc: e.target.value })} placeholder="Número do processo" /></div>
+                        <div className="space-y-1"><Label>Memorando (1Doc) {ata.formatoRelatorioSaldo ? "(opcional — não consta no relatório)" : "*"}</Label><Input value={ata.memorando_1doc} disabled={ata.status === "sucesso" || salvandoLote} onChange={(e) => atualizar(ata.id, { memorando_1doc: e.target.value })} placeholder={ata.formatoRelatorioSaldo ? "Não informado no PDF; pode preencher se souber" : "Número do memorando"} /></div>
+                        <div className="space-y-1"><Label>Processo Administrativo (1Doc) {ata.formatoRelatorioSaldo ? "(opcional — não consta no relatório)" : "*"}</Label><Input value={ata.processo_1doc} disabled={ata.status === "sucesso" || salvandoLote} onChange={(e) => atualizar(ata.id, { processo_1doc: e.target.value })} placeholder={ata.formatoRelatorioSaldo ? "Não informado no PDF; pode preencher se souber" : "Número do processo"} /></div>
                       </div>
 
                       <div className="rounded-lg border bg-muted/20 p-3">
@@ -491,10 +499,10 @@ export function ImportacaoLoteAtas() {
                         {ata.itens.length ? (
                           <div className="max-h-44 overflow-auto">
                             <table className="w-full min-w-[680px] text-xs">
-                              <thead className="sticky top-0 bg-muted text-left"><tr><th className="p-2">Código</th><th className="p-2">Descrição</th><th className="p-2">Unidade</th><th className="p-2 text-right">Quantidade</th><th className="p-2 text-right">Preço unitário</th><th className="p-2">Fornecedor</th></tr></thead>
+                              <thead className="sticky top-0 bg-muted text-left"><tr><th className="p-2">Código</th><th className="p-2">Descrição</th><th className="p-2">Unidade</th><th className="p-2 text-right">{ata.formatoRelatorioSaldo ? "Qtd. saldo" : "Quantidade"}</th><th className="p-2 text-right">Preço unitário</th><th className="p-2">Fornecedor</th></tr></thead>
                               <tbody>{ata.itens.map((item, i) => <tr key={item.codigo_item + "-" + i} className="border-t"><td className="p-2">{item.codigo_item || "—"}</td><td className="p-2">{item.descricao}</td><td className="p-2">{item.unidade}</td><td className="p-2 text-right">{item.quantidade.toLocaleString("pt-BR")}</td><td className="p-2 text-right">{brl(item.preco_unitario)}</td><td className="p-2">{item.fornecedor || "—"}</td></tr>)}</tbody>
                             </table>
-                            <div className="mt-2 text-right text-xs font-semibold">Total dos itens: {brl(ata.itens.reduce((s, item) => s + item.quantidade * item.preco_unitario, 0))}</div>
+                            <div className="mt-2 text-right text-xs font-semibold">{ata.formatoRelatorioSaldo ? "Valor total do saldo no relatório" : "Total dos itens"}: {brl(ata.itens.reduce((s, item) => s + item.quantidade * item.preco_unitario, 0))}</div>
                           </div>
                         ) : (
                           <p className="text-xs text-muted-foreground">Nenhum item foi identificado. Este PDF não pode ser importado como ata completa.</p>
