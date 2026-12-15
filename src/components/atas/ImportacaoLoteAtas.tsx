@@ -201,6 +201,7 @@ export function ImportacaoLoteAtas() {
           numero: dados.numero ?? "",
           processo: dados.processo ?? "",
           objeto: dados.objeto ?? (formatoRelatorioSaldo ? objetoSugeridoPeloArquivo(arquivo.name) : ""),
+          ...(formatoRelatorioSaldo ? { setor_id: "", classificacao_id: "" } : {}),
           data_homologacao: dados.data_homologacao ?? "",
           data_vencimento: dados.data_vencimento ?? "",
           pregao: dados.pregao ?? "",
@@ -467,7 +468,7 @@ export function ImportacaoLoteAtas() {
                         <div className="space-y-1"><Label>Nº da Ata *</Label><Input value={ata.numero} disabled={ata.status === "sucesso" || salvandoLote} onChange={(e) => atualizar(ata.id, { numero: e.target.value })} /></div>
                         <div className="space-y-1"><Label>Nº do processo</Label><Input value={ata.processo} disabled={ata.status === "sucesso" || salvandoLote} onChange={(e) => atualizar(ata.id, { processo: e.target.value })} /></div>
                         <div className="space-y-1"><Label>Nº do Pregão / Sequência</Label><Input value={ata.pregao} disabled={ata.status === "sucesso" || salvandoLote} onChange={(e) => atualizar(ata.id, { pregao: e.target.value })} /></div>
-                        <div className="space-y-1 sm:col-span-2 lg:col-span-3"><Label>Objeto *</Label><Input value={ata.objeto} disabled={ata.status === "sucesso" || salvandoLote} onChange={(e) => atualizar(ata.id, { objeto: e.target.value })} /></div>
+                        <div className="space-y-1 sm:col-span-2 lg:col-span-3"><Label>{ata.formatoRelatorioSaldo ? "Objeto (sugestão pelo nome do PDF — revise) *" : "Objeto *"}</Label><Input value={ata.objeto} disabled={ata.status === "sucesso" || salvandoLote} onChange={(e) => atualizar(ata.id, { objeto: e.target.value })} placeholder={ata.formatoRelatorioSaldo ? "Informe o objeto oficial da ata, se disponível" : ""} /></div>
                         <div className="space-y-1"><Label>Data da Licitação / Homologação</Label><Input type="date" value={ata.data_homologacao} disabled={ata.status === "sucesso" || salvandoLote} onChange={(e) => atualizar(ata.id, { data_homologacao: e.target.value })} /></div>
                         <div className="space-y-1"><Label>Data Fim / Vencimento *</Label><Input type="date" value={ata.data_vencimento} disabled={ata.status === "sucesso" || salvandoLote} onChange={(e) => atualizar(ata.id, { data_vencimento: e.target.value })} /></div>
                         <div className="space-y-1"><Label>Setor *</Label>
