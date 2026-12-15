@@ -361,12 +361,15 @@ export function Painel({ nome, userId }: { nome?: string | null; userId: string 
   const totaisQ = useQuery({
     queryKey: ["totais"],
     queryFn: async () => {
-      const { data, error } = await supabase.from("ata_itens").select("ata_id, preco_total, fornecedor");
+      const { data, error } = await supabase.from("ata_itens").select("ata_id, preco_total, fornecedor, quantidade, saldo_disponivel, preco_unitario");
       if (error) throw error;
       const m: Record<string, number> = {};
       const f: Record<string, string[]> = {};
       data.forEach((i) => {
-        m[i.ata_id] = (m[i.ata_id] ?? 0) + Number(i.preco_total ?? 0);
+        const valorCalculado = Number(i.quantidade) === 0 && i.saldo_disponivel !== null
+          ? Number(i.saldo_disponivel ?? 0) * Number(i.preco_unitario ?? 0)
+          : Number(i.preco_total ?? 0);
+        m[i.ata_id] = (m[i.ata_id] ?? 0) + valorCalculado;
         if (i.fornecedor && !(f[i.ata_id] ??= []).includes(i.fornecedor)) f[i.ata_id]!.push(i.fornecedor);
       });
       return { m, f };
@@ -1151,7 +1154,10 @@ export function Painel({ nome, userId }: { nome?: string | null; userId: string 
                           {a.situacao_cadastro}
                         </span>
                       </td>
-                      <td data-label="Valor total" className="px-4 py-3 text-right tabular-nums">{brl(totaisQ.data?.m?.[a.id] ?? 0)}</td>
+                      <td data-label="Valor total" title={a.observacoes?.includes("[RELATORIO_SALDO_JL_SOFT]") ? "Valor calculado pelo saldo disponível no relatório JL Soft; não representa o valor originalmente contratado." : undefined} className="px-4 py-3 text-right tabular-nums">
+                        {brl(totaisQ.data?.m?.[a.id] ?? 0)}
+                        {a.observacoes?.includes("[RELATORIO_SALDO_JL_SOFT]") && <div className="text-[10px] text-muted-foreground">Saldo do relatório</div>}
+                      </td>
                       <td data-label="Situação do vencimento" className="px-4 py-3">{a.situacao_cadastro === "Vigentes" ? <StatusBadge ata={a} /> : "—"}</td>
                       <td data-label="Fase do processo" className="px-4 py-3">{a.fase_processo ?? "—"}{a.observacoes && <div className="max-w-56 truncate text-xs text-muted-foreground" title={a.observacoes}>{a.observacoes}</div>}</td>
                       {integracaoBllAtiva && filtroSituacao !== "Vigentes" && (
@@ -1521,7 +1527,12 @@ function DetalheAta({ ata, classe, onVoltar, onEditar, onExcluir }: { ata: Ata; 
     },
   });
   const itens = itensQ.data ?? [];
-  const total = itens.reduce((s, i) => s + Number(i.preco_total ?? 0), 0);
+  const importadaDeRelatorioSaldo = Boolean(ata.observacoes?.includes("[RELATORIO_SALDO_JL_SOFT]"));
+  const total = itens.reduce((s, i) => s + (
+    importadaDeRelatorioSaldo && i.saldo_disponivel !== null
+      ? Number(i.saldo_disponivel ?? 0) * Number(i.preco_unitario ?? 0)
+      : Number(i.preco_total ?? 0)
+  ), 0);
   // A contagem considera somente fornecedores dos itens vinculados a esta Ata.
   // O campo legado ata.fornecedor não é mais utilizado no cálculo.
   const fornecedoresContados = new Set(
@@ -1629,7 +1640,7 @@ function DetalheAta({ ata, classe, onVoltar, onEditar, onExcluir }: { ata: Ata; 
                 </td>
                 <td data-label="Fornecedor" className="px-4 py-2.5 text-muted-foreground">{i.fornecedor ?? "—"}</td>
                 <td data-label="Unidade" className="px-4 py-2.5">{i.unidade}</td>
-                <td data-label="Qtd. contratada" className="px-4 py-2.5 text-right tabular-nums">{Number(i.quantidade).toLocaleString("pt-BR")}</td>
+                <td data-label="Qtd. contratada" className="px-4 py-2.5 text-right tabular-nums">{importadaDeRelatorioSaldo ? "Não consta no relatório" : Number(i.quantidade).toLocaleString("pt-BR")}</td>
                 <td data-label="Saldo disponível" className="px-4 py-2.5 text-right tabular-nums">
                   {i.saldo_disponivel === null ? "Não atualizado" : (
                     <>
@@ -1639,12 +1650,12 @@ function DetalheAta({ ata, classe, onVoltar, onEditar, onExcluir }: { ata: Ata; 
                   )}
                 </td>
                 <td data-label="Preço unitário" className="px-4 py-2.5 text-right tabular-nums">{brl(Number(i.preco_unitario))}</td>
-                <td data-label="Preço total" className="px-4 py-2.5 text-right font-medium tabular-nums">{brl(Number(i.preco_total))}</td>
+                <td data-label="Preço total" className="px-4 py-2.5 text-right font-medium tabular-nums">{brl(importadaDeRelatorioSaldo && i.saldo_disponivel !== null ? Number(i.saldo_disponivel ?? 0) * Number(i.preco_unitario ?? 0) : Number(i.preco_total))}</td>
                 <td data-label="Ações" className="px-2"><Button variant="ghost" size="icon" aria-label="Remover item" onClick={() => removerItem(i)}><Trash2 className="h-4 w-4" /></Button></td>
               </tr>
             ))}
             <tr className="app-table-total border-t bg-muted/50">
-              <td colSpan={9} className="px-4 py-3 text-right font-semibold">Valor total da ata</td>
+              <td colSpan={9} className="px-4 py-3 text-right font-semibold">{importadaDeRelatorioSaldo ? "Valor total do saldo informado no relatório" : "Valor total da ata"}</td>
               <td className="px-4 py-3 text-right font-semibold tabular-nums">{brl(total)}</td>
               <td />
             </tr>
