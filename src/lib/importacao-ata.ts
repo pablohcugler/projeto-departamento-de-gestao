@@ -395,7 +395,7 @@ export function extrairItensDocumentoAtaTexto(texto: string, fornecedorPadrao = 
   let fornecedorAtual = fornecedorPadrao;
 
   const padraoComCodigoProduto = new RegExp(
-    "^\\s*(\\d{1,5}(?:[./-]\\d{1,4})?)\\s+(\\d{2}\\.\\d{5})\\s+(.+?)\\s+(" +
+    "^\\s*(\\d{1,5}(?:[./-]\\d{1,4})?)\\s+(\\d{2}\\.\\d{5}(?:-\\d{1,2})?)\\s+(.+?)\\s+(" +
       UNIDADE_ATA_RE +
       ")\\s+([\\d.]+,\\d{1,4}|\\d+(?:[.,]\\d+)?)\\s+(?:R\\$\\s*)?([\\d.]+,\\d{2,4}|\\d+(?:[.,]\\d{2,4})?)(?:\\s+(?:R\\$\\s*)?([\\d.]+,\\d{2}|\\d+(?:[.,]\\d{2})?))?\\s*$",
     "i",
