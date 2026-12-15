@@ -123,7 +123,7 @@ export function extrairItensAtaTexto(texto: string): ItemImportado[] {
   let fornecedor = "";
 
   const fornecedorRe = /Fornecedor:\s*\d+\s*-\s*(.+)$/i;
-  const itemRe = /^\s*(\d{4})\s+(\d{2}\.\d{5})\s+(.*?)\s+([\p{L}]{1,5})\s+([\d.]+,\d{2,4})\s+([\d.]+,\d{2,4})\s+([\d.]+,\d{2})\s*$/u;
+  const itemRe = /^\s*(\d{4})\s+(\d{2}\.\d{5}(?:-\d{1,2})?)\s+(.*?)\s+([\p{L}\d²³]{1,8})\s+([\d.]+,\d{2,4})\s+([\d.]+,\d{2,4})\s+([\d.]+,\d{2})\s*$/u;
 
   for (const linha of linhas) {
     const nomeFornecedor = linha.match(fornecedorRe);
