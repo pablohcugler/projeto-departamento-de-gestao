@@ -1154,9 +1154,9 @@ export function Painel({ nome, userId }: { nome?: string | null; userId: string 
                           {a.situacao_cadastro}
                         </span>
                       </td>
-                      <td data-label="Valor total" title={a.observacoes?.includes("[RELATORIO_SALDO_JL_SOFT]") ? "Valor calculado pelo saldo disponível no relatório JL Soft; não representa o valor originalmente contratado." : undefined} className="px-4 py-3 text-right tabular-nums">
+                      <td data-label="Valor total" title={a.observacoes?.startsWith("Relatório de saldo JL Soft") ? "Valor calculado pelo saldo disponível no relatório JL Soft; não representa o valor originalmente contratado." : undefined} className="px-4 py-3 text-right tabular-nums">
                         {brl(totaisQ.data?.m?.[a.id] ?? 0)}
-                        {a.observacoes?.includes("[RELATORIO_SALDO_JL_SOFT]") && <div className="text-[10px] text-muted-foreground">Saldo do relatório</div>}
+                        {a.observacoes?.startsWith("Relatório de saldo JL Soft") && <div className="text-[10px] text-muted-foreground">Saldo do relatório</div>}
                       </td>
                       <td data-label="Situação do vencimento" className="px-4 py-3">{a.situacao_cadastro === "Vigentes" ? <StatusBadge ata={a} /> : "—"}</td>
                       <td data-label="Fase do processo" className="px-4 py-3">{a.fase_processo ?? "—"}{a.observacoes && <div className="max-w-56 truncate text-xs text-muted-foreground" title={a.observacoes}>{a.observacoes}</div>}</td>
@@ -1527,7 +1527,7 @@ function DetalheAta({ ata, classe, onVoltar, onEditar, onExcluir }: { ata: Ata; 
     },
   });
   const itens = itensQ.data ?? [];
-  const importadaDeRelatorioSaldo = Boolean(ata.observacoes?.includes("[RELATORIO_SALDO_JL_SOFT]"));
+  const importadaDeRelatorioSaldo = Boolean(ata.observacoes?.startsWith("Relatório de saldo JL Soft"));
   const total = itens.reduce((s, i) => s + (
     importadaDeRelatorioSaldo && i.saldo_disponivel !== null
       ? Number(i.saldo_disponivel ?? 0) * Number(i.preco_unitario ?? 0)
