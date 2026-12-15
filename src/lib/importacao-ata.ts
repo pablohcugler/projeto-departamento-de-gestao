@@ -291,7 +291,14 @@ export function extrairDadosAtaTexto(texto: string): DadosAtaExtraidos {
     const indice = linhas.findIndex((linha) => rotulo.test(linha));
     if (indice < 0) return undefined;
     const padraoData = /(\d{1,2}[-/.]\d{1,2}[-/.]\d{4}|\d{1,2}\s+de\s+[\p{L}]+\s+de\s+\d{4})/iu;
-    return linhas[indice]?.match(padraoData)?.[1] ?? linhas[indice + 1]?.match(padraoData)?.[1];
+    const linha = linhas[indice] ?? "";
+    const rotuloEncontrado = linha.match(rotulo);
+    const trechoAposRotulo = rotuloEncontrado?.index === undefined
+      ? ""
+      : linha.slice(rotuloEncontrado.index + rotuloEncontrado[0].length);
+    // Quando Data da Licitação e Data Fim aparecem na mesma linha, procura
+    // a primeira data depois do rótulo, e não a primeira data da linha inteira.
+    return trechoAposRotulo.match(padraoData)?.[1] ?? linhas[indice + 1]?.match(padraoData)?.[1];
   };
   const dataLicitacaoTexto =
     lerDataAoLadoOuNaLinhaSeguinte(/\bData\s+da\s+Licita[cç][aã]o\b/i) ??
