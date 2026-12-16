@@ -362,7 +362,7 @@ export function ImportacaoLoteAtas() {
   }
 
   async function salvarLote() {
-    const candidatos = rascunhos.filter((ata) => !ata.erro && ata.status !== "sucesso");
+    const candidatos = rascunhos.filter((ata) => !ata.erro && ata.status !== "sucesso" && ata.status !== "ignorada");
     const validos = candidatos.filter((ata) => validarRascunho(ata).length === 0);
     if (!validos.length) {
       toast.error("Não há atas completas para importar. Confira os campos obrigatórios e os itens de cada PDF.");
