@@ -16,7 +16,6 @@ import { toast } from "sonner";
 import { AlertCircle, CheckCircle2, FileUp, Loader2, Plus, Trash2, Upload } from "lucide-react";
 import { brl } from "@/lib/vencimento";
 
-type Setor = Tables<"setores">;
 type Classe = Tables<"classificacoes">;
 type StatusLinha = "analisando" | "pronta" | "salvando" | "sucesso" | "erro";
 
@@ -29,7 +28,6 @@ type RascunhoAta = {
   data_homologacao: string;
   data_vencimento: string;
   pregao: string;
-  setor_id: string;
   classificacao_id: string;
   memorando_1doc: string;
   processo_1doc: string;
@@ -92,8 +90,6 @@ function validarRascunho(ata: RascunhoAta): string[] {
   if (!ata.numero.trim()) faltas.push("número da ata");
   if (!ata.objeto.trim()) faltas.push("objeto");
   if (!ata.data_vencimento) faltas.push("Data Fim/vencimento");
-  if (!ata.classificacao_id) faltas.push("classificação");
-  if (!ata.setor_id) faltas.push("setor");
   if (!ata.formatoRelatorioSaldo && !ata.memorando_1doc.trim()) faltas.push("Memorando 1Doc");
   if (!ata.formatoRelatorioSaldo && !ata.processo_1doc.trim()) faltas.push("Processo Administrativo 1Doc");
   if (ata.formatoRelatorioSaldo && !ata.dataRelatorio) faltas.push("data de emissão do relatório");
@@ -119,23 +115,30 @@ export function ImportacaoLoteAtas() {
   const [salvandoLote, setSalvandoLote] = useState(false);
   const [novaClassePorAta, setNovaClassePorAta] = useState<Record<string, string>>({});
 
-  const setoresQ = useQuery({
-    queryKey: ["setores-importacao-lote"],
+  const setorAtualQ = useQuery({
+    queryKey: ["setor-importacao-lote"],
     queryFn: async () => {
-      const { data, error } = await supabase.from("setores").select("*").eq("ativo", true).order("nome");
+      const { data, error } = await supabase.rpc("current_user_setor_id");
       if (error) throw error;
+      if (!data) throw new Error("Seu usuário não possui um setor vinculado.");
       return data;
     },
     enabled: aberto,
+    staleTime: 60_000,
   });
   const classesQ = useQuery({
-    queryKey: ["classificacoes-importacao-lote"],
+    queryKey: ["classificacoes-importacao-lote", setorAtualQ.data],
     queryFn: async () => {
-      const { data, error } = await supabase.from("classificacoes").select("*").order("nome");
+      if (!setorAtualQ.data) return [];
+      const { data, error } = await supabase
+        .from("classificacoes")
+        .select("*")
+        .eq("setor_id", setorAtualQ.data)
+        .order("nome");
       if (error) throw error;
       return data;
     },
-    enabled: aberto,
+    enabled: aberto && !!setorAtualQ.data,
   });
 
   const limiteAnexosQ = useQuery({
@@ -180,10 +183,9 @@ export function ImportacaoLoteAtas() {
     setAnalisando(true);
     for (const arquivo of aceitos) {
       const id = crypto.randomUUID();
-      const setorInicial = setoresQ.data?.[0]?.id ?? "";
       const base: RascunhoAta = {
         id, arquivo, numero: "", processo: "", objeto: "", data_homologacao: "", data_vencimento: "",
-        pregao: "", setor_id: setorInicial, classificacao_id: "", memorando_1doc: "", processo_1doc: "",
+        pregao: "", classificacao_id: "", memorando_1doc: "", processo_1doc: "",
         itens: [], camposEncontrados: [], formatoRelatorioSaldo: false, dataRelatorio: "", dataInicioVigencia: "", status: "analisando",
       };
       setRascunhos((atuais) => [...atuais, base]);
@@ -201,7 +203,7 @@ export function ImportacaoLoteAtas() {
           numero: dados.numero ?? "",
           processo: dados.processo ?? "",
           objeto: dados.objeto ?? (formatoRelatorioSaldo ? objetoSugeridoPeloArquivo(arquivo.name) : ""),
-          ...(formatoRelatorioSaldo ? { setor_id: "", classificacao_id: "" } : {}),
+          ...(formatoRelatorioSaldo ? { classificacao_id: "" } : {}),
           data_homologacao: dados.data_homologacao ?? "",
           data_vencimento: dados.data_vencimento ?? "",
           pregao: dados.pregao ?? "",
@@ -235,8 +237,8 @@ export function ImportacaoLoteAtas() {
 
   async function adicionarClassificacao(ata: RascunhoAta) {
     const nome = (novaClassePorAta[ata.id] ?? "").trim();
-    if (!nome || !ata.setor_id) {
-      toast.error("Informe o nome da classificação e selecione o setor.");
+    if (!nome || !setorAtualQ.data) {
+      toast.error("Informe o nome da classificação e aguarde a identificação do seu setor.");
       return;
     }
     const { data: authData, error: authError } = await supabase.auth.getUser();
@@ -246,7 +248,7 @@ export function ImportacaoLoteAtas() {
     }
     const { data, error } = await supabase.from("classificacoes").insert({
       nome,
-      setor_id: ata.setor_id,
+      setor_id: setorAtualQ.data,
       user_id: authData.user.id,
     }).select("id").single();
     if (error || !data) {
@@ -256,7 +258,7 @@ export function ImportacaoLoteAtas() {
     await classesQ.refetch();
     atualizar(ata.id, { classificacao_id: data.id });
     setNovaClassePorAta((atuais) => ({ ...atuais, [ata.id]: "" }));
-    toast.success("Classificação criada para o setor selecionado.");
+    toast.success("Classificação criada para o setor do seu perfil.");
   }
 
   async function salvarUm(ata: RascunhoAta) {
@@ -265,13 +267,16 @@ export function ImportacaoLoteAtas() {
     const { data: authData, error: authError } = await supabase.auth.getUser();
     if (authError || !authData.user) throw new Error("Sua sessão expirou. Entre novamente.");
 
+    const setorId = setorAtualQ.data;
+    if (!setorId) throw new Error("Não foi possível identificar o setor vinculado ao seu usuário. Confira seu perfil ou tente novamente.");
+
     const { data: duplicada, error: duplicadaError } = await supabase
-      .from("atas").select("id").eq("numero", ata.numero.trim()).eq("setor_id", ata.setor_id).limit(1).maybeSingle();
+      .from("atas").select("id").eq("numero", ata.numero.trim()).eq("setor_id", setorId).limit(1).maybeSingle();
     if (duplicadaError) throw new Error("Não foi possível conferir duplicidade: " + duplicadaError.message);
     if (duplicada) throw new Error("Já existe uma ata com o número " + ata.numero + " neste setor.");
     if (ata.processo.trim()) {
       const { data: processoDuplicado, error: processoDuplicadoError } = await supabase
-        .from("atas").select("id, numero").eq("setor_id", ata.setor_id)
+        .from("atas").select("id, numero").eq("setor_id", setorId)
         .eq("processo", ata.processo.trim()).limit(1).maybeSingle();
       if (processoDuplicadoError) throw new Error("Não foi possível conferir duplicidade pelo processo: " + processoDuplicadoError.message);
       if (processoDuplicado) throw new Error("Já existe uma ata vinculada ao processo " + ata.processo + " neste setor (Ata " + (processoDuplicado.numero ?? "sem número") + "). Confira se ela já foi importada.");
@@ -280,7 +285,7 @@ export function ImportacaoLoteAtas() {
     const fornecedores = [...new Set(ata.itens.map((item) => item.fornecedor.trim()).filter(Boolean))];
     const { data: criada, error: criarError } = await supabase.from("atas").insert({
       user_id: authData.user.id,
-      setor_id: ata.setor_id,
+      setor_id: setorId,
       numero: ata.numero.trim(),
       processo: ata.processo.trim() || null,
       objeto: ata.objeto.trim(),
@@ -300,7 +305,7 @@ export function ImportacaoLoteAtas() {
       processo_1doc: ata.processo_1doc.trim() || null,
       fase_processo: null,
       numero_edital_bll: null,
-      classificacao_id: ata.classificacao_id,
+      classificacao_id: ata.classificacao_id || null,
       situacao_cadastro: "Vigentes",
       fornecedor: fornecedores.join(", ") || null,
     }).select("id").single();
@@ -390,7 +395,6 @@ export function ImportacaoLoteAtas() {
     setRascunhos([]);
   }
 
-  const setores = setoresQ.data ?? [];
   const classes = classesQ.data ?? [];
 
   return (
@@ -409,14 +413,15 @@ export function ImportacaoLoteAtas() {
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <div className="font-medium">Selecionar arquivos PDF</div>
-                <p className="text-xs text-muted-foreground">Até 20 arquivos por lote; limite atual de {limiteAnexosMB} MB por PDF. Para relatórios de saldo JL Soft, o objeto precisa ser revisado e setor/classificação definidos; campos 1Doc podem ficar em branco quando não constarem no PDF.</p>
+                <p className="text-xs text-muted-foreground">Até 20 arquivos por lote; limite atual de {limiteAnexosMB} MB por PDF. Para relatórios de saldo JL Soft, revise o objeto. O setor será vinculado automaticamente ao setor do seu perfil e a classificação é opcional; os campos 1Doc podem ficar em branco quando não constarem no PDF.</p>
               </div>
               <input ref={inputRef} type="file" accept="application/pdf,.pdf" multiple className="hidden" disabled={analisando || salvandoLote} onChange={(e) => void analisarArquivos(e.target.files)} />
               <Button type="button" variant="outline" disabled={analisando || salvandoLote || rascunhos.length >= 20 || limiteAnexosQ.isLoading} onClick={() => inputRef.current?.click()}>
                 {analisando ? <><Loader2 className="h-4 w-4 animate-spin" /> Analisando PDFs...</> : <><Plus className="h-4 w-4" /> Adicionar PDFs</>}
               </Button>
             </div>
-            {setoresQ.isLoading && <p className="mt-3 text-xs text-muted-foreground">Carregando setores...</p>}
+            {setorAtualQ.isLoading && <p className="mt-3 text-xs text-muted-foreground">Identificando o setor vinculado ao seu perfil...</p>}
+            {setorAtualQ.isError && <p className="mt-3 text-xs text-destructive">Não foi possível identificar o setor do seu perfil. A importação ficará bloqueada até a regularização do cadastro.</p>}
             {classesQ.isError && <p className="mt-3 text-xs text-destructive">Não foi possível carregar as classificações.</p>}
           </div>
 
@@ -434,7 +439,7 @@ export function ImportacaoLoteAtas() {
               <div className="max-h-[55vh] space-y-3 overflow-y-auto pr-1">
                 {rascunhos.map((ata, index) => {
                   const faltas = validarRascunho(ata);
-                  const classesDoSetor = classes.filter((classe) => classe.setor_id === ata.setor_id);
+                  const classesDoSetor = classes;
                   return (
                     <div key={ata.id} className="space-y-3 rounded-xl border p-4">
                       <div className="flex flex-wrap items-start justify-between gap-2">
@@ -471,18 +476,12 @@ export function ImportacaoLoteAtas() {
                         <div className="space-y-1 sm:col-span-2 lg:col-span-3"><Label>{ata.formatoRelatorioSaldo ? "Objeto (sugestão pelo nome do PDF — revise) *" : "Objeto *"}</Label><Input value={ata.objeto} disabled={ata.status === "sucesso" || salvandoLote} onChange={(e) => atualizar(ata.id, { objeto: e.target.value })} placeholder={ata.formatoRelatorioSaldo ? "Informe o objeto oficial da ata, se disponível" : ""} /></div>
                         <div className="space-y-1"><Label>Data da Licitação / Homologação</Label><Input type="date" value={ata.data_homologacao} disabled={ata.status === "sucesso" || salvandoLote} onChange={(e) => atualizar(ata.id, { data_homologacao: e.target.value })} /></div>
                         <div className="space-y-1"><Label>Data Fim / Vencimento *</Label><Input type="date" value={ata.data_vencimento} disabled={ata.status === "sucesso" || salvandoLote} onChange={(e) => atualizar(ata.id, { data_vencimento: e.target.value })} /></div>
-                        <div className="space-y-1"><Label>Setor *</Label>
-                          <select className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm" value={ata.setor_id} disabled={ata.status === "sucesso" || salvandoLote} onChange={(e) => atualizar(ata.id, { setor_id: e.target.value, classificacao_id: "" })}>
-                            <option value="">Selecione...</option>
-                            {setores.map((setor: Setor) => <option key={setor.id} value={setor.id}>{setor.nome}</option>)}
-                          </select>
-                        </div>
-                        <div className="space-y-1"><Label>Classificação *</Label>
+                        <div className="space-y-1"><Label>Classificação</Label>
                           <select className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm" value={ata.classificacao_id} disabled={ata.status === "sucesso" || salvandoLote} onChange={(e) => atualizar(ata.id, { classificacao_id: e.target.value })}>
-                            <option value="">Selecione...</option>
+                            <option value="">Sem classificação</option>
                             {classesDoSetor.map((classe: Classe) => <option key={classe.id} value={classe.id}>{classe.nome}</option>)}
                           </select>
-                          {classesDoSetor.length === 0 && ata.setor_id && ata.status !== "sucesso" && (
+                          {classesDoSetor.length === 0 && setorAtualQ.data && ata.status !== "sucesso" && (
                             <div className="flex gap-2 pt-1">
                               <Input
                                 value={novaClassePorAta[ata.id] ?? ""}
@@ -494,8 +493,8 @@ export function ImportacaoLoteAtas() {
                             </div>
                           )}
                         </div>
-                        <div className="space-y-1"><Label>Memorando (1Doc) {ata.formatoRelatorioSaldo ? "(opcional — não consta no relatório)" : "*"}</Label><Input value={ata.memorando_1doc} disabled={ata.status === "sucesso" || salvandoLote} onChange={(e) => atualizar(ata.id, { memorando_1doc: e.target.value })} placeholder={ata.formatoRelatorioSaldo ? "Não informado no PDF; pode preencher se souber" : "Número do memorando"} /></div>
-                        <div className="space-y-1"><Label>Processo Administrativo (1Doc) {ata.formatoRelatorioSaldo ? "(opcional — não consta no relatório)" : "*"}</Label><Input value={ata.processo_1doc} disabled={ata.status === "sucesso" || salvandoLote} onChange={(e) => atualizar(ata.id, { processo_1doc: e.target.value })} placeholder={ata.formatoRelatorioSaldo ? "Não informado no PDF; pode preencher se souber" : "Número do processo"} /></div>
+                        <div className="space-y-1"><Label>Memorando (1Doc) {ata.formatoRelatorioSaldo ? "" : "*"}</Label><Input value={ata.memorando_1doc} disabled={ata.status === "sucesso" || salvandoLote} onChange={(e) => atualizar(ata.id, { memorando_1doc: e.target.value })} placeholder={ata.formatoRelatorioSaldo ? "Não informado no PDF; pode preencher se souber" : "Número do memorando"} /></div>
+                        <div className="space-y-1"><Label>Processo Administrativo (1Doc) {ata.formatoRelatorioSaldo ? "" : "*"}</Label><Input value={ata.processo_1doc} disabled={ata.status === "sucesso" || salvandoLote} onChange={(e) => atualizar(ata.id, { processo_1doc: e.target.value })} placeholder={ata.formatoRelatorioSaldo ? "Não informado no PDF; pode preencher se souber" : "Número do processo"} /></div>
                       </div>
 
                       <div className="rounded-lg border bg-muted/20 p-3">
@@ -531,7 +530,7 @@ export function ImportacaoLoteAtas() {
               <Button variant="outline" onClick={fechar} disabled={analisando || salvandoLote}>Fechar</Button>
               {rascunhos.length > 0 && <Button variant="ghost" onClick={() => setRascunhos([])} disabled={analisando || salvandoLote}>Limpar lote</Button>}
             </div>
-            <Button onClick={() => void salvarLote()} disabled={!prontas.length || analisando || salvandoLote}>
+            <Button onClick={() => void salvarLote()} disabled={!prontas.length || analisando || salvandoLote || setorAtualQ.isLoading || setorAtualQ.isError || !setorAtualQ.data}>
               {salvandoLote ? <><Loader2 className="h-4 w-4 animate-spin" /> Importando...</> : <><Upload className="h-4 w-4" /> Importar {prontas.length} ata(s) válidas</>}
             </Button>
           </DialogFooter>
