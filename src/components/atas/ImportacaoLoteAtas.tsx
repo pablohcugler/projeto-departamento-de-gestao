@@ -101,7 +101,6 @@ function validarRascunho(ata: RascunhoAta): string[] {
   if (!ata.data_vencimento) faltas.push("Data Fim/vencimento");
   if (!ata.formatoRelatorioSaldo && !ata.memorando_1doc.trim()) faltas.push("Memorando 1Doc");
   if (!ata.formatoRelatorioSaldo && !ata.processo_1doc.trim()) faltas.push("Processo Administrativo 1Doc");
-  if (ata.formatoRelatorioSaldo && !ata.dataRelatorio) faltas.push("data de emissão do relatório");
   if (ata.itens.length === 0) faltas.push("itens identificados no PDF");
   if (ata.itens.some((item) =>
     !item.descricao.trim() ||
