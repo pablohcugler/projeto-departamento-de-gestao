@@ -356,7 +356,6 @@ export function extrairDadosAtaTexto(texto: string): DadosAtaExtraidos {
     ...(data_vencimento ? { data_vencimento } : {}),
     ...(pregao ? { pregao } : {}),
     ...(relatorioSaldo ? { formato_relatorio_saldo: true } : {}),
-    ...(dataRelatorio ? { data_relatorio: dataRelatorio } : {}),
     ...(data_inicio_vigencia ? { data_inicio_vigencia } : {}),
   };
 }
