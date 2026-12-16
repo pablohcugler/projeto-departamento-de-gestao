@@ -84,6 +84,15 @@ function dataPorExtensoBR(valor: string): string {
   return valor ? valor.split("-").reverse().join("/") : "data não identificada";
 }
 
+function ataEstaVencida(data: string): boolean {
+  if (!data) return false;
+  const vencimento = new Date(data + "T00:00:00");
+  if (Number.isNaN(vencimento.getTime())) return false;
+  const hoje = new Date();
+  hoje.setHours(0, 0, 0, 0);
+  return vencimento < hoje;
+}
+
 function validarRascunho(ata: RascunhoAta): string[] {
   const faltas: string[] = [];
   if (ata.erro) faltas.push("PDF não analisado");
@@ -485,7 +494,7 @@ export function ImportacaoLoteAtas() {
                         <div className="space-y-1"><Label>Nº do Pregão / Sequência</Label><Input value={ata.pregao} disabled={ata.status === "sucesso" || salvandoLote} onChange={(e) => atualizar(ata.id, { pregao: e.target.value })} /></div>
                         <div className="space-y-1 sm:col-span-2 lg:col-span-3"><Label>{ata.formatoRelatorioSaldo ? "Objeto (sugestão pelo nome do PDF — revise) *" : "Objeto *"}</Label><Input value={ata.objeto} disabled={ata.status === "sucesso" || salvandoLote} onChange={(e) => atualizar(ata.id, { objeto: e.target.value })} placeholder={ata.formatoRelatorioSaldo ? "Informe o objeto oficial da ata, se disponível" : ""} /></div>
                         <div className="space-y-1"><Label>Data da Licitação / Homologação</Label><Input type="date" value={ata.data_homologacao} disabled={ata.status === "sucesso" || salvandoLote} onChange={(e) => atualizar(ata.id, { data_homologacao: e.target.value })} /></div>
-                        <div className="space-y-1"><Label>Data Fim / Vencimento *</Label><Input type="date" value={ata.data_vencimento} disabled={ata.status === "sucesso" || salvandoLote} onChange={(e) => atualizar(ata.id, { data_vencimento: e.target.value })} /></div>
+                        <div className="space-y-1"><Label>Data Fim / Vencimento *</Label><Input type="date" value={ata.data_vencimento} disabled={ata.status === "sucesso" || ata.status === "ignorada" || salvandoLote} onChange={(e) => atualizar(ata.id, { data_vencimento: e.target.value })} />{ataEstaVencida(ata.data_vencimento) && <p className="text-xs text-amber-600">Ata vencida. A importação é permitida; o registro será mantido com a data de vencimento informada.</p>}</div>
                         <div className="space-y-1"><Label>Classificação</Label>
                           <select className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm" value={ata.classificacao_id} disabled={ata.status === "sucesso" || salvandoLote} onChange={(e) => atualizar(ata.id, { classificacao_id: e.target.value })}>
                             <option value="">Sem classificação</option>
