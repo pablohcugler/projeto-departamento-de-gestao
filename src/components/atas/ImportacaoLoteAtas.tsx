@@ -17,7 +17,7 @@ import { AlertCircle, CheckCircle2, FileUp, Loader2, Plus, Trash2, Upload } from
 import { brl } from "@/lib/vencimento";
 
 type Classe = Tables<"classificacoes">;
-type StatusLinha = "analisando" | "pronta" | "salvando" | "sucesso" | "erro";
+type StatusLinha = "analisando" | "pronta" | "salvando" | "sucesso" | "ignorada" | "erro";
 
 type RascunhoAta = {
   id: string;
@@ -151,10 +151,11 @@ export function ImportacaoLoteAtas() {
   const limiteAnexosMB = limiteAnexosQ.data ?? LIMITE_ANEXOS_PADRAO_MB;
 
   const prontas = useMemo(
-    () => rascunhos.filter((ata) => !ata.erro && validarRascunho(ata).length === 0 && ata.status !== "sucesso"),
+    () => rascunhos.filter((ata) => !ata.erro && validarRascunho(ata).length === 0 && ata.status !== "sucesso" && ata.status !== "ignorada"),
     [rascunhos],
   );
   const concluidas = rascunhos.filter((ata) => ata.status === "sucesso").length;
+  const ignoradas = rascunhos.filter((ata) => ata.status === "ignorada").length;
 
   function atualizar(id: string, alteracoes: Partial<RascunhoAta>) {
     setRascunhos((atuais) => atuais.map((ata) => ata.id === id ? { ...ata, ...alteracoes } : ata));
@@ -261,7 +262,7 @@ export function ImportacaoLoteAtas() {
     toast.success("Classificação criada para o setor do seu perfil.");
   }
 
-  async function salvarUm(ata: RascunhoAta) {
+  async function salvarUm(ata: RascunhoAta): Promise<{ status: "importada" } | { status: "ignorada"; motivo: string }> {
     const faltas = validarRascunho(ata);
     if (faltas.length) throw new Error("Preencha: " + faltas.join(", ") + ".");
     const { data: authData, error: authError } = await supabase.auth.getUser();
@@ -273,13 +274,13 @@ export function ImportacaoLoteAtas() {
     const { data: duplicada, error: duplicadaError } = await supabase
       .from("atas").select("id").eq("numero", ata.numero.trim()).eq("setor_id", setorId).limit(1).maybeSingle();
     if (duplicadaError) throw new Error("Não foi possível conferir duplicidade: " + duplicadaError.message);
-    if (duplicada) throw new Error("Já existe uma ata com o número " + ata.numero + " neste setor.");
+    if (duplicada) return { status: "ignorada", motivo: "Já existe uma ata com o número " + ata.numero + " neste setor. Importação desconsiderada." };
     if (ata.processo.trim()) {
       const { data: processoDuplicado, error: processoDuplicadoError } = await supabase
         .from("atas").select("id, numero").eq("setor_id", setorId)
         .eq("processo", ata.processo.trim()).limit(1).maybeSingle();
       if (processoDuplicadoError) throw new Error("Não foi possível conferir duplicidade pelo processo: " + processoDuplicadoError.message);
-      if (processoDuplicado) throw new Error("Já existe uma ata vinculada ao processo " + ata.processo + " neste setor (Ata " + (processoDuplicado.numero ?? "sem número") + "). Confira se ela já foi importada.");
+      if (processoDuplicado) return { status: "ignorada", motivo: "O processo " + ata.processo + " já está vinculado à Ata " + (processoDuplicado.numero ?? "sem número") + " neste setor. Importação desconsiderada." };
     }
 
     const fornecedores = [...new Set(ata.itens.map((item) => item.fornecedor.trim()).filter(Boolean))];
@@ -357,7 +358,7 @@ export function ImportacaoLoteAtas() {
       await limparAtaCriada();
       throw new Error("Falha ao registrar o anexo: " + anexoError.message);
     }
-    return criada.id;
+    return { status: "importada" };
   }
 
   async function salvarLote() {
@@ -369,13 +370,19 @@ export function ImportacaoLoteAtas() {
     }
     setSalvandoLote(true);
     let sucessos = 0;
+    let duplicadasIgnoradas = 0;
     const falhas: string[] = [];
     for (const ata of validos) {
       atualizar(ata.id, { status: "salvando", resultado: undefined });
       try {
-        await salvarUm(ata);
-        atualizar(ata.id, { status: "sucesso", resultado: ata.formatoRelatorioSaldo ? "Ata, itens e saldos do relatório importados." : "Ata e itens importados." });
-        sucessos += 1;
+        const resultado = await salvarUm(ata);
+        if (resultado.status === "ignorada") {
+          atualizar(ata.id, { status: "ignorada", resultado: resultado.motivo });
+          duplicadasIgnoradas += 1;
+        } else {
+          atualizar(ata.id, { status: "sucesso", resultado: ata.formatoRelatorioSaldo ? "Ata, itens e saldos do relatório importados." : "Ata e itens importados." });
+          sucessos += 1;
+        }
       } catch (erro) {
         const mensagem = erro instanceof Error ? erro.message : "Falha inesperada.";
         atualizar(ata.id, { status: "erro", resultado: mensagem });
@@ -385,7 +392,8 @@ export function ImportacaoLoteAtas() {
     setSalvandoLote(false);
     await qc.invalidateQueries({ queryKey: ["atas"] });
     await qc.invalidateQueries({ queryKey: ["totais"] });
-    if (falhas.length) toast.warning(sucessos + " ata(s) importada(s); " + falhas.length + " falha(s). Confira os detalhes no lote.");
+    if (falhas.length) toast.warning(sucessos + " ata(s) importada(s); " + duplicadasIgnoradas + " já existente(s) ignorada(s); " + falhas.length + " falha(s). Confira os detalhes no lote.");
+    else if (duplicadasIgnoradas > 0) toast.info(sucessos + " ata(s) importada(s); " + duplicadasIgnoradas + " já existente(s) desconsiderada(s), sem duplicação.");
     else toast.success(sucessos + " ata(s) importada(s), com itens e PDF anexado.");
   }
 
@@ -432,6 +440,7 @@ export function ImportacaoLoteAtas() {
                   <Badge variant="secondary">{rascunhos.length} PDF(s)</Badge>
                   <Badge variant="outline">{prontas.length} pronto(s) para importar</Badge>
                   <Badge variant="outline">{concluidas} importado(s)</Badge>
+                  {ignoradas > 0 && <Badge variant="secondary">{ignoradas} já existente(s) ignorada(s)</Badge>}
                 </div>
                 <span className="text-xs text-muted-foreground">Cada ata é gravada separadamente; falhas em um PDF não cancelam os demais.</span>
               </div>
@@ -449,6 +458,7 @@ export function ImportacaoLoteAtas() {
                             {ata.status === "analisando" && <Badge variant="outline"><Loader2 className="mr-1 h-3 w-3 animate-spin" /> Analisando</Badge>}
                             {ata.status === "salvando" && <Badge variant="outline"><Loader2 className="mr-1 h-3 w-3 animate-spin" /> Salvando</Badge>}
                             {ata.status === "sucesso" && <Badge><CheckCircle2 className="mr-1 h-3 w-3" /> Importada</Badge>}
+                            {ata.status === "ignorada" && <Badge variant="secondary">Já existente · ignorada</Badge>}
                             {ata.status === "erro" && <Badge variant="destructive"><AlertCircle className="mr-1 h-3 w-3" /> Verificar</Badge>}
                             {ata.status === "pronta" && <Badge variant="secondary">Analisada</Badge>}
                             <span className="text-muted-foreground">{ata.itens.length} item(ns) extraído(s)</span>
@@ -467,7 +477,7 @@ export function ImportacaoLoteAtas() {
                           <p>O objeto foi sugerido pelo nome do PDF. Revise-o antes de importar; setor e classificação também devem ser conferidos.</p>
                         </div>
                       )}
-                      {ata.resultado && <p className={ata.status === "sucesso" ? "rounded-md bg-success/10 p-2 text-xs text-success" : "rounded-md bg-destructive/10 p-2 text-xs text-destructive"}>{ata.resultado}</p>}
+                      {ata.resultado && <p className={ata.status === "sucesso" ? "rounded-md bg-success/10 p-2 text-xs text-success" : ata.status === "ignorada" ? "rounded-md bg-muted p-2 text-xs text-muted-foreground" : "rounded-md bg-destructive/10 p-2 text-xs text-destructive"}>{ata.resultado}</p>}
 
                       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                         <div className="space-y-1"><Label>Nº da Ata *</Label><Input value={ata.numero} disabled={ata.status === "sucesso" || salvandoLote} onChange={(e) => atualizar(ata.id, { numero: e.target.value })} /></div>
