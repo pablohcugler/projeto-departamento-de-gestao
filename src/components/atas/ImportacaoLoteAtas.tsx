@@ -478,6 +478,12 @@ export function ImportacaoLoteAtas() {
                       </div>
 
                       {ata.erro && <p className="rounded-md bg-destructive/10 p-2 text-xs text-destructive">{ata.erro}</p>}
+                      {faltas.length > 0 && !ata.erro && (
+                        <div className="rounded-md border border-amber-300 bg-amber-50 p-2 text-xs text-amber-950 dark:border-amber-800 dark:bg-amber-950/20 dark:text-amber-100">
+                          <p className="font-semibold">Não pode ser importada ainda. Confira:</p>
+                          <p>{faltas.join(" • ")}</p>
+                        </div>
+                      )}
                       {ata.avisoItens && <p className="rounded-md bg-warning/10 p-2 text-xs">{ata.avisoItens}</p>}
                       {ata.formatoRelatorioSaldo && (
                         <div className="space-y-1 rounded-lg border border-amber-300/60 bg-amber-50/70 p-3 text-xs text-amber-950 dark:border-amber-800/70 dark:bg-amber-950/20 dark:text-amber-100">
@@ -550,8 +556,13 @@ export function ImportacaoLoteAtas() {
               {rascunhos.length > 0 && <Button variant="ghost" onClick={() => setRascunhos([])} disabled={analisando || salvandoLote}>Limpar lote</Button>}
             </div>
             <Button onClick={() => void salvarLote()} disabled={!prontas.length || analisando || salvandoLote || setorAtualQ.isLoading || setorAtualQ.isError || !setorAtualQ.data}>
-              {salvandoLote ? <><Loader2 className="h-4 w-4 animate-spin" /> Importando...</> : <><Upload className="h-4 w-4" /> Importar {prontas.length} ata(s) válidas</>}
+                            {salvandoLote ? <><Loader2 className="h-4 w-4 animate-spin" /> Importando...</> : <><Upload className="h-4 w-4" /> Importar {prontas.length} ata(s) válidas</>}
             </Button>
+            {!prontas.length && rascunhos.length > 0 && !analisando && (
+              <p className="w-full text-right text-xs text-muted-foreground">
+                {setorAtualQ.isLoading ? "Aguardando identificação do setor do seu perfil." : setorAtualQ.isError || !setorAtualQ.data ? "Importação bloqueada: não foi possível identificar o setor do seu perfil." : "Nenhuma ata está válida. Confira os avisos exibidos em cada PDF."}
+              </p>
+            )}
           </DialogFooter>
         </DialogContent>
       </Dialog>
