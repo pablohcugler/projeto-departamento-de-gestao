@@ -294,19 +294,22 @@ export function extrairDadosAtaTexto(texto: string): DadosAtaExtraidos {
     return undefined;
   };
   const proximoCampo = [
-    /^Data\s+da\s+Licita[cç][aã]o\s*:/i, /^Data\s+In[ií]cio\s*:/i,
-    /^Data\s+Fim\s*:/i, /^Ata\s*:/i, /^Fornecedor\s*:/i,
+    /Data\s+da\s+Licita[cç][aã]o\s*:?/i, /Data\s+In[ií]cio\s*:?/i,
+    /Data\s+Fim\s*:?/i, /Ata\s*:/i, /Fornecedor\s*:/i,
   ];
 
   const linhaAta = linhas.find((linha) => /\bAta\s*:/i.test(linha));
   const numero = linhaAta?.match(/\bAta\s*:\s*(\d{1,8}\s*[/.-]\s*\d{4})/i)?.[1]?.replace(/\s+/g, "")
     ?? linhas.map((linha) => linha.match(/\bATA\s+DE\s+REGISTRO\s+DE\s+PRE[CÇ]OS\s+N[º°o.]?\s*(\d{1,8}\s*[/.-]\s*\d{4})/i)?.[1]?.replace(/\s+/g, "")).find(Boolean);
 
-  const processoTexto = valorDoCampo(/^Processo\s*\/\s*Ano\s*:?/i, proximoCampo);
-  const sequenciaTexto = valorDoCampo(/^Sequ[eê]ncia\s*:?/i, proximoCampo);
-  const dataLicitacaoTexto = valorDoCampo(/^Data\s+da\s+Licita[cç][aã]o\s*:?/i, proximoCampo);
-  const dataInicioTexto = valorDoCampo(/^Data\s+In[ií]cio\s*:?/i, proximoCampo);
-  const dataFimTexto = valorDoCampo(/^Data\s+Fim\s*:?/i, proximoCampo);
+  // No cabeçalho JL Soft, diversos rótulos podem estar na mesma linha visual
+  // (Modalidade, Sequência, Data Início e Ata). Por isso, os rótulos não podem
+  // exigir início de linha.
+  const processoTexto = valorDoCampo(/Processo\s*\/\s*Ano\s*:?/i, proximoCampo);
+  const sequenciaTexto = valorDoCampo(/Sequ[eê]ncia\s*:?/i, proximoCampo);
+  const dataLicitacaoTexto = valorDoCampo(/Data\s+da\s+Licita[cç][aã]o\s*:?/i, proximoCampo);
+  const dataInicioTexto = valorDoCampo(/Data\s+In[ií]cio\s*:?/i, proximoCampo);
+  const dataFimTexto = valorDoCampo(/Data\s+Fim\s*:?/i, proximoCampo);
 
   const numeroCampo = (valor: string | undefined) => valor?.match(/\b\d{1,8}\s*[/.-]\s*\d{4}\b/)?.[0]?.replace(/\s+/g, "");
   const processo = numeroCampo(processoTexto);
