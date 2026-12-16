@@ -314,7 +314,7 @@ export function extrairDadosAtaTexto(texto: string): DadosAtaExtraidos {
   const numeroCampo = (valor: string | undefined) => valor?.match(/\b\d{1,8}\s*[/.-]\s*\d{4}\b/)?.[0]?.replace(/\s+/g, "");
   const processo = numeroCampo(processoTexto);
   const pregao = numeroCampo(sequenciaTexto);
-  const dataLicitacao = dataDocumentoParaIso(dataLicitacaoTexto);
+  const dataLicitacao = dataDocumentoParaIso(dataLicitacaoTexto) ?? dataDocumentoParaIso(dataInicioTexto);
   // O relatório lista Data Fim e, em alguns layouts, imprime seu valor
   // deslocado para a linha que contém Data Início. Nesse caso, a data final
   // é a última data válida do bloco de vigência, nunca a data de emissão.
