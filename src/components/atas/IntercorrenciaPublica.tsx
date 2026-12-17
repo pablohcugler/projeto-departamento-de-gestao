@@ -57,6 +57,8 @@ export function IntercorrenciaPublica() {
   const [cpf, setCpf] = useState("");
   const [servidorId, setServidorId] = useState("");
   const [nomeServidor, setNomeServidor] = useState("");
+  const [saldoDevedorMinutos, setSaldoDevedorMinutos] = useState(0);
+  const [saldoPositivoMinutos, setSaldoPositivoMinutos] = useState(0);
   const [tipo, setTipo] = useState<Tipo | "">("");
   const [dataReferencia, setDataReferencia] = useState(dataHoje());
   const [horario, setHorario] = useState("");
@@ -125,6 +127,8 @@ export function IntercorrenciaPublica() {
       const resposta = await buscarServidorFn({ data: { cpf, turnstileToken } });
       setServidorId(resposta.servidor_id);
       setNomeServidor(resposta.nome_completo);
+      setSaldoDevedorMinutos(resposta.saldo_devedor_minutos ?? 0);
+      setSaldoPositivoMinutos(resposta.saldo_positivo_minutos ?? 0);
       renovarVerificacao();
     } catch (e) {
       setErro(erroTexto(e));
@@ -138,6 +142,8 @@ export function IntercorrenciaPublica() {
     setCpf("");
     setServidorId("");
     setNomeServidor("");
+    setSaldoDevedorMinutos(0);
+    setSaldoPositivoMinutos(0);
     setTipo("");
     setDataReferencia(dataHoje());
     setHorario("");
@@ -222,6 +228,21 @@ export function IntercorrenciaPublica() {
             <Button className="h-11 w-full" onClick={() => void consultarCpf()} disabled={consultando || !turnstileToken || cpf.replace(/\D/g, "").length !== 11}>{consultando ? "Consultando cadastro..." : "Consultar CPF"}</Button>
           </div> : <div className="mt-6 space-y-5">
             <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4">
+              <div className="font-semibold text-emerald-950">Cadastro localizado</div>
+              <p className="mt-1 text-sm text-emerald-900">Selecione abaixo a ocorrência que deseja informar.</p>
+            </div>
+            <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+              <div className="text-xs font-medium uppercase tracking-wide text-slate-500">Seu banco de horas</div>
+              <div className={saldoDevedorMinutos > 0 ? "mt-1 text-xl font-bold text-rose-700" : saldoPositivoMinutos > 0 ? "mt-1 text-xl font-bold text-emerald-700" : "mt-1 text-xl font-bold text-slate-800"}>
+                {saldoDevedorMinutos > 0
+                  ? "Horas devedoras: " + Math.floor(saldoDevedorMinutos / 60) + "h " + String(saldoDevedorMinutos % 60).padStart(2, "0") + "min"
+                  : saldoPositivoMinutos > 0
+                    ? "Saldo positivo: " + Math.floor(saldoPositivoMinutos / 60) + "h " + String(saldoPositivoMinutos % 60).padStart(2, "0") + "min"
+                    : "Saldo quitado"}
+              </div>
+              <a href="/intercorrencia-publica/extrato" className="mt-3 inline-flex text-sm font-semibold text-blue-700 underline underline-offset-4 hover:text-blue-900">Ver extrato de horas</a>
+            </div>
+
               <div className="font-semibold text-emerald-950">Cadastro localizado</div>
               <p className="mt-1 text-sm text-emerald-900">Selecione abaixo a ocorrência que deseja informar.</p>
             </div>
