@@ -243,10 +243,6 @@ export function IntercorrenciaPublica() {
               <a href="/intercorrencia-publica/extrato" className="mt-3 inline-flex text-sm font-semibold text-blue-700 underline underline-offset-4 hover:text-blue-900">Ver extrato de horas</a>
             </div>
 
-              <div className="font-semibold text-emerald-950">Cadastro localizado</div>
-              <p className="mt-1 text-sm text-emerald-900">Selecione abaixo a ocorrência que deseja informar.</p>
-            </div>
-
             <div className="space-y-1.5">
               <Label>Qual ocorrência deseja informar?</Label>
               <select className="h-11 w-full rounded-md border border-slate-300 bg-white px-3 text-sm text-slate-900" value={tipo} onChange={(e) => { setTipo(e.target.value as Tipo | ""); setErro(""); }}>
