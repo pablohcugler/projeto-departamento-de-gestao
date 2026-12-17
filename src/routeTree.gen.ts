@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as IntercorrenciaPublicaRouteImport } from './routes/intercorrencia-publica'
+import { Route as IntercorrenciaPublicaExtratoRouteImport } from './routes/intercorrencia-publica.extrato'
 import { Route as TvRouteImport } from './routes/tv'
 
 const IndexRoute = IndexRouteImport.update({
@@ -23,6 +24,11 @@ const IntercorrenciaPublicaRoute = IntercorrenciaPublicaRouteImport.update({
   path: '/intercorrencia-publica',
   getParentRoute: () => rootRouteImport,
 } as any)
+const IntercorrenciaPublicaExtratoRoute = IntercorrenciaPublicaExtratoRouteImport.update({
+  id: '/intercorrencia-publica/extrato',
+  path: '/intercorrencia-publica/extrato',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const TvRoute = TvRouteImport.update({
   id: '/tv',
   path: '/tv',
@@ -32,30 +38,34 @@ const TvRoute = TvRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/intercorrencia-publica': typeof IntercorrenciaPublicaRoute
+  '/intercorrencia-publica/extrato': typeof IntercorrenciaPublicaExtratoRoute
   '/tv': typeof TvRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/intercorrencia-publica': typeof IntercorrenciaPublicaRoute
+  '/intercorrencia-publica/extrato': typeof IntercorrenciaPublicaExtratoRoute
   '/tv': typeof TvRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/intercorrencia-publica': typeof IntercorrenciaPublicaRoute
+  '/intercorrencia-publica/extrato': typeof IntercorrenciaPublicaExtratoRoute
   '/tv': typeof TvRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/intercorrencia-publica' | '/tv'
+  fullPaths: '/' | '/intercorrencia-publica' | '/intercorrencia-publica/extrato' | '/tv'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/intercorrencia-publica' | '/tv'
-  id: '__root__' | '/' | '/intercorrencia-publica' | '/tv'
+  to: '/' | '/intercorrencia-publica' | '/intercorrencia-publica/extrato' | '/tv'
+  id: '__root__' | '/' | '/intercorrencia-publica' | '/intercorrencia-publica/extrato' | '/tv'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   IntercorrenciaPublicaRoute: typeof IntercorrenciaPublicaRoute
+  IntercorrenciaPublicaExtratoRoute: typeof IntercorrenciaPublicaExtratoRoute
   TvRoute: typeof TvRoute
 }
 
@@ -75,6 +85,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IntercorrenciaPublicaRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/intercorrencia-publica/extrato': {
+      id: '/intercorrencia-publica/extrato'
+      path: '/intercorrencia-publica/extrato'
+      fullPath: '/intercorrencia-publica/extrato'
+      preLoaderRoute: typeof IntercorrenciaPublicaExtratoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/tv': {
       id: '/tv'
       path: '/tv'
@@ -88,6 +105,7 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   IntercorrenciaPublicaRoute: IntercorrenciaPublicaRoute,
+  IntercorrenciaPublicaExtratoRoute: IntercorrenciaPublicaExtratoRoute,
   TvRoute: TvRoute,
 }
 export const routeTree = rootRouteImport
