@@ -156,8 +156,7 @@ export function RegistroIntercorrenciaRH({ userId, onVoltar }: { userId: string;
     : [];
   const fechamentoAtual = fechamentos.some((f) => f.setor_id === setorAtual?.id && f.encerrada);
   const pendentes = daUnidade.filter((r) => r.status_conferencia === "Pendente de conferência").length;
-  const comunicar = daUnidade.filter((r) => r.status_conferencia === "Não aceito" && !r.servidor_comunicado).length;
-  const podeEncerrar = pendentes === 0 && comunicar === 0;
+  const podeEncerrar = pendentes === 0;
   const porUnidade = useMemo(() => {
     const map = new Map<string, Registro[]>();
     registros.forEach((r) => map.set(r.setor_id, [...(map.get(r.setor_id) ?? []), r]));
@@ -615,8 +614,8 @@ export function RegistroIntercorrenciaRH({ userId, onVoltar }: { userId: string;
     </>}
 
     <div className="space-y-2">
-      {!isRh && ((!podeEncerrar || daUnidade.length === 0) && !fechamentoAtual) && <div className="flex items-start gap-2 rounded-xl border border-amber-200/70 bg-amber-50/60 p-3 text-xs text-amber-950 dark:border-amber-900/70 dark:bg-amber-950/20 dark:text-amber-100"><ShieldAlert className="mt-0.5 h-4 w-4 shrink-0"/> {daUnidade.length === 0 ? "Não há registros nesta competência. A unidade poderá encerrar quando confirmar que não existem lançamentos pendentes." : "Confira todos os registros e comunique os eventuais não aceites antes de encerrar a competência."}</div>}
-      <div className="flex items-start gap-2 rounded-xl border bg-muted/30 p-3 text-xs text-muted-foreground"><ShieldAlert className="mt-0.5 h-4 w-4 shrink-0"/> Os registros externos chegam como pendentes. Registros não aceitos exigem justificativa e comunicação ao servidor antes do encerramento mensal.</div>
+      {!isRh && ((!podeEncerrar || daUnidade.length === 0) && !fechamentoAtual) && <div className="flex items-start gap-2 rounded-xl border border-amber-200/70 bg-amber-50/60 p-3 text-xs text-amber-950 dark:border-amber-900/70 dark:bg-amber-950/20 dark:text-amber-100"><ShieldAlert className="mt-0.5 h-4 w-4 shrink-0"/> {daUnidade.length === 0 ? "Não há registros nesta competência. A unidade poderá encerrar quando confirmar que não existem lançamentos pendentes." : "Confira todos os registros. A competência poderá ser encerrada quando todos estiverem conferidos ou marcados como não aceitos."}</div>}
+      <div className="flex items-start gap-2 rounded-xl border bg-muted/30 p-3 text-xs text-muted-foreground"><ShieldAlert className="mt-0.5 h-4 w-4 shrink-0"/> Os registros externos chegam como pendentes. Para encerrar a competência, todos devem estar conferidos ou não aceitos; o não aceite continua exigindo justificativa.</div>
     </div>
 
     <Dialog open={!!registro} onOpenChange={(open) => { if (!open) { setRegistro(null); setMostrarRecusa(false); setRecusa(""); } }}>
