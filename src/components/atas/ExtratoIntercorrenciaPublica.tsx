@@ -17,8 +17,8 @@ declare global {
 
 const SITE_KEY = "0x4AAAAAAGqLXt97amTHnw1c";
 const formatarCpf = (value: string) => {
-  const d = value.replace(/\\D/g, "").slice(0, 11);
-  return d.replace(/^(\\d{3})(\\d)/, "$1.$2").replace(/^(\\d{3})\\.(\\d{3})(\\d)/, "$1.$2.$3").replace(/\\.(\\d{3})(\\d)/, ".$1-$2");
+  const d = value.replace(/\D/g, "").slice(0, 11);
+  return d.replace(/^(\d{3})(\d)/, "$1.$2").replace(/^(\d{3})\.(\d{3})(\d)/, "$1.$2.$3").replace(/\.(\d{3})(\d)/, ".$1-$2");
 };
 const tempo = (minutos: number) => {
   const n = Math.abs(minutos);
@@ -68,7 +68,7 @@ export function ExtratoIntercorrenciaPublica() {
 
   async function consultar() {
     setErro(""); setResultado(null);
-    if (cpf.replace(/\\D/g, "").length !== 11) { setErro("Informe um CPF válido."); return; }
+    if (cpf.replace(/\D/g, "").length !== 11) { setErro("Informe um CPF válido."); return; }
     if (!token) { setErro("Conclua a verificação de segurança."); return; }
     setCarregando(true);
     try {
@@ -91,9 +91,9 @@ export function ExtratoIntercorrenciaPublica() {
       </header>
       <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
         <a href="/intercorrencia-publica" className="inline-flex items-center gap-2 text-sm font-semibold text-blue-700 hover:underline"><ArrowLeft className="h-4 w-4"/> Voltar ao registro de intercorrência</a>
-        <div className="space-y-1.5"><Label>Informe seu CPF</Label><Input className="h-11 border-slate-300 bg-white text-slate-900" inputMode="numeric" autoComplete="off" placeholder="000.000.000-00" value={formatarCpf(cpf)} onChange={(e) => setCpf(e.target.value.replace(/\\D/g, "").slice(0, 11))}/></div>
+        <div className="space-y-1.5"><Label>Informe seu CPF</Label><Input className="h-11 border-slate-300 bg-white text-slate-900" inputMode="numeric" autoComplete="off" placeholder="000.000.000-00" value={formatarCpf(cpf)} onChange={(e) => setCpf(e.target.value.replace(/\D/g, "").slice(0, 11))}/></div>
         <div ref={container}/>
-        <Button className="h-11 w-full" onClick={() => void consultar()} disabled={carregando || !token || cpf.replace(/\\D/g, "").length !== 11}>{carregando ? "Consultando extrato..." : "Consultar extrato"}</Button>
+        <Button className="h-11 w-full" onClick={() => void consultar()} disabled={carregando || !token || cpf.replace(/\D/g, "").length !== 11}>{carregando ? "Consultando extrato..." : "Consultar extrato"}</Button>
         {erro && <p className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">{erro}</p>}
         {resultado && <>
           <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
