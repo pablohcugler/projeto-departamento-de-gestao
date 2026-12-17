@@ -309,11 +309,28 @@ async function processarAcao(request: Request, env: WorkerEnv, body: ActionBody)
   const admin = createAdminClient(env);
   await aplicarLimiteDeTentativas(env, admin, cpf, ip);
 
-  if (body.action === "buscar-servidor") {
+  if (body.action === "buscar-servidor" || body.action === "consultar-banco-horas") {
     const servidor = await buscarServidor(admin, cpf);
+    const { data: movimentos, error } = await admin
+      .from("gestao_rh_banco_horas_movimentos")
+      .select("id,categoria,tipo_movimento,minutos,observacao,created_at")
+      .eq("servidor_id", servidor.id)
+      .order("created_at", { ascending: false });
+    if (error) {
+      console.error("[rh-public-api] Erro ao consultar banco de horas:", error.message);
+      throw new ApiError("Não foi possível consultar o banco de horas agora. Tente novamente.", 503);
+    }
+    const itens = movimentos ?? [];
+    const devedoras = itens.filter((m) => m.categoria === "devedoras").reduce((s, m) => s + Number(m.minutos), 0);
+    const compensacao = itens.filter((m) => m.categoria === "compensacao").reduce((s, m) => s + Number(m.minutos), 0);
+    const saldoLiquido = devedoras - compensacao;
     return {
       servidor_id: servidor.id,
       nome_completo: servidor.nome_completo,
+      saldo_devedor_minutos: Math.max(0, saldoLiquido),
+      saldo_positivo_minutos: Math.max(0, -saldoLiquido),
+      saldo_quitado: saldoLiquido === 0,
+      movimentos: itens,
     };
   }
 
