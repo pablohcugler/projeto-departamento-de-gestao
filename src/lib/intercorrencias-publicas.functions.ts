@@ -60,3 +60,26 @@ export async function registrarIntercorrenciaPublica({ data }: { data: Registrar
     ...data,
   });
 }
+export type MovimentoBancoPublico = {
+  id: string;
+  categoria: "devedoras" | "compensacao";
+  tipo_movimento: string;
+  minutos: number;
+  observacao: string;
+  created_at: string;
+};
+
+export async function consultarBancoHorasPublico({ data }: { data: BuscarServidorInput }) {
+  return invocarRegistroIntercorrencia<{
+    servidor_id: string;
+    nome_completo: string;
+    saldo_devedor_minutos: number;
+    saldo_positivo_minutos: number;
+    saldo_quitado: boolean;
+    movimentos: MovimentoBancoPublico[];
+  }>({
+    action: "consultar-banco-horas",
+    cpf: data.cpf,
+    turnstileToken: data.turnstileToken,
+  });
+}
