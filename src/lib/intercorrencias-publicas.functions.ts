@@ -47,7 +47,7 @@ async function invocarRegistroIntercorrencia<T>(body: Record<string, unknown>): 
 }
 
 export async function buscarServidorIntercorrenciaPublica({ data }: { data: BuscarServidorInput }) {
-  return invocarRegistroIntercorrencia<{ servidor_id: string; nome_completo: string }>({
+  return invocarRegistroIntercorrencia<{ servidor_id: string; nome_completo: string; saldo_devedor_minutos: number; saldo_positivo_minutos: number; saldo_quitado: boolean; movimentos: MovimentoBancoPublico[] }>({
     action: "buscar-servidor",
     cpf: data.cpf,
     turnstileToken: data.turnstileToken,
