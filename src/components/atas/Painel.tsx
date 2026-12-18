@@ -120,11 +120,11 @@ export function Painel({ nome, userId }: { nome?: string | null; userId: string 
     queryFn: async () => {
       const [{ data: setores, error: erroSetores }, { data: grants, error: erroGrants }] = await Promise.all([
         supabase.from("setores").select("id,nome,parent_id,ativo").eq("ativo", true).order("nome"),
-        supabase.from("user_setores_acessos").select("setor_id").eq("user_id", userId),
+        (supabase as any).from("user_setores_acessos").select("setor_id").eq("user_id", userId),
       ]);
       if (erroSetores) throw erroSetores;
       if (erroGrants) throw erroGrants;
-      const permitidos = new Set((grants ?? []).map(g => g.setor_id));
+      if (adminQ.data === true) return setores ?? [];\n      const permitidos = new Set((grants ?? []).map(g => g.setor_id));
       return (setores ?? []).filter(setor => {
         let atual: typeof setores[number] | undefined = setor;
         while (atual) {
