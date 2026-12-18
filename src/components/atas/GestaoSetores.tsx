@@ -1,65 +1,141 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
-import { Plus, Pencil, Power } from "lucide-react";
+import { Plus, Pencil, Power, Building2, CornerDownRight, X, Save } from "lucide-react";
 
 type Setor = { id: string; nome: string; parent_id: string | null; ativo: boolean; acesso_global: boolean };
+type TipoCadastro = "tronco" | "subsetor";
 
 export function GestaoSetores() {
   const qc = useQueryClient();
+  const [tipo, setTipo] = useState<TipoCadastro>("tronco");
   const [nome, setNome] = useState("");
-  const [pai, setPai] = useState("");
-  const [editando, setEditando] = useState<Setor | null>(null);
+  const [paiId, setPaiId] = useState("");
+  const [editandoId, setEditandoId] = useState<string | null>(null);
+  const [editNome, setEditNome] = useState("");
+  const [editPaiId, setEditPaiId] = useState("");
+  const [salvando, setSalvando] = useState(false);
+
   const q = useQuery({
     queryKey: ["gestao-setores-hierarquia"],
     queryFn: async () => {
       const { data, error } = await supabase.from("setores").select("id,nome,parent_id,ativo,acesso_global").order("nome");
       if (error) throw error;
-      return data as Setor[];
+      return (data ?? []) as Setor[];
     },
   });
   const setores = q.data ?? [];
-  async function salvar() {
-    const nomeFinal = (editando?.nome ?? nome).trim();
-    if (!nomeFinal) { toast.error("Informe o nome do setor."); return; }
+  const troncos = useMemo(() => setores.filter(s => !s.parent_id), [setores]);
+  const subsetores = (id: string) => setores.filter(s => s.parent_id === id);
+
+  function iniciarEdicao(setor: Setor) {
+    setEditandoId(setor.id);
+    setEditNome(setor.nome);
+    setEditPaiId(setor.parent_id ?? "");
+  }
+  function cancelarEdicao() {
+    setEditandoId(null); setEditNome(""); setEditPaiId("");
+  }
+  async function atualizarListas() {
+    await Promise.all([
+      qc.invalidateQueries({ queryKey: ["gestao-setores-hierarquia"] }),
+      qc.invalidateQueries({ queryKey: ["setores-administracao"] }),
+      qc.invalidateQueries({ queryKey: ["setor-usuario-painel"] }),
+      qc.invalidateQueries({ queryKey: ["setores-permitidos-usuario"] }),
+    ]);
+  }
+  async function criarSetor() {
+    const nomeLimpo = nome.trim();
+    if (!nomeLimpo) { toast.error("Informe o nome do setor."); return; }
+    if (tipo === "subsetor" && !paiId) { toast.error("Selecione o setor tronco ao qual o subsetor ficará vinculado."); return; }
+    if (setores.some(s => s.nome.trim().toLocaleLowerCase("pt-BR") === nomeLimpo.toLocaleLowerCase("pt-BR") && s.parent_id === (tipo === "tronco" ? null : paiId))) {
+      toast.error("Já existe um setor com esse nome nessa hierarquia."); return;
+    }
+    setSalvando(true);
     try {
-      if (editando) {
-        const { error } = await supabase.from("setores").update({ nome: nomeFinal, parent_id: editando.parent_id }).eq("id", editando.id);
-        if (error) throw error;
-      } else {
-        const { error } = await supabase.from("setores").insert({ nome: nomeFinal, parent_id: pai || null, ativo: true });
-        if (error) throw error;
-      }
-      setNome(""); setPai(""); setEditando(null);
-      await qc.invalidateQueries({ queryKey: ["gestao-setores-hierarquia"] });
-      await qc.invalidateQueries({ queryKey: ["setores-administracao"] });
-      toast.success(editando ? "Setor atualizado." : "Setor criado.");
-    } catch (e) { toast.error(e instanceof Error ? e.message : "Não foi possível salvar o setor."); }
+      const { error } = await supabase.from("setores").insert({ nome: nomeLimpo, parent_id: tipo === "tronco" ? null : paiId, ativo: true });
+      if (error) throw error;
+      setNome("");
+      toast.success(tipo === "tronco" ? "Setor tronco criado." : "Subsetor criado e vinculado ao setor tronco.");
+      await atualizarListas();
+    } catch (e) { toast.error(e instanceof Error ? e.message : "Não foi possível criar o setor."); }
+    finally { setSalvando(false); }
+  }
+  async function salvarEdicao(setor: Setor) {
+    const nomeLimpo = editNome.trim();
+    if (!nomeLimpo) { toast.error("Informe o nome do setor."); return; }
+    if (editPaiId === setor.id) { toast.error("Um setor não pode ser vinculado a ele mesmo."); return; }
+    if (editPaiId && setores.some(s => s.id === editPaiId && s.parent_id)) {
+      toast.error("Selecione um setor tronco. Não é permitido criar hierarquia circular ou níveis adicionais."); return;
+    }
+    if (setores.some(s => s.id !== setor.id && s.nome.trim().toLocaleLowerCase("pt-BR") === nomeLimpo.toLocaleLowerCase("pt-BR") && s.parent_id === (editPaiId || null))) {
+      toast.error("Já existe um setor com esse nome nessa hierarquia."); return;
+    }
+    setSalvando(true);
+    try {
+      const { error } = await supabase.from("setores").update({ nome: nomeLimpo, parent_id: editPaiId || null }).eq("id", setor.id);
+      if (error) throw error;
+      cancelarEdicao();
+      toast.success("Setor atualizado.");
+      await atualizarListas();
+    } catch (e) { toast.error(e instanceof Error ? e.message : "Não foi possível atualizar o setor."); }
+    finally { setSalvando(false); }
   }
   async function alternar(setor: Setor) {
+    if (setor.ativo && subsetores(setor.id).some(s => s.ativo)) {
+      toast.error("Desative primeiro os subsetores ativos vinculados a este setor tronco."); return;
+    }
+    setSalvando(true);
     try {
       const { error } = await supabase.from("setores").update({ ativo: !setor.ativo }).eq("id", setor.id);
       if (error) throw error;
-      await qc.invalidateQueries({ queryKey: ["gestao-setores-hierarquia"] });
-      await qc.invalidateQueries({ queryKey: ["setores-administracao"] });
       toast.success(setor.ativo ? "Setor desativado. O histórico foi preservado." : "Setor reativado.");
-    } catch (e) { toast.error(e instanceof Error ? e.message : "Não foi possível alterar o setor."); }
+      await atualizarListas();
+    } catch (e) { toast.error(e instanceof Error ? e.message : "Não foi possível alterar a situação do setor."); }
+    finally { setSalvando(false); }
   }
-  const pais = setores.filter(s => s.ativo && !s.parent_id);
-  return <section className="space-y-4 rounded-2xl border bg-card p-4 sm:p-5">
-    <div><h3 className="text-lg font-semibold">Gestão de Setores</h3><p className="text-sm text-muted-foreground">Crie setores principais e subsetores, edite a estrutura e desative setores sem apagar o histórico.</p></div>
-    <div className="grid gap-3 rounded-xl border p-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
-      <div className="space-y-1.5"><Label>Nome do setor</Label><Input value={editando?.nome ?? nome} onChange={e => editando ? setEditando({...editando,nome:e.target.value}) : setNome(e.target.value)} placeholder="Ex.: Secretaria de Saúde" /></div>
-      <div className="space-y-1.5"><Label>Setor principal (opcional)</Label><select className="h-10 w-full rounded-md border bg-background px-3 text-sm" value={editando?.parent_id ?? pai} onChange={e => editando ? setEditando({...editando,parent_id:e.target.value || null}) : setPai(e.target.value)}><option value="">Nenhum — setor principal</option>{pais.filter(s=>s.id!==editando?.id).map(s=><option key={s.id} value={s.id}>{s.nome}</option>)}</select></div>
-      <div className="flex gap-2"><Button onClick={()=>void salvar()}><Plus className="mr-1 h-4 w-4"/>{editando?"Salvar":"Criar setor"}</Button>{editando&&<Button variant="outline" onClick={()=>setEditando(null)}>Cancelar</Button>}</div>
+
+  const formularioEdicao = (setor: Setor) => <div className="mt-3 grid gap-2 rounded-lg bg-muted/40 p-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+    <div className="space-y-1"><Label>Nome</Label><Input value={editNome} onChange={e => setEditNome(e.target.value)} /></div>
+    <div className="space-y-1"><Label>Vinculado ao setor tronco</Label><select className="h-10 w-full rounded-md border bg-background px-3 text-sm" value={editPaiId} onChange={e => setEditPaiId(e.target.value)}><option value="">Nenhum — tornar setor tronco</option>{troncos.filter(t => t.id !== setor.id).map(t => <option key={t.id} value={t.id}>{t.nome}</option>)}</select></div>
+    <div className="flex gap-2"><Button size="sm" onClick={() => void salvarEdicao(setor)} disabled={salvando}><Save className="mr-1 h-4 w-4"/>Salvar</Button><Button size="sm" variant="outline" onClick={cancelarEdicao} disabled={salvando}><X className="h-4 w-4"/></Button></div>
+  </div>;
+
+  return <section className="space-y-5 rounded-2xl border bg-card p-4 sm:p-5">
+    <div><h3 className="text-lg font-semibold">Gestão de Setores</h3><p className="text-sm text-muted-foreground">Cadastre setores troncos, vincule subsetores e edite a estrutura organizacional existente.</p></div>
+
+    <div className="space-y-3 rounded-xl border p-3 sm:p-4">
+      <div className="flex flex-wrap gap-2">
+        <Button type="button" size="sm" variant={tipo === "tronco" ? "default" : "outline"} onClick={() => setTipo("tronco")}><Building2 className="mr-1 h-4 w-4"/>Criar setor tronco</Button>
+        <Button type="button" size="sm" variant={tipo === "subsetor" ? "default" : "outline"} onClick={() => setTipo("subsetor")}><CornerDownRight className="mr-1 h-4 w-4"/>Criar subsetor</Button>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+        <div className="space-y-1.5"><Label>{tipo === "tronco" ? "Nome do setor tronco" : "Nome do subsetor"}</Label><Input value={nome} onChange={e => setNome(e.target.value)} placeholder={tipo === "tronco" ? "Ex.: Secretaria de Saúde" : "Ex.: Atenção Básica"} /></div>
+        {tipo === "subsetor" ? <div className="space-y-1.5"><Label>Setor tronco *</Label><select className="h-10 w-full rounded-md border bg-background px-3 text-sm" value={paiId} onChange={e => setPaiId(e.target.value)}><option value="">Selecione o setor tronco</option>{troncos.filter(t => t.ativo).map(t => <option key={t.id} value={t.id}>{t.nome}</option>)}</select></div> : <div className="hidden sm:block text-sm text-muted-foreground">Será criado como setor principal, sem vínculo superior.</div>}
+        <Button onClick={() => void criarSetor()} disabled={salvando}><Plus className="mr-1 h-4 w-4"/>Criar</Button>
+      </div>
     </div>
-    {q.isLoading ? <p className="text-sm text-muted-foreground">Carregando setores...</p> : q.isError ? <p className="text-sm text-destructive">Não foi possível carregar os setores.</p> :
-      <div className="overflow-x-auto rounded-xl border"><table className="w-full min-w-[560px] text-sm"><thead className="bg-muted text-left"><tr><th className="p-3">Setor</th><th className="p-3">Hierarquia</th><th className="p-3">Situação</th><th className="p-3 text-right">Ações</th></tr></thead><tbody>
-      {setores.map(s=><tr key={s.id} className="border-t"><td className="p-3 font-medium">{s.nome}</td><td className="p-3 text-muted-foreground">{s.parent_id ? "↳ Subsetor de "+(setores.find(p=>p.id===s.parent_id)?.nome ?? "—") : "Setor principal"}</td><td className="p-3">{s.ativo?"Ativo":"Inativo"}</td><td className="p-3 text-right"><div className="flex justify-end gap-2"><Button size="sm" variant="outline" onClick={()=>setEditando(s)}><Pencil className="h-3.5 w-3.5"/></Button><Button size="sm" variant="outline" onClick={()=>void alternar(s)}><Power className="h-3.5 w-3.5"/></Button></div></td></tr>)}
-      </tbody></table></div>}
+
+    {q.isLoading ? <p className="text-sm text-muted-foreground">Carregando estrutura de setores...</p> : q.isError ? <p className="text-sm text-destructive">Não foi possível carregar os setores. {(q.error as Error)?.message}</p> : troncos.length === 0 ? <div className="rounded-xl border border-dashed p-8 text-center text-sm text-muted-foreground">Nenhum setor tronco cadastrado. Crie o primeiro acima.</div> :
+      <div className="space-y-3">
+        <div className="flex items-center justify-between"><h4 className="font-semibold">Estrutura organizacional</h4><span className="text-xs text-muted-foreground">{troncos.length} setor(es) tronco · {setores.filter(s=>s.parent_id).length} subsetor(es)</span></div>
+        {troncos.map(tronco => <div key={tronco.id} className="rounded-xl border p-3 sm:p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex min-w-0 items-center gap-2"><Building2 className="h-5 w-5 shrink-0 text-primary"/><div><div className="font-semibold">{tronco.nome}</div><div className="text-xs text-muted-foreground">Setor tronco · {tronco.ativo ? "Ativo" : "Inativo"}</div></div></div>
+            <div className="flex gap-2"><Button size="sm" variant="outline" onClick={() => iniciarEdicao(tronco)}><Pencil className="mr-1 h-3.5 w-3.5"/>Editar tronco</Button><Button size="sm" variant="outline" onClick={() => void alternar(tronco)} disabled={salvando}><Power className="mr-1 h-3.5 w-3.5"/>{tronco.ativo ? "Desativar" : "Reativar"}</Button></div>
+          </div>
+          {editandoId === tronco.id && formularioEdicao(tronco)}
+          <div className="mt-3 space-y-2 border-l-2 border-muted pl-4">
+            {subsetores(tronco.id).length === 0 ? <p className="py-2 text-sm text-muted-foreground">Nenhum subsetor vinculado.</p> : subsetores(tronco.id).map(sub => <div key={sub.id} className="rounded-lg bg-muted/20 p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2"><div className="flex min-w-0 items-center gap-2"><CornerDownRight className="h-4 w-4 shrink-0 text-muted-foreground"/><div><div className="text-sm font-medium">{sub.nome}</div><div className="text-xs text-muted-foreground">Subsetor · {sub.ativo ? "Ativo" : "Inativo"}</div></div></div><div className="flex gap-2"><Button size="sm" variant="outline" onClick={() => iniciarEdicao(sub)}><Pencil className="mr-1 h-3.5 w-3.5"/>Editar</Button><Button size="sm" variant="outline" onClick={() => void alternar(sub)} disabled={salvando}><Power className="mr-1 h-3.5 w-3.5"/>{sub.ativo ? "Desativar" : "Reativar"}</Button></div></div>
+              {editandoId === sub.id && formularioEdicao(sub)}
+            </div>)}
+          </div>
+        </div>)}
+      </div>}
   </section>;
 }
