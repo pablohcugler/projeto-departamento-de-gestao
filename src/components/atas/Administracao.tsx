@@ -272,9 +272,9 @@ export function Administracao() {
         ...(editando.nova_senha ? { nova_senha: editando.nova_senha } : {}),
       });
       const grantsNovos = [...new Set([...setoresAcessoIds, editando.setor_id])];
-      const { error: erroLimparGrants } = await supabase.from("user_setores_acessos").delete().eq("user_id", editando.id);
+      const { error: erroLimparGrants } = await (supabase as any).from("user_setores_acessos").delete().eq("user_id", editando.id);
       if (erroLimparGrants) throw erroLimparGrants;
-      const { error: erroGravarGrants } = await supabase.from("user_setores_acessos").insert(grantsNovos.map(setor_id => ({ user_id: editando.id, setor_id })));
+      const { error: erroGravarGrants } = await (supabase as any).from("user_setores_acessos").insert(grantsNovos.map(setor_id => ({ user_id: editando.id, setor_id })));
       if (erroGravarGrants) throw erroGravarGrants;
       toast.success("Usuário atualizado.");
       setEditando(null);
