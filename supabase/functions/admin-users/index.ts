@@ -11,8 +11,8 @@ const corsHeaders = {
 type Action =
   | { action: "login-cpf"; cpf: string; senha: string }
   | { action: "list-users" }
-  | { action: "create-user"; email: string; senha: string; admin: boolean; setor_id: string; nome?: string }
-  | { action: "update-user"; user_id: string; email: string; nome: string; setor_id: string; admin: boolean; suspenso: boolean; nova_senha?: string }
+  | { action: "create-user"; email: string; senha: string; admin: boolean; chefe_setor?: boolean; setor_id: string; nome?: string }
+  | { action: "update-user"; user_id: string; email: string; nome: string; setor_id: string; admin: boolean; chefe_setor?: boolean; suspenso: boolean; nova_senha?: string }
   | { action: "list-atas-admin" }
   | { action: "delete-atas-admin"; ata_ids: string[] }
   | { action: "export-backup" }
@@ -455,7 +455,7 @@ export async function handleRequest(req: Request) {
       }
 
       const [{ data: profiles, error: profilesError }, { data: sectors, error: sectorsError }, { data: roles, error: rolesError }] = await Promise.all([
-        admin.from("user_profiles").select("user_id,cpf,setor_id,suspenso,created_at"),
+        admin.from("user_profiles").select("user_id,cpf,setor_id,suspenso,chefe_setor,created_at"),
         admin.from("setores").select("id,nome,ativo").order("nome"),
         admin.from("user_roles").select("user_id,role"),
       ]);
@@ -477,6 +477,7 @@ export async function handleRequest(req: Request) {
             setor_id: profile?.setor_id ?? "",
             setor_nome: profile ? sectorsById.get(profile.setor_id) ?? "Setor não encontrado" : "Sem setor",
             suspenso: profile?.suspenso ?? false,
+            chefe_setor: profile?.chefe_setor ?? false,
             admin: adminIds.has(u.id),
             criado_em: u.created_at,
             ultimo_acesso: u.last_sign_in_at ?? null,
@@ -508,6 +509,7 @@ export async function handleRequest(req: Request) {
       const { error: profileError } = await admin.from("user_profiles").insert({
         user_id: created.user.id,
         setor_id: setorId,
+        chefe_setor: body.chefe_setor === true,
       });
       if (profileError) {
         await admin.auth.admin.deleteUser(created.user.id);
@@ -570,6 +572,7 @@ export async function handleRequest(req: Request) {
       const { error: profileError } = await admin.from("user_profiles").update({
         setor_id: setorId,
         suspenso,
+        chefe_setor: body.chefe_setor === true,
         updated_at: new Date().toISOString(),
       }).eq("user_id", userId);
       if (profileError) throw profileError;
