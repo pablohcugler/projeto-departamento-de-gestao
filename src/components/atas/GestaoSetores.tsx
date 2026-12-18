@@ -62,7 +62,7 @@ export function GestaoSetores() {
       setNome("");
       toast.success(tipo === "tronco" ? "Setor tronco criado." : "Subsetor criado e vinculado ao setor tronco.");
       await atualizarListas();
-    } catch (e) { toast.error(e instanceof Error ? e.message : "Não foi possível criar o setor."); }
+    } catch (e) { const detalhe = e && typeof e === "object" && "message" in e ? String((e as { message?: unknown }).message ?? "") : ""; toast.error(detalhe || "Não foi possível criar o setor."); }
     finally { setSalvando(false); }
   }
   async function salvarEdicao(setor: Setor) {
@@ -82,7 +82,7 @@ export function GestaoSetores() {
       cancelarEdicao();
       toast.success("Setor atualizado.");
       await atualizarListas();
-    } catch (e) { toast.error(e instanceof Error ? e.message : "Não foi possível atualizar o setor."); }
+    } catch (e) { const detalhe = e && typeof e === "object" && "message" in e ? String((e as { message?: unknown }).message ?? "") : ""; toast.error(detalhe || "Não foi possível atualizar o setor."); }
     finally { setSalvando(false); }
   }
   async function alternar(setor: Setor) {
@@ -95,7 +95,7 @@ export function GestaoSetores() {
       if (error) throw error;
       toast.success(setor.ativo ? "Setor desativado. O histórico foi preservado." : "Setor reativado.");
       await atualizarListas();
-    } catch (e) { toast.error(e instanceof Error ? e.message : "Não foi possível alterar a situação do setor."); }
+    } catch (e) { const detalhe = e && typeof e === "object" && "message" in e ? String((e as { message?: unknown }).message ?? "") : ""; toast.error(detalhe || "Não foi possível alterar a situação do setor."); }
     finally { setSalvando(false); }
   }
 
