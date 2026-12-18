@@ -92,6 +92,7 @@ export function Administracao() {
   const [mostrarPermissoesModulos, setMostrarPermissoesModulos] = useState(false);
   const [busca, setBusca] = useState("");
   const [editando, setEditando] = useState<EdicaoUsuario | null>(null);
+  const [setoresAcessoIds, setSetoresAcessoIds] = useState<string[]>([]);
   const [salvando, setSalvando] = useState(false);
   const [exportandoBackup, setExportandoBackup] = useState(false);
   const [selecionadas, setSelecionadas] = useState<string[]>([]);
@@ -270,6 +271,11 @@ export function Administracao() {
         suspenso: editando.suspenso,
         ...(editando.nova_senha ? { nova_senha: editando.nova_senha } : {}),
       });
+      const grantsNovos = [...new Set([...setoresAcessoIds, editando.setor_id])];
+      const { error: erroLimparGrants } = await supabase.from("user_setores_acessos").delete().eq("user_id", editando.id);
+      if (erroLimparGrants) throw erroLimparGrants;
+      const { error: erroGravarGrants } = await supabase.from("user_setores_acessos").insert(grantsNovos.map(setor_id => ({ user_id: editando.id, setor_id })));
+      if (erroGravarGrants) throw erroGravarGrants;
       toast.success("Usuário atualizado.");
       setEditando(null);
       await qc.invalidateQueries({ queryKey: ["administracao-usuarios"] });
@@ -1020,6 +1026,16 @@ export function Administracao() {
                 </select>
               </div>
               <p className="text-xs text-muted-foreground sm:col-span-2">Usuários lotados em Gestão podem consultar dados de todos os setores. Isso não concede, por si só, privilégios de administrador.</p>
+              <div className="space-y-2 sm:col-span-2 rounded-xl border p-3">
+                <Label>Setores permitidos</Label>
+                <p className="text-xs text-muted-foreground">Marque os setores aos quais o usuário poderá alternar. Ao autorizar um setor principal, todos os subsetores ficam liberados automaticamente.</p>
+                <div className="grid max-h-48 gap-2 overflow-y-auto sm:grid-cols-2">
+                  {setores.map(setor => <label key={setor.id} className="flex items-center gap-2 text-sm">
+                    <input type="checkbox" checked={setoresAcessoIds.includes(setor.id) || editando.setor_id === setor.id} onChange={e => setSetoresAcessoIds(ids => e.target.checked ? [...new Set([...ids,setor.id])] : ids.filter(id=>id!==setor.id))} />
+                    {setor.acesso_global ? setor.nome : (setor.parent_id ? "↳ " : "") + setor.nome}
+                  </label>)}
+                </div>
+              </div>
               <div className="space-y-1.5 sm:col-span-2"><Label>Nova senha (opcional, mínimo 8 caracteres)</Label><Input type="password" autoComplete="new-password" value={editando.nova_senha} onChange={(e) => setEditando({ ...editando, nova_senha: e.target.value })} placeholder="Deixe em branco para manter a senha atual" /><p className="text-xs text-muted-foreground"><KeyRound className="mr-1 inline h-3 w-3" /> A senha será alterada imediatamente.</p></div>
               <label className="flex items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" checked={editando.chefe_setor} onChange={(e) => setEditando({ ...editando, chefe_setor: e.target.checked })} /> Chefe responsável pelo setor</label>
               <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={editando.admin} onChange={(e) => setEditando({ ...editando, admin: e.target.checked })} /> Administrador do sistema</label>
