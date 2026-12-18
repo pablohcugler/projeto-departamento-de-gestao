@@ -28,6 +28,7 @@ type Usuario = {
   setor_nome: string;
   suspenso: boolean;
   admin: boolean;
+  chefe_setor: boolean;
   criado_em: string;
   ultimo_acesso: string | null;
 };
@@ -37,6 +38,7 @@ type EdicaoUsuario = {
   nome: string;
   setor_id: string;
   admin: boolean;
+  chefe_setor: boolean;
   suspenso: boolean;
   nova_senha: string;
 };
@@ -246,6 +248,7 @@ export function Administracao() {
       nome: usuario.nome,
       setor_id: usuario.setor_id,
       admin: usuario.admin,
+      chefe_setor: usuario.chefe_setor,
       suspenso: usuario.suspenso,
       nova_senha: "",
     });
@@ -262,6 +265,7 @@ export function Administracao() {
         nome: editando.nome,
         setor_id: editando.setor_id,
         admin: editando.admin,
+        chefe_setor: editando.chefe_setor,
         suspenso: editando.suspenso,
         ...(editando.nova_senha ? { nova_senha: editando.nova_senha } : {}),
       });
@@ -1011,6 +1015,7 @@ export function Administracao() {
               </div>
               <p className="text-xs text-muted-foreground sm:col-span-2">Usuários lotados em Gestão podem consultar dados de todos os setores. Isso não concede, por si só, privilégios de administrador.</p>
               <div className="space-y-1.5 sm:col-span-2"><Label>Nova senha (opcional, mínimo 8 caracteres)</Label><Input type="password" autoComplete="new-password" value={editando.nova_senha} onChange={(e) => setEditando({ ...editando, nova_senha: e.target.value })} placeholder="Deixe em branco para manter a senha atual" /><p className="text-xs text-muted-foreground"><KeyRound className="mr-1 inline h-3 w-3" /> A senha será alterada imediatamente.</p></div>
+              <label className="flex items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" checked={editando.chefe_setor} onChange={(e) => setEditando({ ...editando, chefe_setor: e.target.checked })} /> Chefe responsável pelo setor — autoriza usos excepcionais de Abonada</label>
               <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={editando.admin} onChange={(e) => setEditando({ ...editando, admin: e.target.checked })} /> Administrador do sistema</label>
               <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={editando.suspenso} onChange={(e) => setEditando({ ...editando, suspenso: e.target.checked })} /> Suspender acesso</label>
             </div>
