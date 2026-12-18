@@ -16,6 +16,7 @@ export function NovoUsuario({ aberto, onFechar }: { aberto: boolean; onFechar: (
   const [nome, setNome] = useState("");
   const [senha, setSenha] = useState("");
   const [admin, setAdmin] = useState(false);
+  const [chefeSetor, setChefeSetor] = useState(false);
   const [setorId, setSetorId] = useState("");
   const [salvando, setSalvando] = useState(false);
   const setoresQ = useQuery({
@@ -30,14 +31,14 @@ export function NovoUsuario({ aberto, onFechar }: { aberto: boolean; onFechar: (
   const setores = (setoresQ.data ?? []) as Setor[];
 
   function limpar() {
-    setEmail(""); setNome(""); setSenha(""); setAdmin(false); setSetorId("");
+    setEmail(""); setNome(""); setSenha(""); setAdmin(false); setChefeSetor(false); setSetorId("");
   }
 
   async function enviar() {
     if (!setorId) { toast.error("Selecione o setor de lotação do usuário."); return; }
     setSalvando(true);
     try {
-      await adminApi({ action: "create-user", email, senha, admin, setor_id: setorId, nome });
+      await adminApi({ action: "create-user", email, senha, admin, chefe_setor: chefeSetor, setor_id: setorId, nome });
       toast.success("Usuário cadastrado. No primeiro acesso, ele deverá informar o CPF.");
       limpar();
       onFechar();
@@ -82,6 +83,9 @@ export function NovoUsuario({ aberto, onFechar }: { aberto: boolean; onFechar: (
               </p>
             ) : null}
           </div>
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={chefeSetor} onChange={(e) => setChefeSetor(e.target.checked)} /> Chefe responsável pelo setor
+          </label>
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" checked={admin} onChange={(e) => setAdmin(e.target.checked)} /> Também é administrador
           </label>
