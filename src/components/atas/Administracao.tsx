@@ -15,6 +15,7 @@ import {
 import { ImportacaoLoteAtas } from "@/components/atas/ImportacaoLoteAtas";
 import { VERSAO_SISTEMA } from "@/lib/release-notes";
 import { RegrasFeriasAdmin } from "./RegrasFeriasAdmin";
+import { GestaoSetores } from "./GestaoSetores";
 import { compactarPdfsDoAcervo, resumoEconomiaAcervo, type ProgressoCompactacaoAcervo, type RelatorioCompactacaoAcervo } from "@/lib/pdf-acervo";
 import { formatarTamanhoArquivo } from "@/lib/pdf-compression";
 import { CHAVE_LIMITE_ANEXOS, QUERY_KEY_LIMITE_ANEXOS, LIMITE_ANEXOS_PADRAO_MB, LIMITE_ANEXOS_MIN_MB, LIMITE_ANEXOS_MAX_MB, obterLimiteAnexosMB } from "@/lib/limite-anexos";
@@ -52,7 +53,7 @@ type AtaAdmin = {
   created_at: string;
   pedidos_vinculados: number;
 };
-type AbaAdmin = "usuarios" | "backup" | "atas" | "sistema" | "arquivos";
+type AbaAdmin = "usuarios" | "setores" | "backup" | "atas" | "sistema" | "arquivos";
 type ModuloSetor = "pca" | "atas" | "contratos" | "oficios" | "adiantamentos" | "escala_motoristas" | "gestao_ferias" | "rh_intercorrencias";
 type PermissaoModuloSetor = {
   id: string;
@@ -506,9 +507,12 @@ export function Administracao() {
         <Badge variant="outline" className="px-3 py-1.5 text-sm">Versão {VERSAO_SISTEMA}</Badge>
       </div>
 
-      <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-5">
+      <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-6">
         <Button variant={aba === "usuarios" ? "default" : "outline"} className="h-auto justify-start gap-3 p-4" onClick={() => setAba("usuarios")}>
           <Users className="h-5 w-5" /><span className="text-left"><span className="block font-semibold">Gestão de usuários</span><span className="block text-xs font-normal opacity-75">Contas, CPF, setor e permissões</span></span>
+        </Button>
+        <Button variant={aba === "setores" ? "default" : "outline"} className="h-auto justify-start gap-3 p-4" onClick={() => setAba("setores")}>
+          <Building2 className="h-5 w-5" /><span className="text-left"><span className="block font-semibold">Gestão de Setores</span><span className="block text-xs font-normal opacity-75">Setores principais e subsetores</span></span>
         </Button>
         <Button variant={aba === "backup" ? "default" : "outline"} className="h-auto justify-start gap-3 p-4" onClick={() => setAba("backup")}>
           <Database className="h-5 w-5" /><span className="text-left"><span className="block font-semibold">Backup do sistema</span><span className="block text-xs font-normal opacity-75">Exportar dados e documentos</span></span>
@@ -581,6 +585,8 @@ export function Administracao() {
           )}
         </>
       )}
+
+      {aba === "setores" && <GestaoSetores />}
 
       {aba === "backup" && (
         <div className="rounded-2xl border bg-card p-5 sm:p-7">
