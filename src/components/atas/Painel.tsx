@@ -124,7 +124,8 @@ export function Painel({ nome, userId }: { nome?: string | null; userId: string 
       ]);
       if (erroSetores) throw erroSetores;
       if (erroGrants) throw erroGrants;
-      if (adminQ.data === true) return setores ?? [];\n      const permitidos = new Set((grants ?? []).map(g => g.setor_id));
+      if (adminQ.data === true) return setores ?? [];
+      const permitidos = new Set((grants ?? []).map(g => g.setor_id));
       return (setores ?? []).filter(setor => {
         let atual: typeof setores[number] | undefined = setor;
         while (atual) {
