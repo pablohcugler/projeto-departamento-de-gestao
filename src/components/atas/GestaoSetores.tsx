@@ -18,6 +18,7 @@ export function GestaoSetores() {
   const [editandoId, setEditandoId] = useState<string | null>(null);
   const [editNome, setEditNome] = useState("");
   const [editPaiId, setEditPaiId] = useState("");
+  const [subsetoresSelecionados, setSubsetoresSelecionados] = useState<string[]>([]);
   const [salvando, setSalvando] = useState(false);
 
   const q = useQuery({
@@ -36,9 +37,10 @@ export function GestaoSetores() {
     setEditandoId(setor.id);
     setEditNome(setor.nome);
     setEditPaiId(setor.parent_id ?? "");
+    setSubsetoresSelecionados(setor.parent_id ? [] : setores.filter(s => s.parent_id === setor.id).map(s => s.id));
   }
   function cancelarEdicao() {
-    setEditandoId(null); setEditNome(""); setEditPaiId("");
+    setEditandoId(null); setEditNome(""); setEditPaiId(""); setSubsetoresSelecionados([]);
   }
   async function atualizarListas() {
     await Promise.all([
@@ -77,8 +79,28 @@ export function GestaoSetores() {
     }
     setSalvando(true);
     try {
-      const { error } = await supabase.from("setores").update({ nome: nomeLimpo, parent_id: editPaiId || null }).eq("id", setor.id);
-      if (error) throw error;
+      if (!setor.parent_id) {
+        const disponiveis = setores.filter(s => !s.parent_id && s.id !== setor.id);
+        const vinculadosAtuais = setores.filter(s => s.parent_id === setor.id);
+        const { error: erroNome } = await supabase.from("setores").update({ nome: nomeLimpo }).eq("id", setor.id);
+        if (erroNome) throw erroNome;
+        const idsParaVincular = new Set(subsetoresSelecionados);
+        for (const candidato of disponiveis) {
+          if (idsParaVincular.has(candidato.id)) {
+            const { error } = await supabase.from("setores").update({ parent_id: setor.id }).eq("id", candidato.id);
+            if (error) throw error;
+          }
+        }
+        for (const filho of vinculadosAtuais) {
+          if (!idsParaVincular.has(filho.id)) {
+            const { error } = await supabase.from("setores").update({ parent_id: null }).eq("id", filho.id);
+            if (error) throw error;
+          }
+        }
+      } else {
+        const { error } = await supabase.from("setores").update({ nome: nomeLimpo, parent_id: editPaiId || null }).eq("id", setor.id);
+        if (error) throw error;
+      }
       cancelarEdicao();
       toast.success("Setor atualizado.");
       await atualizarListas();
@@ -99,11 +121,10 @@ export function GestaoSetores() {
     finally { setSalvando(false); }
   }
 
-  const formularioEdicao = (setor: Setor) => <div className="mt-3 grid gap-2 rounded-lg bg-muted/40 p-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
-    <div className="space-y-1"><Label>Nome</Label><Input value={editNome} onChange={e => setEditNome(e.target.value)} /></div>
-    <div className="space-y-1"><Label>Vinculado ao setor tronco</Label><select className="h-10 w-full rounded-md border bg-background px-3 text-sm" value={editPaiId} onChange={e => setEditPaiId(e.target.value)}><option value="">Nenhum — tornar setor tronco</option>{troncos.filter(t => t.id !== setor.id).map(t => <option key={t.id} value={t.id}>{t.nome}</option>)}</select></div>
-    <div className="flex gap-2"><Button size="sm" onClick={() => void salvarEdicao(setor)} disabled={salvando}><Save className="mr-1 h-4 w-4"/>Salvar</Button><Button size="sm" variant="outline" onClick={cancelarEdicao} disabled={salvando}><X className="h-4 w-4"/></Button></div>
-  </div>;
+  const formularioEdicao = (setor: Setor) => <div className="mt-3 space-y-3 rounded-lg bg-muted/40 p-3">
+    <div className="grid gap-2 sm:grid-cols-[1fr_auto] sm:items-end"><div className="space-y-1"><Label>Nome</Label><Input value={editNome} onChange={e => setEditNome(e.target.value)} /></div><div className="flex gap-2"><Button size="sm" onClick={() => void salvarEdicao(setor)} disabled={salvando}><Save className="mr-1 h-4 w-4"/>Salvar</Button><Button size="sm" variant="outline" onClick={cancelarEdicao} disabled={salvando}><X className="h-4 w-4"/></Button></div></div>
+    {setor.parent_id ? <div className="space-y-1"><Label>Vinculado ao setor tronco</Label><select className="h-10 w-full rounded-md border bg-background px-3 text-sm" value={editPaiId} onChange={e => setEditPaiId(e.target.value)}><option value="">Nenhum — tornar setor tronco</option>{troncos.filter(t => t.id !== setor.id).map(t => <option key={t.id} value={t.id}>{t.nome}</option>)}</select></div> : <div className="space-y-2"><div><Label>Subsetores vinculados</Label><p className="text-xs text-muted-foreground">Marque os setores que devem ficar vinculados a este tronco. Os demais permanecerão sem vínculo.</p></div><div className="grid gap-2 sm:grid-cols-2">{setores.filter(s => s.id !== setor.id && (!s.parent_id || s.parent_id === setor.id)).map(candidato => <label key={candidato.id} className="flex cursor-pointer items-center gap-2 rounded-md border bg-background p-2 text-sm"><input type="checkbox" className="h-4 w-4" checked={subsetoresSelecionados.includes(candidato.id)} onChange={e => setSubsetoresSelecionados(atual => e.target.checked ? [...atual, candidato.id] : atual.filter(id => id !== candidato.id))}/><span>{candidato.nome}</span>{!candidato.parent_id && <span className="ml-auto text-xs text-muted-foreground">Sem vínculo</span>}</label>)}</div>{setores.filter(s => s.id !== setor.id && (!s.parent_id || s.parent_id === setor.id)).length === 0 && <p className="text-sm text-muted-foreground">Não há setores disponíveis para vincular.</p>}</div>}
+  </div>
 
   return <section className="space-y-5 rounded-2xl border bg-card p-4 sm:p-5">
     <div><h3 className="text-lg font-semibold">Gestão de Setores</h3><p className="text-sm text-muted-foreground">Cadastre setores troncos, vincule subsetores e edite a estrutura organizacional existente.</p></div>
