@@ -509,6 +509,7 @@ export async function handleRequest(req: Request) {
       const { error: profileError } = await admin.from("user_profiles").insert({
         user_id: created.user.id,
         setor_id: setorId,
+        lotacao_setor_id: setorId,
         chefe_setor: body.chefe_setor === true,
       });
       if (profileError) {
