@@ -13,7 +13,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { toast } from "sonner";
 import { Anexos } from "./Anexos";
 import { brasaoMunicipio } from "@/lib/brasao";
-import { AlertTriangle, ArrowLeft, FileText, LogOut, UserPlus, FileUp, Pencil, Plus, Tags, Trash2, X, CircleUserRound, MessageSquareText, ClipboardList, ChartNoAxesCombined, ArrowUpRight, FileCheck2, Construction, Wallet, History, Mail, LockKeyhole, KeyRound, Landmark, CalendarDays, CalendarRange } from "lucide-react";
+import { AlertTriangle, ArrowLeft, FileText, LogOut, UserPlus, FileUp, Pencil, Plus, Tags, Trash2, X, CircleUserRound, MessageSquareText, ClipboardList, ChartNoAxesCombined, ArrowUpRight, FileCheck2, Construction, Wallet, History, Mail, LockKeyhole, KeyRound, Landmark, CalendarDays, CalendarRange, Building2 } from "lucide-react";
 import { Contratos } from "./Contratos";
 import { NovoUsuario } from "./NovoUsuario";
 import { ImportarItens } from "./ImportarItens";
@@ -84,6 +84,7 @@ export function Painel({ nome, userId }: { nome?: string | null; userId: string 
   const [relatoriosAberto, setRelatoriosAberto] = useState(false);
   const [changelogAberto, setChangelogAberto] = useState(false);
   const [trocarSenhaAberto, setTrocarSenhaAberto] = useState(false);
+  const [trocarSetorAberto, setTrocarSetorAberto] = useState(false);
   const [senhaAtual, setSenhaAtual] = useState("");
   const [novaSenha, setNovaSenha] = useState("");
   const [confirmarNovaSenha, setConfirmarNovaSenha] = useState("");
@@ -113,6 +114,28 @@ export function Painel({ nome, userId }: { nome?: string | null; userId: string 
       return { id: perfil.setor_id, nome: setor.nome };
     },
     staleTime: 60_000,
+  });
+  const setoresPermitidosQ = useQuery({
+    queryKey: ["setores-permitidos-usuario", userId],
+    queryFn: async () => {
+      const [{ data: setores, error: erroSetores }, { data: grants, error: erroGrants }] = await Promise.all([
+        supabase.from("setores").select("id,nome,parent_id,ativo").eq("ativo", true).order("nome"),
+        supabase.from("user_setores_acessos").select("setor_id").eq("user_id", userId),
+      ]);
+      if (erroSetores) throw erroSetores;
+      if (erroGrants) throw erroGrants;
+      const permitidos = new Set((grants ?? []).map(g => g.setor_id));
+      return (setores ?? []).filter(setor => {
+        let atual: typeof setores[number] | undefined = setor;
+        while (atual) {
+          if (permitidos.has(atual.id)) return true;
+          atual = atual.parent_id ? (setores ?? []).find(x => x.id === atual!.parent_id) : undefined;
+        }
+        return false;
+      });
+    },
+    enabled: !adminQ.isLoading,
+    staleTime: 30_000,
   });
   const permissoesModulosUsuarioQ = useQuery({
     queryKey: ["permissoes-modulos-usuario", userId, setorUsuarioQ.data?.id],
