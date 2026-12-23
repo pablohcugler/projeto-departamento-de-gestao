@@ -226,6 +226,9 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
   const [notaValorEditando, setNotaValorEditando] = useState<NotaDespesa | null>(null);
   const [valorDespesaEdicao, setValorDespesaEdicao] = useState("");
   const [dialogValorNotaAberto, setDialogValorNotaAberto] = useState(false);
+  const [dialogJustificativaAberto, setDialogJustificativaAberto] = useState(false);
+  const [justificativaEditando, setJustificativaEditando] = useState("");
+  const [salvandoJustificativa, setSalvandoJustificativa] = useState(false);
   const [notaExcluindo, setNotaExcluindo] = useState<NotaDespesa | null>(null);
   const [excluindoNota, setExcluindoNota] = useState(false);
   const [gerandoRelatorioNotaId, setGerandoRelatorioNotaId] = useState<string | null>(null);
@@ -924,6 +927,37 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
     setNotaValorEditando(nota);
     setValorDespesaEdicao(valorParaInput(nota.valor_despesa));
     setDialogValorNotaAberto(true);
+  }
+
+  function abrirEdicaoJustificativa(nota: NotaDespesa) {
+    if (processoSelecionado?.finalizado) return;
+    setNotaValorEditando(nota);
+    setJustificativaEditando(nota.justificativa ?? "");
+    setDialogJustificativaAberto(true);
+  }
+
+  async function salvarJustificativaNota() {
+    if (!notaValorEditando || !processoSelecionado || salvandoJustificativa) return;
+    const justificativa = justificativaEditando.trim();
+    if (!justificativa) {
+      toast.error("Informe a justificativa da nota.");
+      return;
+    }
+    setSalvandoJustificativa(true);
+    const { error } = await supabase.from("adiantamento_notas")
+      .update({ justificativa })
+      .eq("id", notaValorEditando.id)
+      .eq("adiantamento_id", processoSelecionado.id);
+    setSalvandoJustificativa(false);
+    if (error) {
+      toast.error("Não foi possível atualizar a justificativa: " + error.message);
+      return;
+    }
+    setDialogJustificativaAberto(false);
+    setNotaValorEditando(null);
+    setJustificativaEditando("");
+    toast.success("Justificativa atualizada.");
+    await qc.invalidateQueries({ queryKey: ["adiantamento-notas", processoSelecionado.id] });
   }
 
   async function salvarValorNota() {
@@ -2111,6 +2145,8 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
                     </div>
                     <div className="text-xs font-semibold leading-4">{nota.fornecedor}</div>
                     <p className="text-xs leading-4 text-muted-foreground">{nota.descricao}</p>
+                    {nota.justificativa && <p className="text-xs leading-4 text-muted-foreground"><span className="font-medium">Justificativa:</span> {nota.justificativa}</p>}
+                    {!processoSelecionado.finalizado && <Button type="button" size="sm" variant="ghost" className="h-6 w-fit px-1.5 text-[11px]" onClick={() => abrirEdicaoJustificativa(nota)}><Pencil className="mr-1 h-3 w-3" />Editar justificativa</Button>}
                     {processoSelecionado.modalidade === "diaria_motoristas" && (
                       <p className="text-xs leading-4 text-muted-foreground">
                         Destino: {nota.cidade_destino || "—"} · KM saída: {kmBR(nota.km_saida)} · KM retorno: {kmBR(nota.km_retorno)} · Percorrido: {nota.km_saida !== null && nota.km_retorno !== null ? kmBR(nota.km_retorno - nota.km_saida) + " km" : "—"}
@@ -2458,6 +2494,37 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
               <Button type="button" variant="outline" onClick={fecharDialogNota} disabled={salvandoNota}>Cancelar</Button>
               <Button type="submit" form="form-nota-adiantamento" disabled={salvandoNota}>
                 {salvandoNota ? "Salvando nota..." : "Salvar nota"}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        <Dialog open={dialogJustificativaAberto} onOpenChange={(aberto) => {
+          if (!aberto && !salvandoJustificativa) {
+            setDialogJustificativaAberto(false);
+            setNotaValorEditando(null);
+            setJustificativaEditando("");
+          }
+        }}>
+          <DialogContent className="max-w-lg">
+            <DialogHeader>
+              <DialogTitle>Editar justificativa</DialogTitle>
+              <DialogDescription>
+                {processoSelecionado.modalidade === "diaria_motoristas" ? "Altere a justificativa da diária" : "Altere a justificativa da despesa"} nº {notaValorEditando?.numero_nota}.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-1.5">
+              <Label htmlFor="nota-justificativa-edicao">Justificativa *</Label>
+              <Textarea id="nota-justificativa-edicao" value={justificativaEditando} onChange={(e) => setJustificativaEditando(e.target.value)} rows={5} maxLength={4000} disabled={salvandoJustificativa} placeholder="Descreva a finalidade e a necessidade da despesa." />
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="outline" disabled={salvandoJustificativa} onClick={() => {
+                setDialogJustificativaAberto(false);
+                setNotaValorEditando(null);
+                setJustificativaEditando("");
+              }}>Cancelar</Button>
+              <Button type="button" disabled={salvandoJustificativa || !justificativaEditando.trim()} onClick={() => void salvarJustificativaNota()}>
+                {salvandoJustificativa ? "Salvando..." : "Salvar justificativa"}
               </Button>
             </DialogFooter>
           </DialogContent>
