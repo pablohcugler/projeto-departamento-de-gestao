@@ -1172,7 +1172,7 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
         || (diariaMotorista && item.tipo === "relatorio_km")
       );
       const baseCompleta = arquivosBase.some((item) => item.tipo === "anexo_ii")
-        && notasAtuais.every((nota) => arquivosBase.some((item) => item.tipo === "relatorio_nota" && item.nota_id === nota.id))
+        && (diariaMotorista || notasAtuais.every((nota) => arquivosBase.some((item) => item.tipo === "relatorio_nota" && item.nota_id === nota.id)))
         && (!diariaMotorista || arquivosBase.some((item) => item.tipo === "relatorio_km"));
 
       if (!baseCompleta) {
@@ -1189,7 +1189,8 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
           arquivosBase = [];
         }
 
-        for (let index = 0; index < notasAtuais.length; index++) {
+        // Diárias de motoristas são comprovadas pelo checklist próprio; não gerar relatório individual por lançamento.
+        if (!diariaMotorista) for (let index = 0; index < notasAtuais.length; index++) {
           const nota = notasAtuais[index];
           if (!nota) continue;
           const anexos: AnexoRelatorio[] = [];
@@ -1279,7 +1280,7 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
         await arquivosPrestacaoQ.refetch();
         arquivosBase = (await arquivosPrestacaoQ.refetch()).data ?? [];
       } else {
-        for (const nota of notasAtuais) {
+        if (!diariaMotorista) for (const nota of notasAtuais) {
           const arquivo = arquivosBase.find((item) => item.tipo === "relatorio_nota" && item.nota_id === nota.id);
           if (!arquivo) throw new Error("Relatório individual ausente para a nota " + nota.numero_nota + ".");
           await baixarPdfGerado(arquivo);
@@ -1811,7 +1812,8 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
       relatorio_nota: 3,
     };
     const arquivosPrestacaoVisiveis = arquivosPrestacao
-      .filter((arquivo) => !ehComprovanteDevolucao(arquivo) && !ehArquivoZipPrestacao(arquivo))
+      .filter((arquivo) => !ehComprovanteDevolucao(arquivo) && !ehArquivoZipPrestacao(arquivo)
+        && !(processoSelecionado.modalidade === "diaria_motoristas" && arquivo.tipo === "relatorio_nota"))
       .sort((a, b) => {
         const tipoA = String(a.tipo ?? "").trim().toLowerCase();
         const tipoB = String(b.tipo ?? "").trim().toLowerCase();
@@ -1828,7 +1830,7 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
     const comprovanteSalvo = arquivosPrestacao.find(ehComprovanteDevolucao);
     const prestacaoGerada = arquivosPrestacao.some((arquivo) => arquivo.tipo === "pacote_zip");
     const relatoriosIniciaisGerados = arquivosPrestacao.some((arquivo) => arquivo.tipo === "anexo_ii")
-      && notas.every((nota) => arquivosPrestacao.some((arquivo) => arquivo.tipo === "relatorio_nota" && arquivo.nota_id === nota.id))
+      && (processoSelecionado.modalidade === "diaria_motoristas" || notas.every((nota) => arquivosPrestacao.some((arquivo) => arquivo.tipo === "relatorio_nota" && arquivo.nota_id === nota.id)))
       && (processoSelecionado.modalidade !== "diaria_motoristas" || arquivosPrestacao.some((arquivo) => arquivo.tipo === "relatorio_km"));
     const valoresPendentes = notas.filter((nota) => nota.valor_despesa === null || nota.valor_despesa <= 0);
     const totalDespesas = notas.reduce((total, nota) => total + (Number(nota.valor_despesa) || 0), 0);
@@ -1937,7 +1939,7 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
                   <h3 className="font-semibold">Relatórios iniciais ainda não gerados</h3>
                   <p className="text-sm text-muted-foreground">
                     {processoSelecionado.modalidade === "diaria_motoristas"
-                      ? "Gere o ANEXO II de diárias, o relatório de KM rodados e os PDFs individuais dos lançamentos. Se houver saldo a devolver, o depósito e o ZIP completo serão liberados após anexar o comprovante."
+                      ? "Gere o ANEXO II de diárias e o relatório de KM rodados. Os comprovantes assinados podem ser digitalizados em conjunto e anexados posteriormente, conforme o checklist do motorista."
                       : "Gere agora o ANEXO II e os PDFs individuais de todas as notas. Se houver saldo a devolver, o depósito e o ZIP completo serão liberados após anexar o comprovante."}
                   </p>
                 </div>
@@ -2037,7 +2039,7 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h3 className="text-lg font-semibold">{processoSelecionado.modalidade === "diaria_motoristas" ? "Diárias de motoristas" : "Notas de despesas"}</h3>
-            <p className="text-sm text-muted-foreground">{processoSelecionado.modalidade === "diaria_motoristas" ? "Cadastre cada diária com condutor, destino, quilometragem e comprovante correspondente." : "Cadastre as notas fiscais e os respectivos comprovantes das despesas deste adiantamento."}</p>
+            <p className="text-sm text-muted-foreground">{processoSelecionado.modalidade === "diaria_motoristas" ? "Cadastre cada diária com condutor, destino e quilometragem. O comprovante assinado é opcional neste momento e pode ser anexado posteriormente em arquivo único." : "Cadastre as notas fiscais e os respectivos comprovantes das despesas deste adiantamento."}</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {processoSelecionado.finalizado && prestacaoGerada && (
@@ -2138,7 +2140,7 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
                         {nota.arquivo_tamanho_bytes ? <span className="shrink-0 text-xs text-muted-foreground">({tamanhoArquivo(nota.arquivo_tamanho_bytes)})</span> : null}
                       </button>
                     ) : (
-                      <span className="inline-flex items-center gap-1 text-xs text-amber-700 dark:text-amber-400"><Paperclip className="h-3.5 w-3.5" /> {processoSelecionado.modalidade === "diaria_motoristas" ? "Comprovante da diária pendente" : "Comprovante pendente"}</span>
+                      <span className="inline-flex items-center gap-1 text-xs text-amber-700 dark:text-amber-400"><Paperclip className="h-3.5 w-3.5" /> {processoSelecionado.modalidade === "diaria_motoristas" ? "Comprovante assinado não anexado (opcional)" : "Comprovante pendente"}</span>
                     )}
                     {!processoSelecionado.finalizado && (
                       <Button
@@ -2153,7 +2155,7 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
                         disabled={anexandoNotaId !== null}
                       >
                         <Upload className="mr-1 h-3 w-3" />
-                        {anexandoNotaId === nota.id ? "Enviando..." : nota.arquivo_caminho ? "Substituir comprovante" : processoSelecionado.modalidade === "diaria_motoristas" ? "Anexar comprovante da diária" : "Anexar nota fiscal/cupom"}
+                        {anexandoNotaId === nota.id ? "Enviando..." : nota.arquivo_caminho ? "Substituir comprovante" : processoSelecionado.modalidade === "diaria_motoristas" ? "Anexar comprovante assinado (opcional)" : "Anexar nota fiscal/cupom"}
                       </Button>
                     )}
                     <div className="mt-1.5 space-y-1">
@@ -2257,7 +2259,7 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
                 <p className="rounded-lg border p-4 text-sm text-muted-foreground">Carregando arquivos da prestação de contas...</p>
               ) : arquivosPrestacaoVisiveis.length === 0 ? (
                 <p className="rounded-lg border p-4 text-sm text-muted-foreground">
-                  Nenhum arquivo foi gerado ainda. Após a confirmação, {processoSelecionado.modalidade === "diaria_motoristas" ? "o ANEXO II de diárias, o relatório de KM rodados e os relatórios individuais" : "os relatórios iniciais e o ANEXO II"} serão listados aqui. O depósito e o ZIP completo serão incluídos após anexar o comprovante, quando houver saldo a devolver.
+                  Nenhum arquivo foi gerado ainda. Após a confirmação, {processoSelecionado.modalidade === "diaria_motoristas" ? "o ANEXO II de diárias e o relatório de KM rodados" : "os relatórios iniciais e o ANEXO II"} serão listados aqui. O depósito e o ZIP completo serão incluídos após anexar o comprovante, quando houver saldo a devolver.
                 </p>
               ) : (
                 arquivosPrestacaoVisiveis
@@ -2389,7 +2391,7 @@ export function Adiantamentos({ onVoltar }: { onVoltar: () => void }) {
                   <Input id="nota-valor-despesa" type="text" inputMode="decimal" value={valorDespesa} onChange={(e) => setValorDespesa(e.target.value)} placeholder="Ex.: 250,00" required />
                 </div>
                 <div className="space-y-2 sm:col-span-2">
-                  <Label>{processoSelecionado.modalidade === "diaria_motoristas" ? "Comprovante da diária (PDF ou imagem)" : "Nota fiscal (PDF ou imagem)"}</Label>
+                  <Label>{processoSelecionado.modalidade === "diaria_motoristas" ? "Comprovante assinado da diária (opcional)" : "Nota fiscal (PDF ou imagem)"}</Label>
                   <input
                     ref={inputArquivo}
                     type="file"
