@@ -128,7 +128,10 @@ GRANT SELECT, INSERT, UPDATE ON public.oficios_processos TO authenticated;
 GRANT SELECT, INSERT ON public.oficios_anexos TO authenticated;
 GRANT SELECT, INSERT ON public.oficios_eventos TO authenticated;
 GRANT SELECT ON public.oficios_remetentes_autorizados TO authenticated;
-GRANT ALL ON ALL TABLES IN SCHEMA public TO service_role;
+GRANT ALL ON public.oficios_processos TO service_role;
+GRANT ALL ON public.oficios_anexos TO service_role;
+GRANT ALL ON public.oficios_eventos TO service_role;
+GRANT ALL ON public.oficios_remetentes_autorizados TO service_role;
 
 DROP POLICY IF EXISTS "oficios process access" ON public.oficios_processos;
 CREATE POLICY "oficios process access" ON public.oficios_processos
