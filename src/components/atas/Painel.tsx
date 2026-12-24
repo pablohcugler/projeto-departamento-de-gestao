@@ -21,6 +21,7 @@ import { CriarPedido } from "./CriarPedido";
 import { Pedidos } from "./Pedidos";
 import { Administracao } from "./Administracao";
 import { Adiantamentos } from "./Adiantamentos";
+import { Oficios } from "./Oficios";
 import { EscalaMotoristas } from "./EscalaMotoristas";
 import { GestaoFerias } from "./GestaoFerias";
 import { RegistroIntercorrenciaRH } from "./RegistroIntercorrenciaRH";
@@ -927,18 +928,18 @@ export function Painel({ nome, userId }: { nome?: string | null; userId: string 
                 type="button"
                 onClick={() => acessarModulo("oficios", "Ofícios")}
                 className="group flex min-h-[174px] flex-col rounded-2xl border border-border/75 border-t-[3px] border-t-violet-500 bg-card p-4 text-left text-card-foreground shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-violet-300/70 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400 focus-visible:ring-offset-2"
-                aria-label="Abrir módulo Ofícios, em manutenção"
+                aria-label="Abrir módulo Ofícios"
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="grid h-9 w-9 place-items-center rounded-xl bg-violet-500/10 text-violet-700 dark:text-violet-300"><Mail className="h-[18px] w-[18px]"/></span>
-                  <span className="rounded-full bg-amber-500/10 px-2.5 py-1 text-[9px] font-semibold uppercase tracking-wider text-amber-700 dark:text-amber-300">{!permissoesCarregadas ? "Verificando" : moduloPermitido("oficios") ? "Em manutenção" : "Acesso restrito"}</span>
+                  <span className="rounded-full bg-amber-500/10 px-2.5 py-1 text-[9px] font-semibold uppercase tracking-wider text-amber-700 dark:text-amber-300">{!permissoesCarregadas ? "Verificando" : moduloPermitido("oficios") ? "Disponível" : "Acesso restrito"}</span>
                 </div>
                 <div className="mt-3">
                   <div className="text-[9px] font-bold uppercase tracking-[.16em] text-violet-700 dark:text-violet-300">GESTÃO DE DOCUMENTOS</div>
                   <h3 className="mt-1 text-[16px] font-semibold leading-snug tracking-tight">Ofícios</h3>
                   <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-muted-foreground">Acompanhamento de ofícios externos, Tribunal de Justiça, Ministério Público e Câmara.</p>
                 </div>
-                <div className="mt-auto flex items-center gap-1.5 pt-3 text-xs font-semibold text-violet-700 dark:text-violet-300">{!permissoesCarregadas ? "Verificando acesso" : moduloPermitido("oficios") ? "Em manutenção" : "Sem permissão"}</div>
+                <div className="mt-auto flex items-center gap-1.5 pt-3 text-xs font-semibold text-violet-700 dark:text-violet-300">{!permissoesCarregadas ? "Verificando acesso" : moduloPermitido("oficios") ? "Acessar módulo" : "Sem permissão"}</div>
               </button>
 
               <button
@@ -1024,23 +1025,7 @@ export function Painel({ nome, userId }: { nome?: string | null; userId: string 
             </div>
           </section>
         ) : aba === "oficios" ? (
-          <section className="mx-auto flex min-h-[55vh] max-w-3xl flex-col items-center justify-center text-center">
-            <Button variant="ghost" className="mb-8 self-start" onClick={() => setAba("inicio")}>
-              <ArrowLeft className="h-4 w-4" /> Voltar ao painel inicial
-            </Button>
-            <div className="w-full rounded-3xl border bg-gradient-to-br from-card via-card to-violet-50/50 p-8 shadow-sm dark:to-violet-950/20 sm:p-12">
-              <div className="mx-auto grid h-20 w-20 place-items-center rounded-2xl bg-violet-100 text-violet-800 dark:bg-violet-950 dark:text-violet-200">
-                <Mail className="h-10 w-10" />
-              </div>
-              <div className="mt-6 text-xs font-semibold uppercase tracking-[0.22em] text-muted-foreground">GESTÃO DE DOCUMENTOS</div>
-              <span className="mt-3 inline-flex rounded-full border border-warning/40 bg-warning/10 px-3 py-1 text-xs font-semibold text-warning-foreground">Em manutenção</span>
-              <h2 className="mt-3 font-display text-3xl font-semibold tracking-tight">Ofícios</h2>
-              <p className="mx-auto mt-3 max-w-xl text-sm leading-relaxed text-muted-foreground sm:text-base">
-                Acompanhamento de ofícios externos, Tribunal de Justiça, Ministério Público, Câmara.
-              </p>
-              <Button className="mt-7" onClick={() => setAba("inicio")}>Voltar ao painel inicial</Button>
-            </div>
-          </section>
+          <Oficios userId={userId} onVoltar={() => setAba("inicio")} />
         ) : aba === "adiantamentos" ? (
           <Adiantamentos onVoltar={() => setAba("inicio")} />
         ) : aba === "escala_motoristas" ? (
