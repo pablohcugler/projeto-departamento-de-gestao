@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Archive, ArrowLeft, CalendarClock, CheckCircle2, Clock3, Download, FilePlus2,
@@ -243,7 +243,7 @@ export function Oficios({ onVoltar, userId }: { onVoltar: () => void; userId: st
     await registrarEvento(processoId, "anexo", (tipo === "resposta" ? "Resposta anexada: " : tipo === "original" ? "Ofício original anexado: " : "Documento complementar anexado: ") + arquivo.name);
   }
 
-  async function criarProcesso(event: React.FormEvent<HTMLFormElement>) {
+  async function criarProcesso(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (salvando) return;
     if (!form.resumo.trim()) {
